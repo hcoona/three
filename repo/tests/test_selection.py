@@ -547,6 +547,7 @@ def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
     # Preserve the non-Node case and its other actual checks.
     job.node_versions.clear()
     job.node_executions.clear()
+    job.node_titles.clear()
     job.node_setup.clear()
     job.ledger.node_runtimes.clear()
     job.ledger.node_listings.clear()
@@ -559,6 +560,7 @@ def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
         job.inputs,
         job.ledger.codes,
         job.ledger.deliveries,
+        job.ledger.references,
         job.ledger.selections,
         job.ledger.outcomes,
     ):

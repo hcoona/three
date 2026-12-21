@@ -113,7 +113,9 @@ the repository Python version. Match module paths to the nearest test
 project, and use the shared environment for the remaining modules.
 A failed collection doesn't cancel other environments. Keep modules
 under an unreadable or malformed test manifest in a separate unresolved
-partition. Name the manifest in the gap, skip its dispatch and continue
+partition. Exclude those directories before pytest imports their tests,
+even when configured as shared roots. Name the manifest in the gap,
+skip its dispatch and continue
 known environments. An unsuccessful prerequisite such as reading the
 commit object is a failure, not an exit for an unstarted message hook.
 

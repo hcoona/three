@@ -32,7 +32,11 @@ Seal a plan with an extra conventional Node test file. Also drop the
 file from only one runtime's selection, roster or compiler step. No
 other runtime can discharge it. Use a member named `tests` with both
 a Vitest and a delivery witness. Neither a neighboring case nor an
-unconfirmed delivery file can supply the binding.
+unconfirmed delivery file can supply the binding. Contrast a nested
+`read` with a literal `neighbor > read` yielding the same case ID.
+Omit a planned pytest module in one environment or change only its
+session paths. Preserve a separate failure and reject the gap even
+with freshly sealed inputs.
 Check the actual acquisition seals and fresh contradictory
 records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

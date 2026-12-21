@@ -81,7 +81,7 @@ internal sealed partial class Assessment(AssessmentOrder order, JsonElement evid
         var lost = Check("integrity").Gaps;
         string[] sections = ["plan", "impact", "trace", "decisionDeclarations", "basisLinks", "requirements",
             "pytestExecutions", "subtests", "dotnetSetup", "dotnetExecutions", "nativeLocations",
-            "nodeSetup", "nodeExecutions", "nodeDiagnostics", "findings"];
+            "nodeSetup", "nodeExecutions", "nodeDiagnostics", "nodeTitles", "findings"];
         string[] mandatory = ["request", "tools", "inputs", "selected", "outcomes", "exits", "expansion",
             "requirements", "findings", "subtests", "trace", "basisLinks", "decisionDeclarations", "plan", "impact"];
         foreach (var key in mandatory.Except(evidence.Keys()))

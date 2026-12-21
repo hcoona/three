@@ -164,6 +164,7 @@ def compare(
         raise ValueError("Missing Vitest results.")
     foreign = False
     observed = []
+    titles: dict[str, str] = {}
     malformed = False
     for file in report["testResults"]:
         if not isinstance(file, dict) or not isinstance(file.get("name"), str):
@@ -180,7 +181,6 @@ def compare(
             or ".." in path.parts
             or str(path) != file["name"]
             or path == owner / "tests"
-            or ambiguous_case_file(path.relative_to(owner / "tests"))
         ):
             foreign = True
             malformed = True
@@ -200,6 +200,15 @@ def compare(
                 )
         elif file.get("status") != "passed":
             verdict.gaps.add(f"{name} {relative}")
+        # This is a local file even when its case IDs cannot be encoded
+        # unambiguously. Keep the file failure and its own diagnostic.
+        if ambiguous_case_file(Path(relative)):
+            malformed = True
+            if file.get("status") == "failed" and not file.get("message"):
+                node_diagnostics.record(
+                    verdict, name, "file", relative, {"detail": "unavailable"}
+                )
+            continue
         assertions = file.get("assertionResults")
         if not isinstance(assertions, list):
             malformed = True
@@ -221,6 +230,11 @@ def compare(
             except UnicodeEncodeError:
                 malformed = True
                 continue
+            # Vitest flattens both a literal "a > b" and b under a to
+            # the same discovery name. Only the reporter knows the leaf.
+            if not title or titles.setdefault(item, title) != title:
+                titles[item] = ""
+                malformed = True
             observed.append((item, status))
             if status == "failed":
                 failed_case = True
@@ -247,6 +261,8 @@ def compare(
         verdict.failures.add(name)
     elif report.get("success") is not True:
         verdict.gaps.add(name)
+    verdict.node_titles[name] = titles
+    verdict.ledger.refer(name, titles)
     verdict.coverage(name, expected, observed)
     if malformed:
         verdict.gaps.add(name + " invalid Vitest result")

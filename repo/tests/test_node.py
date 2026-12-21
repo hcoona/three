@@ -101,6 +101,37 @@ def test_vitest_cases(tmp_path: Path, fault: str) -> None:
         assert any("b.test.ts" in gap for gap in verdict.gaps)
 
 
+@pytest.mark.parametrize("nested", [True, False])
+def test_vitest_binding_uses_the_leaf_title(tmp_path: Path, nested: bool) -> None:
+    owner = tmp_path / "scopes/tests"
+    file = str(owner / "tests/read.test.ts")
+    listing = [dict(file=file, name="neighbor > read")]
+    assertion = dict(
+        title="read" if nested else "neighbor > read",
+        ancestorTitles=["neighbor"] if nested else [],
+        status="passed",
+    )
+    report = dict(
+        success=True,
+        testResults=[dict(name=file, status="passed", assertionResults=[assertion])],
+    )
+    route = dict(
+        owner="scopes/tests",
+        id="READ-001",
+        test="scopes/tests/tests/read.test.ts",
+        witness="read",
+    )
+    job = ci.Verdict(routes=[route], node_versions=["22"])
+    job.expansion.members["22"] = ["scopes/tests"]
+    suite = "node 22 scopes/tests test"
+    job.select(suite, node.selected_cases(owner, listing)[1])
+    node.compare(owner, listing, report, job, suite)
+    assert not job.gaps and not job.failures
+    job.bind()
+    assert bool(job.requirements[0]["checks"]) == nested
+    assert bool(job.gaps) != nested
+
+
 def test_unselected_member_is_a_gap(git_worktree: Path) -> None:
     root = git_worktree
     (root / "pnpm-workspace.yaml").touch()

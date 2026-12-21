@@ -5,7 +5,7 @@ namespace Eng;
 
 internal sealed record NativeCompletion(int? Exit, bool Drained, bool LogFailed = false);
 internal sealed record PytestSession(string Ticket, PytestRuntime Runtime, string[] Cases, int? Finish, int Returned,
-    string PhaseHash);
+    string PhaseHash, string[] Modules);
 internal sealed record PhaseReport(string Ticket, string Node, string Phase, string Status, bool Child);
 internal sealed record WorkerObservation(string Slot, string Ticket, long StartedMs, long EndedMs,
     int? Exit, bool Drained, PytestSession? Session, string? PhaseHash, string? ConfigurationHash,
@@ -48,7 +48,9 @@ internal sealed record WorkerObservation(string Slot, string Ticket, long Starte
             {
                 gaps.Add("identity");
             }
-            if (session.Cases.Length != nodes.Length || !nodes.ToHashSet().SetEquals(session.Cases))
+            if (session.Cases.Length != nodes.Length || !nodes.ToHashSet().SetEquals(session.Cases)
+                || session.Modules.Length == 0 || session.Modules.Any(p => string.IsNullOrEmpty(p) || !Path.IsPathFullyQualified(p))
+                || session.Modules.Distinct().Count() != session.Modules.Length)
             {
                 gaps.Add("collection");
             }

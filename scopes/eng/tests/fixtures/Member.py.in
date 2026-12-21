@@ -84,6 +84,9 @@ elif name == "pnpm":
                 file["status"] = assertion["status"] = "failed"
                 assertion["failureMessages"] = ["not from here"]
             files = [None,file] if fault=="mixed" else [file]
+            if fault=="delimiter":
+                files.append({"name":str(cwd / "tests/ambiguous::name.test.ts"),
+                              "status":"failed","message":"Error: ambiguous file failed","assertionResults":[]})
             output = json.dumps({"success":not failed and fault!="foreign","testResults":files})
             if fault == "truncated":
                 output = output[:-1]

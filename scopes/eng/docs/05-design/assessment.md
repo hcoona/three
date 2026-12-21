@@ -16,7 +16,10 @@ its order stutter before the abstract decision.
    to the member test lists and the file parts of selected Vitest IDs.
    A file must belong to one member, with both compiler and test steps.
    Count the file once across its cases, not once across the runtimes.
-   Keep nonconventional dynamic cases in the case comparison.
+   Keep nonconventional dynamic cases in the case comparison. For
+   pytest match each project's sealed discovery modules with the union
+   of its physical session modules. Require coverage of the project's
+   plan with no modules borrowed from a different environment.
 2. Match observations to the selected request and tool. Use the native
    adapters' admitted evidence and reported case identities. Compare
    assignment, delivery, exit and source links, not a second parser for
@@ -32,6 +35,8 @@ its order stutter before the abstract decision.
    For Node, match the suite against the selected member on each runtime.
    Require the direct delivery file in the admitted order and the
    corresponding successful exit, or the matching Vitest observations.
+   The sealed reporter title must match the witness exactly. A suffix
+   of a flattened display name is not evidence of a leaf title.
    For a C# witness, treat each matching (suite, native ID) pair as a
    required item. On the fixed selection, each test target compiling
    that file must have a complete usable source map. Compare all pairs

@@ -9,7 +9,7 @@ import stat
 import sys
 import tomllib
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
 import pluggy
@@ -117,7 +117,31 @@ def assignment(item: pytest.Item, approved: frozenset[str]) -> str:
     return "models"
 
 
-def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
+class Unresolved:
+    """Keep broken project boundaries out of a different environment."""
+
+    def __init__(self, roots: list[str]) -> None:
+        self.roots = tuple(Path(root) for root in roots)
+
+    def excludes(self, path: Path) -> bool:
+        return any(path.is_relative_to(root) for root in self.roots)
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_ignore_collect(self, collection_path: Path) -> bool | None:
+        return True if self.excludes(collection_path) else None
+
+    def pytest_configure(self, config: pytest.Config) -> None:
+        # Explicit initial paths bypass pytest_ignore_collect. Keep the
+        # original testpaths setting for the independent coverage check.
+        config.args[:] = [
+            arg
+            for arg in config.args
+            if not self.excludes(Path(os.path.abspath(arg.partition("::")[0])))
+        ]
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_load_initial_conftests(early_config: pytest.Config) -> Generator[None]:
     # Monitor whole hook calls, outside *all* wrappers. A later tryfirst
     # wrapper can still interrupt a finish that looked successful inside.
     manager = early_config.pluginmanager
@@ -178,6 +202,23 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
 
     manager.add_hookcall_monitoring(before, after)
     boundary = getattr(manager, "_inner_hookexec", None)
+    blocked = os.environ.pop("CI_PYTEST_UNRESOLVED", None)
+    if not blocked:
+        yield
+        return
+
+    # Only on a permanently gapped run. Pytest 9 also probes test*
+    # children for early conftests, before any collection hook runs.
+    quarantine = Unresolved(json.loads(blocked))
+    manager.register(quarantine)
+    within = manager._is_in_confcutdir
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            manager,
+            "_is_in_confcutdir",
+            lambda path: not quarantine.excludes(path) and within(path),
+        )
+        yield
 
 
 class Session:
@@ -248,6 +289,7 @@ class Execution(Session):
         super().__init__(ticket, report)
         self.slot = ticket.partition(":")[2]
         self.cases: list[str] = []
+        self.modules: list[str] = []
         self.digest = hashlib.sha256()
 
     @pytest.hookimpl(trylast=True)
@@ -267,6 +309,7 @@ class Execution(Session):
     @pytest.hookimpl(tryfirst=True)
     def pytest_runtestloop(self, session: pytest.Session) -> None:
         self.cases = [item.nodeid for item in session.items]
+        self.modules = sorted({str(item.path) for item in session.items})
         expected = json.loads(self.report.with_name("assigned.json").read_bytes())
         if Counter(self.cases) != Counter(expected) or (
             self.slot in ("models", "independent")
@@ -294,6 +337,7 @@ class Execution(Session):
             "ticket": self.ticket,
             "runtime": self.identity,
             "cases": self.cases,
+            "modules": self.modules,
             "finish": self.finish,
             "returned": returned,
             "phaseHash": self.digest.hexdigest(),

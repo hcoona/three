@@ -49,6 +49,8 @@ def coherent(job):
     job.ledger.sections["requirements"] = assessment.digest(
         assessment.encode(job.requirements)
     )
+    for label, titles in job.node_titles.items():
+        job.ledger.refer(label, titles)
     for label, locations in job.native_locations.items():
         job.ledger.refer(label, locations)
     for project, batch in job.pytest_executions.items():
@@ -260,6 +262,48 @@ def test_reject_bad_assessment(fault: str, eng_assembly: Path, tmp_path: Path):
     assert doc["status"] in ("failed", "incomplete")
 
 
+@pytest.mark.parametrize("project", ["", "scopes/Price/tests"])
+def test_sealed_pytest_module_must_be_observed(
+    project: str, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly, failure=True)
+    assert job.plan
+    path = (project or "repo/tests") + "/test_omitted.py"
+    job.expansion.python[project].append(path)
+    job.plan["plan"]["inputs"]["pytestModules"].append(path)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["scopeKnown"] and not decision["passed"]
+    assert (
+        decision["failures"] == ["files"]
+        and not decision["checks"]["integrity"]["gaps"]
+    )
+    assert decision["gaps"] == [
+        "pytest selection" + (" " + project if project else "") + " modules"
+    ]
+
+
+@pytest.mark.parametrize("stage", ["discovery", "worker", "other-project"])
+def test_worker_modules_match_the_discovered_project(
+    stage: str, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly)
+    name = "scopes/Price/tests"
+    key = "pytest selection " + name
+    worker = job.pytest_executions[name]["workers"][0]
+    if stage == "discovery":
+        job.inputs[key] = []
+    elif stage == "worker":
+        worker["session"]["modules"] = job.inputs["pytest selection"].copy()
+    else:
+        extra = job.inputs["pytest selection"][0]
+        worker["session"]["modules"].append(extra)
+        job.inputs[key].append(extra)
+    coherent(job)
+    result = assess(job, eng_assembly, tmp_path)
+    assert not result["scopeKnown"] and not result["checks"]["integrity"]["gaps"]
+    assert not result["failures"] and result["gaps"] == [key + " modules"]
+
+
 def test_sealed_plan_cannot_lose_a_node_file(eng_assembly: Path, tmp_path: Path):
     job = sample(eng_assembly)
     assert job.plan
@@ -290,6 +334,7 @@ def test_node_file_coverage_is_per_runtime(
         if fault == "extra":
             cases.extend(job.selections[NODE])
         job.selections[NODE] = cases
+        job.node_titles[NODE] = dict.fromkeys(cases, "read")
         job.outcomes[NODE] = {case: ["passed"] for case in cases}
         job.node_executions[NODE]["order"]["cases"] = cases.copy()
     coherent(job)
@@ -351,6 +396,47 @@ def test_node_witness_per_member(
         assert any(
             gap.startswith(f"{member} {key} test ")
             for gap in decision["checks"]["bindings"]["gaps"]
+        )
+
+
+@pytest.mark.parametrize("title", ["read", "neighbor > read", None, "unrelated"])
+def test_node_title_is_not_a_display_suffix(
+    title: str | None, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly)
+    assert job.trace
+    item = "read.test.ts::neighbor > read"
+    links = {}
+    for version in ("24", "26"):
+        suite = f"node {version} Store test"
+        links[suite] = [item]
+        job.node_executions[suite]["order"]["cases"] = [item]
+        job.selections[suite] = [item]
+        job.outcomes[suite] = {item: ["passed"]}
+        job.node_titles[suite] = {item: "read"}
+    if title is None:
+        del job.node_titles[NODE]
+    else:
+        job.node_titles[NODE][item] = title
+    # Supply the same claimed links even when the true title changed.
+    row = dict(
+        owner="Store",
+        id="NODE-001",
+        test="Store/tests/read.test.ts",
+        witness="read",
+        requirement="read.md",
+    )
+    job.bases["read.md"] = ["rule.md"]
+    job.trace["requirements"].append(dict(declaration=row, bases=["rule.md"]))
+    job.requirements.append(dict(**row, checks=links, modelChecks={}))
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["checks"]["integrity"]["gaps"] and not decision["failures"]
+    assert decision["passed"] == (title == "read")
+    if title != "read":
+        assert (
+            "Store NODE-001 test Store/tests/read.test.ts::read"
+            in decision["checks"]["bindings"]["gaps"]
         )
 
 

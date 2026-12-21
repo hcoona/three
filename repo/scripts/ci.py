@@ -60,6 +60,7 @@ class Verdict:
     node_setup: dict[str, dict] = field(default_factory=dict)
     node_executions: dict[str, dict] = field(default_factory=dict)
     node_diagnostics: dict[str, dict] = field(default_factory=dict)
+    node_titles: dict[str, dict[str, str]] = field(default_factory=dict)
     native_locations: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
 
     @contextmanager
@@ -211,7 +212,7 @@ class Verdict:
                         case
                         for case in self.selections.get(suite, [])
                         if case.partition("::")[0] == test
-                        and case.partition("::")[2].split(" > ")[-1] == name
+                        and self.node_titles.get(suite, {}).get(case) == name
                     ]
                     if matches:
                         checks[suite] = matches
@@ -308,11 +309,13 @@ class Verdict:
             or self.node_setup
             or self.node_executions
             or self.node_diagnostics
+            or self.node_titles
         ):
             result.update(
                 nodeSetup=self.node_setup,
                 nodeExecutions=self.node_executions,
                 nodeDiagnostics=self.node_diagnostics,
+                nodeTitles=self.node_titles,
             )
         if self.pytest_executions:
             result["pytestExecutions"] = self.pytest_executions
@@ -594,6 +597,7 @@ def worker_environment() -> dict[str, str]:
         "CI_PYTEST_TICKET",
         "CI_PYTEST_WORK",
         "CI_PYTEST_PYTHON",
+        "CI_PYTEST_UNRESOLVED",
         "PYTEST_CURRENT_TEST",
     ):
         env.pop(name, None)
@@ -824,6 +828,7 @@ def pytest_suites(
                 label,
                 modules,
                 set(plan),
+                unresolved,
                 tool,
                 subject,
                 configs,
@@ -841,6 +846,7 @@ def pytest_project(
     label: str,
     modules: set[Path],
     roots: set[Path],
+    unresolved: set[Path],
     tool: tuple[Path, str] | None,
     request: dict[str, str],
     configs: set[Path],
@@ -849,6 +855,11 @@ def pytest_project(
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     env = worker_environment()
+    blocked = sorted(str(p) for p in unresolved if root in p.parents)
+    if blocked:
+        # Only disjoint, unresolved projects. Keep the ordinary overlap
+        # check for every recognized project, including valid isolated ones.
+        env["CI_PYTEST_UNRESOLVED"] = json.dumps(blocked)
     invocation = uuid.uuid4().hex
     if label:
         if not (root / "uv.lock").is_file():
@@ -893,6 +904,11 @@ def pytest_project(
     verdict.tools[check] = runtime["python"]
     print(f"{check}: {runtime['python']}", flush=True)
     verdict.gaps.update(f"{check} {item}" for item in discovery["gaps"])
+    # Bind the native discovery before launch, not a copy of the Git plan.
+    verdict.inputs[check] = discovery["modules"].copy()
+    verdict.ledger.inputs.setdefault(
+        check, assessment.digest(assessment.encode(verdict.inputs[check]))
+    )
     collected = {Path(path) for path in discovery["modules"]}
     for file in modules - collected:
         verdict.gaps.add(f"{check} {file.relative_to(root).as_posix()}")
@@ -948,6 +964,13 @@ def pytest_project(
                         verdict.exit(execution, process.returncode)
                         record["exit"] = process.returncode
                 pytest_execution.receive(verdict, work, record, answer)
+                executed = {
+                    file
+                    for row in record["workers"]
+                    for file in row["session"]["modules"]
+                }
+                if sorted(executed) != verdict.inputs[check]:
+                    verdict.gaps.add(check + " modules")
     else:
         ready = False
 

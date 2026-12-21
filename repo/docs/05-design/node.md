@@ -37,7 +37,9 @@ the command. Only a valid and contradictory digest establishes a
 byte mismatch. A compiler listing names effective inputs; Vitest
 results use paths in this runtime clone and nested names relative
 to the member's tests. A report from a previous clone, even for the
-same commit, cannot supply an observation. The private storage and
+same commit, cannot supply an observation. A current file whose name
+makes the case separator ambiguous still supplies file-level failures
+and bounded diagnostics, never case credit. The private storage and
 native tools are trusted, not authenticated by a hash.
 
 For a [direct delivery witness](../../tests/README.md#nodejs-workspaces),
@@ -127,6 +129,10 @@ the [single job artifact](ci.md#case-evidence). After cleanup:
   A failed native command can still be admitted as evidence. Compare
   `inputs["eng " + LABEL]` to the original build and check every
   selected test against `outcomes`, `failures` and `gaps`.
+- For Vitest, `nodeTitles` binds each selected ID to its reporter
+  `title` on this runtime. Compare that exact title, not the last
+  segment of a name joined with ` > `: a title can contain the same
+  separator. Conflicting title observations leave a gap.
 - Under the same label, `nodeDiagnostics` records `items` and
   `omitted`. Look for a case (`FILE::NESTED TITLE`), a file or a
   process. `detail` distinguishes `summary`, `shortened`, `withheld`,

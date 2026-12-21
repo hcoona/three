@@ -129,6 +129,10 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    Keep the same phase names but drop an exit, replace one worker,
    repeat a prior invocation, or terminate after writing all phases.
    Preserve actual failures on malformed or missing evidence.
+   Include a malformed sibling manifest within shared testpaths. Check
+   explicit roots, globs, early conftests, an import-time exception and
+   a collectible sentinel. No unresolved module can run in another
+   environment or hide an independent failure. Retain valid projects.
    Prepend a malformed worker and check the other slot's result.
    Delete a skipped or failed child after receipt validation and
    before projection. Retain the verified subtest counts and case
@@ -172,7 +176,9 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   Duplicate an outer field with a conflicting output digest. Preserve
   that exclusion, but never use a repeated execution key as evidence.
   Contrast an actual direct delivery with a file mentioned only after
-  a successful command and `||`.
+  a successful command and `||`. Compare exact leaf titles with and
+  without a literal nesting separator. Keep a failed local file's
+  diagnostic when its case separator would be ambiguous.
 - Exercise a real frozen workspace with multiple runtimes and members.
   Compare exact cases and outcomes, compiler inputs and delivery
   witnesses. The template alone needs no Node installation.

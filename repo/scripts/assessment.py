@@ -89,7 +89,7 @@ class Ledger:
                 ("frameworks", "builds"),
             ),
             "node": (
-                ("nodeSetup", "nodeExecutions", "nodeDiagnostics"),
+                ("nodeSetup", "nodeExecutions", "nodeDiagnostics", "nodeTitles"),
                 ("members", "commands", "nodeVersions"),
             ),
             "links": (("requirements",), ()),

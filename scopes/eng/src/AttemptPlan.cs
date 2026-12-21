@@ -54,7 +54,7 @@ internal sealed class AttemptPlan
             }
         }
 
-        result.Python(inputs, expansion, evidence.Field("pytestExecutions"));
+        result.Python(inputs, expansion, evidence.Field("pytestExecutions"), observed, order.Checkout);
         result.Dotnet(inputs, expansion);
         result.Node(inputs, expansion, evidence);
         result.Processes.UnionWith(result.Suites);
@@ -84,7 +84,8 @@ internal sealed class AttemptPlan
         return result;
     }
 
-    private void Python(JsonElement inputs, JsonElement expansion, JsonElement batches)
+    private void Python(JsonElement inputs, JsonElement expansion, JsonElement batches, JsonElement observed,
+        string checkout)
     {
         var projects = expansion.Field("python");
         if (!projects.Keys().Contains(""))
@@ -98,6 +99,11 @@ internal sealed class AttemptPlan
         {
             Unknown("pytest module inventory");
         }
+        // Match the driver's nearest-project boundary, including the
+        // shared root. A matching observation in two wrong places is
+        // still not evidence for this project's files.
+        var roots = projects.Keys().OrderByDescending(p => p.Length)
+            .Select(p => (Project: p, Prefix: Path.Join(checkout, p) + Path.DirectorySeparatorChar)).ToArray();
         foreach (var project in projects.Keys())
         {
             var shared = project == "";
@@ -106,7 +112,19 @@ internal sealed class AttemptPlan
                 Unknown("unexpected pytest project " + project);
             }
             var suffix = shared ? "" : " " + project;
-            Processes.Add("pytest selection" + suffix);
+            var label = "pytest selection" + suffix;
+            var discovered = observed.Field(label);
+            var sessions = batches.Field(shared ? "." : project).Field("workers").Items()
+                .Select(worker => worker.Field("session").Field("modules")).ToArray();
+            var executed = sessions.SelectMany(paths => paths.Names()).ToHashSet();
+            if (sessions.Any(paths => !paths.NonemptyNames()) || !discovered.SameSet(executed)
+                || executed.Any(file => roots.FirstOrDefault(r =>
+                    file.StartsWith(r.Prefix, StringComparison.Ordinal)).Project != project)
+                || projects.Field(project).Names().Any(p => !executed.Contains(Path.Join(checkout, p))))
+            {
+                Unknown(label + " modules");
+            }
+            Processes.Add(label);
             Processes.Add("pytest execution" + suffix);
             if (!shared)
             {

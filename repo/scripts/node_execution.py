@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import bootstrap, node_diagnostics, process_receipt
+from . import assessment, bootstrap, node_diagnostics, process_receipt
 
 if TYPE_CHECKING:
     from .ci import Verdict
@@ -241,6 +241,12 @@ def close(
                             or set(order["cases"])
                             != verdict.outcomes.get(label, {}).keys()
                             or setup.get("discovery", {}).get(member) != 0
+                            or set(order["cases"])
+                            != verdict.node_titles.get(label, {}).keys()
+                            or verdict.ledger.references.get(label)
+                            != assessment.digest(
+                                assessment.encode(verdict.node_titles.get(label))
+                            )
                         )
                     )
                     or (

@@ -109,6 +109,23 @@ internal sealed partial class Assessment
         }
     }
 
+    private static string LeafTitle(JsonElement value)
+    {
+        try
+        {
+            return value.Text();
+        }
+        catch (InvalidOperationException)
+        {
+            // As for native source names, retain independent failures.
+            return "";
+        }
+    }
+
+    private static bool ConsistentTitle(string item, string title) =>
+        title.Length > 0 && item.Split("::", 2) is [_, var full]
+        && (full == title || full.EndsWith(" > " + title, StringComparison.Ordinal));
+
     // The inventory and a valid sibling call cannot recover attribution
     // or multiplicity. Check the projection before reducing links to sets.
     private void References(HashSet<string> gaps)
@@ -124,6 +141,21 @@ internal sealed partial class Assessment
         foreach (var (project, batch) in evidence.Field("pytestExecutions").Fields())
         {
             Match(project == "." ? "pytest execution" : "pytest execution " + project, batch.Field("configurations"));
+        }
+        var titles = evidence.Field("nodeTitles");
+        var tests = plan.Suites.Where(s => s.StartsWith("node ", StringComparison.Ordinal)).ToHashSet();
+        foreach (var (suite, names) in titles.Fields())
+        {
+            Match(suite, names);
+            if (!tests.Remove(suite) || !selected.Field(suite).SameSet(names.Keys())
+                || names.Fields().Any(p => !ConsistentTitle(p.Key, LeafTitle(p.Value))))
+            {
+                gaps.Add(suite + " titles");
+            }
+        }
+        foreach (var missing in tests)
+        {
+            gaps.Add(missing + " titles");
         }
         foreach (var (suite, locations) in evidence.Field("nativeLocations").Fields())
         {
@@ -223,9 +255,10 @@ internal sealed partial class Assessment
                 }
                 continue;
             }
+            var titles = evidence.Field("nodeTitles").Field(suite);
             var matches = selected.Field(suite).Names().Where(item =>
-                item.Split("::", 2) is [var relative, var title] && member + "/tests/" + relative == file
-                && title.Split(" > ")[^1] == witness).ToArray();
+                item.Split("::", 2) is [var relative, _] && member + "/tests/" + relative == file
+                && LeafTitle(titles.Field(item)) == witness).ToArray();
             if (matches.Length == 0 || !items.SameSet(matches) || matches.Any(item => !Observed(suite, item)))
             {
                 return false;

@@ -180,6 +180,15 @@ def sample(
             "executable": str(prefix / "bin/python"),
             "plugin": str(root / "repo/tests/ci_pytest.py"),
         }
+
+        # Independent fixture observations from the native files in these
+        # case IDs. Do not derive them from the requested module partition.
+        def modules(nodes, directory=root / project):
+            return sorted({str(directory / n.partition("::")[0]) for n in nodes})
+
+        job.inputs["pytest selection" + suffix] = modules(
+            node for group in assignments.values() for node in group
+        )
         token = uuid.uuid4().hex
         order = dict(
             **subject,
@@ -209,6 +218,7 @@ def sample(
                 phaseHash=DIGEST,
                 runtime=runtime,
                 cases=nodes,
+                modules=modules(nodes),
                 finish=0,
                 returned=0,
             )
@@ -371,6 +381,8 @@ def sample(
             receipt: dict = dict(nativeExit=0, drained=True)
             if step == "test":
                 job.ledger.node_listings[label] = DIGEST
+                job.node_titles[label] = {node_case: "read"}
+                job.ledger.refer(label, job.node_titles[label])
                 suite(label, [node_case])
                 receipt["outputHash"] = DIGEST
             elif step == "typecheck":

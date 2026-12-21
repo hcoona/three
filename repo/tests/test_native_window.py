@@ -150,18 +150,66 @@ def test_unavailable_manifest_keeps_other_projects(
     eng_assembly: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    root = git_worktree
+    check_unresolved(git_worktree, tmp_path, eng_assembly, monkeypatch, "", "error")
+
+
+@pytest.mark.parametrize(
+    ("target", "fault"),
+    [
+        ("bad/tests", "error"),
+        ("bad/tests", "collectible"),
+        ("bad/tests/test_unresolved.py", "collectible"),
+        ("bad", "conftest"),
+        ("*/tests", "error"),
+    ],
+)
+def test_unresolved_project_is_not_shared(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+    fault: str,
+):
+    check_unresolved(git_worktree, tmp_path, eng_assembly, monkeypatch, target, fault)
+
+
+def check_unresolved(
+    root: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+    fault: str,
+):
     workspace(root)
     (root / "fault").write_text("failure")
     add_locked_project(root, monkeypatch)
+    if target:
+        config = root / "pytest.ini"
+        config.write_text(
+            config.read_text().replace(
+                "testpaths = repo/tests", "testpaths = repo/tests " + target
+            )
+        )
     broken = root / "bad/tests"
     broken.mkdir(parents=True)
     (broken / "pyproject.toml").write_text("[project\n")
-    (broken / "test_unresolved.py").write_text(
-        "raise AssertionError('unexpected collection')\n"
+    module = broken / "test_unresolved.py"
+    fail = "raise AssertionError('unexpected collection')\n"
+    if fault == "conftest":
+        (broken / "conftest.py").write_text(fail)
+    module.write_text(
+        fail
+        if fault == "error"
+        else (
+            "from pathlib import Path\nPath('imported-bad').touch()\n"
+            "def test_unresolved(): Path('ran-bad').touch()\n"
+        )
     )
 
     result = run_ci(root, tmp_path, eng_assembly, monkeypatch)
+    assert not (root / "imported-bad").exists() and not (root / "ran-bad").exists()
     assert "repository " + REGULAR + " call" in result["failures"]
     assert result["exits"]["models"] == result["exits"]["independent"] == 0
     assert result["pytestExecutions"][LOCKED]["admitted"]

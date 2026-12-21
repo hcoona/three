@@ -370,6 +370,15 @@ def test_step_progress(
     if fault in ("duplicate", "empty", "unicode-list", "delimiter"):
         if fault in ("unicode-list", "delimiter"):
             assert job.selections[TEST] == [ITEM]
+        if fault == "delimiter":
+            path = "ambiguous::name.test.ts"
+            assert TEST + " " + path in job.failures
+            assert any(
+                item["kind"] == "file"
+                and item["item"] == path
+                and item["message"] == "Error: ambiguous file failed"
+                for item in job.node_diagnostics[TEST]["items"]
+            )
         assert TEST + " selection" in job.gaps and job.exits[TEST] == 1
         assert TEST + " " + ITEM in job.failures
         assert job.outcomes[TEST][ITEM] == ["failed"]
@@ -516,6 +525,7 @@ def test_current_receipt_only(
         "exit",
         "outcomes",
         "types",
+        "title",
         "delivery",
         "invalid-file",
         "order",
@@ -537,6 +547,8 @@ def test_current_receipt_only(
             bad.outcomes.pop(TEST)
         elif fault == "types":
             bad.inputs.pop(PREFIX + " typecheck")
+        elif fault == "title":
+            bad.node_titles[TEST][ITEM] = "different"
         elif fault == "delivery":
             bad.inputs[PREFIX + " test:delivery"] = ["reader/tests/another.mjs"]
         elif fault == "invalid-file":

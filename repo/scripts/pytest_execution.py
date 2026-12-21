@@ -146,7 +146,14 @@ def matched(work: Path, order: dict, row: dict, phases: bytes) -> bool:
         and type(row["failed"]) is bool
         and (code == 0 or row["failed"])
         and session.keys()
-        == {"ticket", "runtime", "cases", "finish", "returned", "phaseHash"}
+        == {"ticket", "runtime", "cases", "modules", "finish", "returned", "phaseHash"}
+        and isinstance(session["modules"], list)
+        and bool(session["modules"])
+        and all(
+            isinstance(path, str) and Path(path).is_absolute()
+            for path in session["modules"]
+        )
+        and session["modules"] == sorted(set(session["modules"]))
         and session["ticket"] == row["ticket"]
         and session["runtime"] == order["runtime"]
         and isinstance(cases, list)

@@ -763,6 +763,7 @@ def test_route_requires_each_node_runtime() -> None:
         verdict.expansion.members[version] = ["Store"]
         name = f"node {version} Store test"
         case = f"api.test.ts::API > {title}"
+        verdict.node_titles[name] = {case: title}
         verdict.select(name, [case])
         verdict.coverage(name, [case], [(case, "passed")])
     verdict.bind()

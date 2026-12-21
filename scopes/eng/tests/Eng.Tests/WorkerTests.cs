@@ -25,7 +25,8 @@ public class WorkerTests
             var phases = Encoding.UTF8.GetBytes(string.Concat(new[] { "setup", "call", "teardown" }
                 .Select(p => JsonSerializer.Serialize(new PhaseReport("run", "case", p, "passed", false), Wire) + "\n")));
             File.WriteAllBytes(Path.Combine(directory.FullName, "phases.jsonl"), phases);
-            var session = new PytestSession("run", Runtime, ["case"], exit, exit, WorkerObservation.Hash(phases));
+            var session = new PytestSession("run", Runtime, ["case"], exit, exit, WorkerObservation.Hash(phases),
+                [Path.Join(directory.FullName, "test_case.py")]);
             File.WriteAllText(Path.Combine(directory.FullName, "session.json"), JsonSerializer.Serialize(session, Wire));
             var observed = WorkerObservation.Read(directory.FullName, "models", "run", Runtime,
                 ["case"], 0, 1, new(exit, true));

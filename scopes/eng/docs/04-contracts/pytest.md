@@ -99,7 +99,8 @@ Compare the returned `order` and each element of `workers`. Inspect
 `slot`, `ticket` (invocation and slot), `startedMs` and `endedMs` on a
 single elapsed clock, `drained`, native `exit`, `failed`, `gaps` and
 the native `session` when present. A session includes the same ticket,
-runtime, collected `cases`, `finish` after the session hook, `returned`
+runtime, collected `cases`, the distinct absolute `modules` paths of
+those cases, `finish` after the session hook, `returned`
 after native command cleanup and the `phaseHash` of the emitted bytes.
 The worker's `phaseHash` and `configurationHash` attest only to the
 observed journals at closure, not to a trusted producer. An absent

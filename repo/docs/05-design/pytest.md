@@ -9,8 +9,17 @@ collection, lifecycle events and test observations through its plugin.
 
 ## Selection and dispatch
 
-Collect each project once without filtering. Keep module, marker and
-test-root checks. Before execution seal the logical phase sets and
+Collect each known project once without filtering its cases. Keep module,
+marker and test-root checks. An unresolved project is never a source of
+tests for a different environment. On that already incomplete run only,
+pass its directory to the plugin for both discovery and execution.
+Exclude matching explicit initial paths (including expanded testpaths)
+and ignore that subtree during traversal. Pytest 9 also probes `test*`
+directories before collection; during that startup hook only, narrow
+its conftest lookup to exclude these paths. Recheck that internal hook
+on upgrades. Do not change testpaths or hide overlap with a valid
+isolated project. Keep the manifest gap and the entire unresolved
+module inventory. Before execution seal the logical phase sets and
 disjoint physical work. Every case must occur exactly once. Bind an
 execution ID to the attempt, candidate or local workspace, project and
 interpreter. Check the job tool again at use. Do not require a valid
@@ -107,6 +116,12 @@ slots in `closed` and only sets `admitted` for a complete delivery,
 including one with a known failed test. No session can clear another
 session's failure. For actual test success consult the job's failures,
 gaps and phase outcomes.
+
+Compare the native `item.path` set at discovery, sealed in
+`inputs["pytest selection"]` (append the project suffix for an isolated
+run), with the union of that project's worker `session.modules`. A
+module can contribute to multiple slots. Require every planned module
+in the appropriate project. Do not infer the files from displayed IDs.
 
 For shared work compare `repository`, `models` and any `independent`
 native exits; for isolated work compare `python PROJECT`. The last two
