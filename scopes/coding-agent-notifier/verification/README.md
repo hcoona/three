@@ -29,6 +29,12 @@ gate. The historical Local branch of [SummaryHandoff](../specs/SummaryHandoff.tl
 checks pending and mismatched assignments. The second result witness
 prevents a vacuous single-turn interpretation.
 
+[FallbackReplay](../specs/FallbackReplay.tla) checks five states of the
+interactive path. In addition to lifecycle and intent refinement, require
+`MissingCompletes` under the [driver assumption](../docs/05-design/refinement.md#admission-and-summary).
+[WaitForSummary](WaitForSummary.cfg) instead stutters in the second turn
+after only one decision.
+
 [RequestOracle](RequestOracle.tla) checks [RequestWindow](../specs/RequestWindow.tla)
 at every prefix of three typed answers, then idle or abort. Compare
 all [32 rows](requests.json) from 48 states: decimal answer order, abort
@@ -78,7 +84,14 @@ observer or model for this control.
 
 The fresh, targeted [TRX fixtures](../tests/test_notifier_replay.py) are
 additional consumers, not a substitute for full native discovery. A
-missing, ambiguous or malformed trace fails before replay. A completed
-comparison with the wrong state must fail the named property. Compare the
+missing, ambiguous or malformed trace fails before replay. Use only a
+flat report with matching native identities and one plain output per
+selected execution. Reject nested results, hidden duplicate output and
+failed aliases; an explicit full-report replay can ignore unrelated cases,
+not conflicting observations for the selected ones.
+
+Require every Boolean flag, including the queued event. Dropping the
+queue after upgrade or losing the edit during failure is a conflicting
+observation, not a missing sample. Each must violate `Matches`. Compare the
 two terminal tables to fresh TLC output and the actual xUnit theory rows.
 The [tests guide](../tests/README.md) explains private report replay.

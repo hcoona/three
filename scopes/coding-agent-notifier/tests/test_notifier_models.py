@@ -55,12 +55,30 @@ def test_notifier_inventory() -> None:
         | {
             "PartOracle",
             "RequestOracle",
+            "FallbackReplay",
+            "WaitForSummary",
             "InstallationReplay",
             "SpoolReplay",
             "SpoolSafety",
         }
     )
     assert configs == {path.stem for path in VERIFICATION.glob("*.cfg")}
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize("config", ["FallbackReplay", "WaitForSummary"])
+def test_eligible_idle_without_summary(tmp_path: Path, config: str) -> None:
+    run = run_tlc(OWNER, tmp_path, "FallbackReplay", config, fingerprint=0)
+    if config == "FallbackReplay":
+        expect_states(run, 5)
+        assert "Checking temporal properties for the complete state space" in run.stdout
+    else:
+        assert run.returncode == 13, run.stdout
+        assert "Error: Temporal properties were violated." in run.stdout
+        assert "State 4: <Drive " in run.stdout
+        last = run.stdout.split("State 4: <Drive ")[-1]
+        assert "turn |-> 2," in last and "decisions = <<TRUE>>" in last
+        assert 'result |-> "none"' in last and "State 5: Stuttering" in last
 
 
 @pytest.mark.tlc

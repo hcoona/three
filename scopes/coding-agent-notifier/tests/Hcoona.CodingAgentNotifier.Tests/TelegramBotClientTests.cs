@@ -50,11 +50,20 @@ public sealed class TelegramBotClientTests
             CancellationToken.None);
 
         Assert.Equal(2, handler.Requests.Count);
-        TelegramSendMessageRequest requestPayload = DeserializePayload(handler.Requests[0]);
-        Assert.Equal("7713476101", requestPayload.ChatId);
-        Assert.Equal("<b>Hello</b>", requestPayload.Text);
-        Assert.Equal("HTML", requestPayload.ParseMode);
-        Assert.Equal("application/json", handler.Requests[0].MediaType);
+        foreach (CapturedHttpRequest attempt in handler.Requests)
+        {
+            Assert.Equal(HttpMethod.Post, attempt.Method);
+            Assert.Equal("https://api.telegram.org/bot123456:ABCdef_token/sendMessage",
+                attempt.RequestUri!.AbsoluteUri);
+            Assert.Equal("application/json", attempt.MediaType);
+            TelegramSendMessageRequest requestPayload = DeserializePayload(attempt);
+            Assert.Equal("7713476101", requestPayload.ChatId);
+            Assert.Equal("<b>Hello</b>", requestPayload.Text);
+            Assert.Equal("HTML", requestPayload.ParseMode);
+            // The DTO defaults to HTML. Require the actual wire field too.
+            using var payload = JsonDocument.Parse(attempt.Body);
+            Assert.Equal("HTML", payload.RootElement.GetProperty("parse_mode").GetString());
+        }
     }
 
     [Fact]

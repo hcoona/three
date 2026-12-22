@@ -101,6 +101,106 @@ def test_different_edit(tmp_path: Path, settings: Path) -> None:
     expect_invariant(traces.upgrade(tmp_path, rows), "Matches")
 
 
+def test_lost_upgrade_queue(tmp_path: Path, settings: Path) -> None:
+    line = traces.outputs(settings, traces.INSTALL, only=True)[traces.INSTALL]
+    data = json.loads(line.removeprefix("InstallationTrace "))
+    assert data["Upgraded"]["queue"] is True
+    data["Upgraded"]["queue"] = False
+    rows = traces.installation("InstallationTrace " + json.dumps(data))
+    assert {name for name, present in rows[2].items() if present} == {
+        "binary",
+        "extension",
+        "edit",
+    }
+    expect_invariant(traces.upgrade(tmp_path, rows), "Matches")
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing-report",
+        "no-output",
+        "empty",
+        "prefix",
+        "failed",
+        "other",
+        "truncated",
+        "non-boolean",
+        "missing-flag",
+        "missing-cut",
+    ],
+)
+def test_incomplete_installation_report(
+    tmp_path: Path, settings: Path, fault: str
+) -> None:
+    report = tmp_path / "broken.trx"
+    tree = ET.parse(settings)
+    ns = traces.NS
+    (result,) = tree.findall(f"{ns}Results/{ns}UnitTestResult")
+    (output,) = result.findall(ns + "Output")
+    (line,) = output.findall(ns + "StdOut")
+    assert line.text
+    if fault == "no-output":
+        result.remove(output)
+    elif fault == "empty":
+        line.text = ""
+    elif fault == "prefix":
+        line.text = "X" + line.text[1:]
+    elif fault == "failed":
+        result.set("outcome", "Failed")
+    elif fault == "other":
+        result.set("testName", traces.INSTALL + "Other")
+    elif fault == "truncated":
+        line.text = line.text.rstrip()[:-1]
+    elif fault != "missing-report":
+        data = json.loads(line.text.removeprefix("InstallationTrace "))
+        if fault == "non-boolean":
+            data["Upgraded"]["queue"] = "true"
+        elif fault == "missing-flag":
+            del data["Upgraded"]["queue"]
+        else:
+            del data["Upgraded"]
+        line.text = "InstallationTrace " + json.dumps(data)
+    if fault != "missing-report":
+        tree.write(report)
+    with pytest.raises(ValueError, match="Incomplete:"):
+        observed = traces.outputs(report, traces.INSTALL, only=True)
+        traces.installation(observed[traces.INSTALL])
+
+
+@pytest.mark.parametrize("method", [traces.INSTALL, traces.SPOOL])
+@pytest.mark.parametrize("fault", ["inner", "stdout", "renamed", "alias", "markup"])
+def test_ambiguous_trace(
+    tmp_path: Path, settings: Path, workers: Path, method: str, fault: str
+) -> None:
+    ns = traces.NS
+    tree = ET.parse(settings if method == traces.INSTALL else workers)
+    (results,) = tree.findall(ns + "Results")
+    row = results.findall(ns + "UnitTestResult")[0]
+    (out,) = row.findall(f"{ns}Output/{ns}StdOut")
+    if fault == "inner":
+        failed = copy.deepcopy(row)
+        failed.set("outcome", "Failed")
+        ET.SubElement(row, ns + "InnerResults").append(failed)
+    elif fault == "stdout":
+        ET.SubElement(row, ns + "Extra").append(copy.deepcopy(out))
+    elif fault == "markup":
+        ET.SubElement(out, ns + "Extra")
+    else:
+        failed = copy.deepcopy(row)
+        failed.set("testName", "other" if fault == "alias" else "other." + method)
+        if fault == "renamed":
+            failed.set("testId", "unknown")
+            failed.set("executionId", "other-run")
+        failed.set("outcome", "Failed")
+        results.append(failed)
+    target = tmp_path / "ambiguous.trx"
+    tree.write(target)
+    for only in (True, False):
+        with pytest.raises(ValueError, match="Incomplete:"):
+            traces.outputs(target, method, only=only)
+
+
 def test_incomplete_upgrade(settings: Path) -> None:
     line = traces.outputs(settings, traces.INSTALL, only=True)[traces.INSTALL]
     data = json.loads(line.removeprefix("InstallationTrace "))

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from repo.scripts import trx
 from repo.tests.tlc import expect_states, run_tlc
 
 OWNER = Path(__file__).resolve().parents[1]
@@ -24,43 +25,67 @@ AGES = ("0", "3600")
 SCHEDULES = {f"{SPOOL}(ageSeconds: {age})": age for age in AGES}
 CUTS = ("BeforeUpgrade", "UpgradeFailed", "Upgraded", "Uninstalled")
 FIELDS = {"binary", "legacy", "hook", "extension", "desktop", "server", "edit", "queue"}
-NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
+NS = trx.NS
 
 
 def outputs(report: Path, method: str, *, only: bool = False) -> dict[str, str]:
     """Bind by exact case and require the output of its passing native execution."""
+    if method not in {INSTALL, SPOOL}:
+        raise ValueError("Unknown trace method")
     expected = {INSTALL} if method == INSTALL else set(SCHEDULES)
-    run = ET.parse(report).getroot()
-    if run.tag != NS + "TestRun":
-        raise ValueError("Incomplete: not a TRX")
+    short = method.rsplit(".", 1)[1]
+    try:
+        run = ET.parse(report, parser=ET.XMLParser(target=trx.ReportTree())).getroot()
+    except (OSError, ET.ParseError, ValueError, LookupError) as error:
+        raise ValueError("Incomplete: cannot read native report") from error
+    if (
+        run.tag != NS + "TestRun"
+        or not trx.flat_report(run)
+        or len(run.findall(NS + "TestDefinitions")) != 1
+        or len(run.findall(NS + "Results")) != 1
+    ):
+        raise ValueError("Incomplete: expected one flat TRX")
+
     definitions = {}
+    seen = set()
     for test in run.findall(f"{NS}TestDefinitions/{NS}UnitTest"):
         name = test.get("name", "")
-        if not only and not name.startswith(method):
+        executions = test.findall(NS + "Execution")
+        sources = test.findall(NS + "TestMethod")
+        if len(executions) != 1 or len(sources) != 1:
+            raise ValueError("Incomplete: expected one execution and source")
+        key = test.get("id"), executions[0].get("id")
+        if not all(key) or key in seen:
+            raise ValueError("Incomplete: ambiguous execution identity")
+        seen.add(key)
+        source = sources[0]
+        if not only and short not in name and source.get("name") != short:
             continue
-        (execution,) = test.findall(NS + "Execution")
-        (source,) = test.findall(NS + "TestMethod")
         if (
             name not in expected
             or name in definitions
             or f"{source.get('className')}.{source.get('name')}" != method
         ):
             raise ValueError("Incomplete: unexpected trace definition")
-        definitions[name] = test.attrib["id"], execution.attrib["id"]
-    if set(definitions) != expected or len(set(definitions.values())) != len(expected):
-        raise ValueError("Incomplete: missing or ambiguous trace definitions")
+        definitions[name] = key
+    if set(definitions) != expected:
+        raise ValueError("Incomplete: missing trace definitions")
+
     found = {}
     for result in run.findall(f"{NS}Results/{NS}UnitTestResult"):
         name = result.get("testName", "")
-        if not only and not name.startswith(method):
+        identity = result.get("testId"), result.get("executionId")
+        if not only and short not in name and identity not in definitions.values():
             continue
         rows = result.findall(f"{NS}Output/{NS}StdOut")
         if (
             name not in expected
             or name in found
-            or definitions[name] != (result.get("testId"), result.get("executionId"))
+            or definitions[name] != identity
             or result.get("outcome") != "Passed"
             or len(rows) != 1
+            or result.findall(".//{*}StdOut") != rows
+            or len(rows[0]) != 0
         ):
             raise ValueError("Incomplete: failed or ambiguous native trace")
         found[name] = (rows[0].text or "").strip()
@@ -80,7 +105,10 @@ def installation(line: str) -> list[dict]:
     prefix = "InstallationTrace "
     if not line.startswith(prefix):
         raise ValueError("Incomplete: missing installation output")
-    samples = json.loads(line[len(prefix) :], object_pairs_hook=unique)
+    try:
+        samples = json.loads(line[len(prefix) :], object_pairs_hook=unique)
+    except json.JSONDecodeError as error:
+        raise ValueError("Incomplete: invalid installation trace") from error
     if not isinstance(samples, dict) or tuple(samples) != CUTS:
         raise ValueError("Incomplete: missing or reordered installation cut")
     for row in samples.values():

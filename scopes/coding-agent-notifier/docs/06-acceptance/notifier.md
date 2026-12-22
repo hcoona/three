@@ -13,7 +13,7 @@ TLA+: [Finish](../../specs/Installation.tla) → [Completed](../../verification/
 
 ## FR-002
 
-Refines [FR-002](../03-requirements/notifier.md#fr-002) via [InstallAsync](../../src/Commands/UserCommandService.cs): compare the [four file cuts](../05-design/refinement.md#installation-cuts) through [settings](../../src/VsCodeSettingsManager.cs), [hook cleanup](../../src/UserHookConfigurationManager.cs), [paths](../../src/AppPaths.cs), [atomic writes](../../src/AtomicTextFileWriter.cs), [extension](../../src/CopilotCliExtensionManager.cs), [stored values](../../src/TelegramCredentialProvider.cs) and [uninstall](../../src/Commands/UserCommandService.cs).
+Refines [FR-002](../03-requirements/notifier.md#fr-002) via [InstallAsync](../../src/Commands/UserCommandService.cs): compare the [four file cuts](../05-design/refinement.md#installation-cuts) with the [trace reader](../../tests/notifier_traces.py) through [settings](../../src/VsCodeSettingsManager.cs), [hook cleanup](../../src/UserHookConfigurationManager.cs), [paths](../../src/AppPaths.cs), [atomic writes](../../src/AtomicTextFileWriter.cs), [extension](../../src/CopilotCliExtensionManager.cs), [stored values](../../src/TelegramCredentialProvider.cs) and [uninstall](../../src/Commands/UserCommandService.cs).
 TLA+: [ReplayNext](../../specs/InstallationReplay.tla) → [Complete](../../verification/InstallationReplay.cfg)
 
 Require the old worker at the failed Server write, no restored desktop
@@ -59,7 +59,12 @@ TLA+: [Resolution](../../specs/SessionLifecycle.tla) → [Assigned](../../verifi
 ## FR-009
 
 Refines [FR-009](../03-requirements/notifier.md#fr-009) via [handleSessionIdle](../../src/CopilotCliExtensionManager.cs): a second eligible idle without content must still enqueue and reach the [worker](../../src/Commands/CopilotCliNotificationService.cs). No re-prompt or handoff wait. The old pending Local branch is a model contrast, not a current host path.
-TLA+: [Resolution](../../specs/SessionLifecycle.tla) → [NoPrematureFallback](../../verification/SessionLifecycle.cfg)
+TLA+: [Drive](../../specs/FallbackReplay.tla) → [MissingCompletes](../../verification/FallbackReplay.cfg)
+
+Exercise [the waiting control](../../verification/WaitForSummary.cfg)
+and the [two-turn consumer](../05-design/refinement.md#two-part-settlement).
+Dropping the second completion when no root reply is available must
+fail even though the earlier, content-bearing event was published.
 
 ## FR-012
 
@@ -93,7 +98,7 @@ Predicate: for fixed store and environment values, select each explicit nonblank
 
 ## FR-018
 
-Refines [FR-018](../03-requirements/notifier.md#fr-018) via [SendMessageAsync](../../src/Notifications/TelegramBotClient.cs): inspect the [request type](../../src/Models/AppModels.cs) on a controlled 429 and retry. Require escaped question text in FR-031 and escaped structured entries in FR-021.
+Refines [FR-018](../03-requirements/notifier.md#fr-018) via [SendMessageAsync](../../src/Notifications/TelegramBotClient.cs): inspect the [request type](../../src/Models/AppModels.cs) on both attempts of a controlled 429 and retry, including the explicit parse mode rather than its deserialization default. Require escaped question text in FR-031 and escaped structured entries in FR-021.
 Predicate: for each fixed request the media type and parse mode must be JSON and HTML. Verify these fields independently of transport retry.
 
 ## FR-019
@@ -101,8 +106,9 @@ Predicate: for each fixed request the media type and parse mode must be JSON and
 Refines [FR-019](../03-requirements/notifier.md#fr-019) via [DeliverClaimedEventAsync](../../src/Commands/CopilotCliNotificationService.cs): compare [all three outcomes](../../verification/parts.json) with the [two-turn fixture](../../tests/Hcoona.CodingAgentNotifier.Tests/CopilotCliExtensionManagerTests.cs), [composer](../../src/Notifications/NotificationComposer.cs) and [partial receipts](../../src/Notifications/TelegramBotClient.cs).
 TLA+: [Send](../../specs/PartDelivery.tla) → [Outcome](../../verification/PartOracle.cfg)
 
-Check heading, event identity, session, workspace and send time on both
-parts. Decode and reassemble the concise summary. A first-part rejection
+Check heading, event identity, session and workspace on both parts.
+Require the labeled send time to match the injected clock, not the
+[event time](https://github.com/hcoona/three/issues/2621). Decode and reassemble the concise summary. A first-part rejection
 allows retry. A second-part rejection returns 1 but leaves no event;
 [requeuing it](https://github.com/hcoona/three/issues/2620) risks a duplicate.
 See the [two-part bound](../05-design/refinement.md#two-part-settlement).
@@ -119,7 +125,7 @@ Predicate: a fixed optional structured input maps to escaped details, changes an
 
 ## FR-022
 
-Refines [FR-022](../03-requirements/notifier.md#fr-022) via [HandleSessionEventFileAsync](../../src/Commands/CopilotCliNotificationService.cs): require [both six-sample schedules](../../tests/test_notifier_replay.py) to refine the worker and reject concurrent sends. The [separate-process contender](../../tests/Hcoona.CodingAgentNotifier.Tests/CopilotCliNotificationServiceTests.cs) must not remove a live claim or its marker.
+Refines [FR-022](../03-requirements/notifier.md#fr-022) via [HandleSessionEventFileAsync](../../src/Commands/CopilotCliNotificationService.cs): require the [trace reader](../../tests/notifier_traces.py) to identify [both six-sample schedules](../../tests/test_notifier_replay.py). Require both to refine the worker and reject concurrent sends. The [separate-process contender](../../tests/Hcoona.CodingAgentNotifier.Tests/CopilotCliNotificationServiceTests.cs) must not remove a live claim or its marker.
 TLA+: [Step](../../specs/SpoolReplay.tla) → [OneInFlight](../../verification/SpoolSafety.cfg)
 
 Check [repeated pending questions](../../tests/Hcoona.CodingAgentNotifier.Tests/CopilotCliExtensionManagerTests.cs)

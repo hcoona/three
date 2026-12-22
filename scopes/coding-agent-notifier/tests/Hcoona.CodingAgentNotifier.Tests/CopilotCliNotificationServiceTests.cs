@@ -121,7 +121,8 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         // Deliver out of order, after the Node session has exited.
         using var fallback = new RecordingHttpMessageHandler();
         using var later = CreateHttpClient(fallback);
-        Assert.Equal(0, await CreateService(later).HandleSessionEventFileAsync(
+        var sent = new DeliveryClock();
+        Assert.Equal(0, await CreateService(later, clock: sent).HandleSessionEventFileAsync(
             new FileInfo(paths[1]), CancellationToken.None));
         string missing = Message(Assert.Single(fallback.Requests), "idle-second", second);
         Assert.Contains("未捕获到最终回复。", missing, StringComparison.Ordinal);
@@ -139,7 +140,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
                 : RecordingHttpMessageHandler.CreateJsonResponse(
                     HttpStatusCode.OK, """{"ok":true}""")));
         using var earlier = CreateHttpClient(handler);
-        int observed = await CreateService(earlier, first).HandleSessionEventFileAsync(
+        int observed = await CreateService(earlier, first, sent).HandleSessionEventFileAsync(
             new FileInfo(paths[0]), CancellationToken.None);
         Assert.Equal(exit, observed);
         Assert.Equal(attempts, handler.Requests.Count);
@@ -154,7 +155,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             Assert.Equal(paths[0], recovered);
             using var retry = new RecordingHttpMessageHandler();
             using var fresh = CreateHttpClient(retry);
-            Assert.Equal(0, await CreateService(fresh, first).HandleSessionEventFileAsync(
+            Assert.Equal(0, await CreateService(fresh, first, sent).HandleSessionEventFileAsync(
                 new FileInfo(recovered), CancellationToken.None));
             Assert.Equal(2, retry.Requests.Count);
             string[] retried = CheckParts(retry.Requests, first);
@@ -206,9 +207,10 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         Assert.Contains("<code>root-session</code>", text, StringComparison.Ordinal);
         Assert.Contains($"<code>{WebUtility.HtmlEncode(workspace)}</code>", text,
             StringComparison.Ordinal);
-        Assert.Contains("发送时间", text, StringComparison.Ordinal);
+        Assert.Contains("<b>发送时间：</b><code>2026-03-20T12:02:03.456Z</code>", text,
+            StringComparison.Ordinal);
         string when = id == "idle-first" ? "2026-03-20T12:00:00.000Z" : "2026-03-20T12:01:00.000Z";
-        Assert.Contains($"<code>{when}</code>", text, StringComparison.Ordinal);
+        Assert.Contains($"<b>事件时间：</b><code>{when}</code>", text, StringComparison.Ordinal);
         return text;
     }
 
@@ -501,8 +503,14 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         Assert.False(File.Exists(eventPath + ".working"));
     }
 
+    private sealed class DeliveryClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+            => new(2026, 3, 20, 12, 2, 3, 456, TimeSpan.Zero);
+    }
+
     private static CopilotCliNotificationService CreateService(
-        HttpClient httpClient, string? repository = null)
+        HttpClient httpClient, string? repository = null, TimeProvider? clock = null)
     {
         TestProcessRunner processRunner = new(repository);
         TelegramBotClient telegramBotClient = new(
@@ -521,7 +529,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             credentialProvider,
             gitRepositoryProbe,
             new SessionLogFileContext(),
-            TimeProvider.System,
+            clock ?? TimeProvider.System,
             NullLogger<CopilotCliNotificationService>.Instance);
     }
 

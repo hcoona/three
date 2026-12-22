@@ -51,6 +51,16 @@ the assignment in [SummaryHandoff](../../specs/SummaryHandoff.tla);
 the Local nonce and pending handoff branch is historical. No current
 dependency on Local files is implied.
 
+For the active nonblocking case, [FallbackReplay](../../specs/FallbackReplay.tla)
+drives two eligible interactive stops through that same lifecycle. The
+first has a current summary. The second has none: the child response
+is invisible at this boundary. The driver supplies both idles; weak
+fairness excludes indefinitely delaying an enabled step. Require two
+positive decisions and fallback on the second. Waiting for content that
+never arrives violates progress even though it cannot violate the old
+pending-handoff invariant. This guarantees neither host callbacks nor
+HTTP delivery.
+
 ## Independent questions
 
 [RequestWindow](../../specs/RequestWindow.tla) starts with three root
@@ -101,6 +111,7 @@ The [composer](../../src/Notifications/NotificationComposer.cs) budgets
 encoded text and repeats the identifying header. The two-turn fixture
 uses 1,000 ampersands plus `End`, within the preview limit but requiring
 two parts after escaping. Deliver a later turn with no summary first.
+Distinguish both event times from the fixed worker clock on each part.
 For the earlier result compare headers and reassembled summary, submitted
 part count, exit, remaining files and byte-exact recovery after first-part
 rejection. [TelegramBotClient](../../src/Notifications/TelegramBotClient.cs)
