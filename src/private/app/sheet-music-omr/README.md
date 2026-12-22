@@ -457,6 +457,17 @@ A digit above a vertical triad cannot label just its lowest note. This
 conservative check can also reject legible marks, including staggered or
 side-by-side placements. It does not search for untagged digits.
 
+To diagnose a wrong or unreadable digit without rendering the page again,
+pass `on_digit_rejected=failures.append` with a local list to the preparation
+call and separately to `check_processor_images`. With the fingering screen
+enabled, the callback receives the scan key, page-local system, clean or
+scanned view, stage and failed digit before the usual rejection. The digit
+includes the note ID, expected and observed values (`None` for an abstention),
+frame size, grayscale frame digest, box and the **unmasked grayscale bytes**
+read by the probe. Keep this record private with the run. The factory does not
+save it or carry the callback to a later call. A callback error propagates.
+Clipping, contrast and attachment failures are not digit-shape decisions.
+
 Set `verify_notes=True` for a separate [written note check](src/sheet_music_omr/synthetic/note_checks.py).
 You can use both options together. For example, an F sharp in the key
 signature does not require a sharp on the next F. A printed natural on

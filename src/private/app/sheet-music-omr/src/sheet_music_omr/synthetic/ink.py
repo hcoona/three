@@ -6,6 +6,7 @@ Check the native export first. Only controls of the *same* SVG can be used.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import math
 from dataclasses import dataclass, replace
@@ -22,7 +23,7 @@ from sheet_music_omr.synthetic.fingering_ink import check_columns, head_sites
 from sheet_music_omr.synthetic.renderers import RenderRejected
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Iterator, Sequence
     from xml.etree.ElementTree import Element
 
     from sheet_music_omr.synthetic.degrade import Box, Displacement, PixelBox
@@ -345,12 +346,33 @@ def trace_page(
     return tuple(result)
 
 
-def _check_digit(
+@dataclass(frozen=True, slots=True, repr=False)
+class DigitRejection:
+    """Private observation of a wrong or unreadable fingering, not a label.
+
+    `pixels` holds the exact unmasked 8-bit grayscale patch in row-major
+    order. `box` uses exclusive right and bottom edges in the checked image.
+    The digest covers the entire white-backed grayscale frame, not a PNG.
+    """
+
+    note_id: str
+    expected: str
+    observed: str | None
+    image_size: tuple[int, int]
+    gray_sha256: str
+    box: PixelBox
+    pixels: bytes
+
+
+def _check_digit(  # noqa: PLR0913
     gray: np.ndarray,
     ink: np.ndarray,
     paint: np.ndarray,
     digit: str,
     probe: FingeringProbe,
+    *,
+    note_id: str,
+    on_digit_rejected: Callable[[DigitRejection], None] | None,
 ) -> None:
     if np.setdiff1d(ink, paint).size:
         msg = "Incomplete digit footprint"
@@ -358,14 +380,30 @@ def _check_digit(
     # Locate by the whole painted footprint, not just the black core.
     # Never mask by the proposed glyph or replace actual image pixels.
     y, x = np.divmod(paint, gray.shape[1])
-    patch = gray[y.min() : y.max() + 1, x.min() : x.max() + 1]
+    left, top = int(x.min()), int(y.min())
+    right, bottom = int(x.max()) + 1, int(y.max()) + 1
+    patch = gray[top:bottom, left:right]
     observed = probe.read(patch)
-    if observed is None:
-        msg = "Uncertain fingering shape"
-        raise RenderRejected(msg)
-    if observed != digit:
-        msg = "Fingering shape differs from the label"
-        raise RenderRejected(msg)
+    if observed == digit:
+        return
+    if on_digit_rejected is not None:
+        on_digit_rejected(
+            DigitRejection(
+                note_id=note_id,
+                expected=digit,
+                observed=observed,
+                image_size=(gray.shape[1], gray.shape[0]),
+                gray_sha256=hashlib.sha256(gray).hexdigest(),
+                box=(left, top, right, bottom),
+                pixels=patch.tobytes(),
+            )
+        )
+    msg = (
+        "Uncertain fingering shape"
+        if observed is None
+        else "Fingering shape differs from the label"
+    )
+    raise RenderRejected(msg)
 
 
 def _contrast(
@@ -393,15 +431,20 @@ def _contrast(
     )
 
 
-def check_ink(
+def check_ink(  # noqa: PLR0913
     traces: Sequence[InkTrace],
     image: Image.Image,
     box: PixelBox,
     field: Displacement,
     *,
     fingerings: FingeringProbe | None = None,
+    on_digit_rejected: Callable[[DigitRejection], None] | None = None,
 ) -> None:
-    """Check contrast and optionally digit shape and column membership."""
+    """Check contrast and optionally digit shape and column membership.
+
+    Only shape mismatches or abstentions notify the optional private sink.
+    Its return cannot release a rejected sample. Sink errors propagate.
+    """
     gray = np.asarray(on_white_paper(image).convert("L"))
     left, top, right, bottom = box
 
@@ -436,7 +479,15 @@ def check_ink(
                 msg = "Missing digit footprint"
                 raise RenderRejected(msg)
             paint = project(mark.digit_pixels, foreground=True)
-            _check_digit(gray, ink, paint, mark.digit, fingerings)
+            _check_digit(
+                gray,
+                ink,
+                paint,
+                mark.digit,
+                fingerings,
+                note_id=mark.note_id,
+                on_digit_rejected=on_digit_rejected,
+            )
 
     if fingerings is not None:
         check_columns(traces, field)

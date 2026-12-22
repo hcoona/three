@@ -12,7 +12,7 @@ import hashlib
 import io
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from PIL import Image
 
@@ -41,6 +41,37 @@ if TYPE_CHECKING:
     from sheet_music_omr.synthetic.injector import InjectionResult
     from sheet_music_omr.synthetic.ink import InkTrace
     from sheet_music_omr.training.decoding import SystemPromptState
+
+
+type _Side = Literal["clean", "scan"]
+type _Stage = Literal["page", "crop", "processor"]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class FingeringRejection:
+    """Private shape failure on a particular page, system and image layer."""
+
+    key: PairedScanKey
+    system: int
+    view: _Side
+    stage: _Stage
+    digit: ink.DigitRejection
+
+
+def _reporter(
+    sink: Callable[[FingeringRejection], None] | None,
+    key: PairedScanKey,
+    system: int,
+    view: _Side,
+    stage: _Stage,
+) -> Callable[[ink.DigitRejection], None] | None:
+    if sink is None:
+        return None
+
+    def report(digit: ink.DigitRejection) -> None:
+        sink(FingeringRejection(key, system, view, stage, digit))
+
+    return report
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,20 +108,36 @@ class SystemPair:
         return packaging.category_supervision_mask("verovio")
 
     def check_processor_images(
-        self, clean: Image.Image, scan: Image.Image
+        self,
+        clean: Image.Image,
+        scan: Image.Image,
+        *,
+        on_digit_rejected: Callable[[FingeringRejection], None] | None = None,
     ) -> None:
         """Check ink on full-frame reconstructions of both processor inputs.
 
         The caller must bind the actual tensors and verify that preprocessing
-        was a whole-frame resize, without padding or further crops.
+        was a whole-frame resize, without padding or further crops. The
+        optional private failure sink applies only to this call.
         """
-        for image, view in ((clean, self.clean), (scan, self.scan)):
+        frames: tuple[tuple[_Side, Image.Image, SystemView], ...] = (
+            ("clean", clean, self.clean),
+            ("scan", scan, self.scan),
+        )
+        for side, image, view in frames:
             ink.check_ink(
                 self.traces,
                 image,
                 view.box,
                 view.displacement,
                 fingerings=self.fingerings,
+                on_digit_rejected=_reporter(
+                    on_digit_rejected,
+                    self.key,
+                    self.prompt.page_system_tuple[1],
+                    side,
+                    "processor",
+                ),
             )
 
 
@@ -189,6 +236,9 @@ def _views(  # noqa: PLR0913
     *,
     marks: tuple[tuple[InkTrace, ...], ...],
     fingerings: FingeringProbe | None,
+    key: PairedScanKey,
+    view: _Side,
+    on_digit_rejected: Callable[[FingeringRejection], None] | None,
 ) -> tuple[SystemView, ...]:
     spacing = _estimate_page_staff_space_blind(image.convert("L"))
     fingerprint = hashlib.sha256(image.tobytes()).hexdigest()
@@ -214,9 +264,21 @@ def _views(  # noqa: PLR0913
             (0, 0, image.width, image.height),
             field,
             fingerings=fingerings,
+            on_digit_rejected=_reporter(
+                on_digit_rejected, key, system.system, view, "page"
+            ),
         )
         crop = _resample_blind_crop_14px(image, box, spacing)
-        ink.check_ink(traces, crop, box, field, fingerings=fingerings)
+        ink.check_ink(
+            traces,
+            crop,
+            box,
+            field,
+            fingerings=fingerings,
+            on_digit_rejected=_reporter(
+                on_digit_rejected, key, system.system, view, "crop"
+            ),
+        )
         stream = io.BytesIO()
         crop.save(stream, format="PNG")
         result.append(
@@ -232,6 +294,7 @@ def _crops(
     marks: tuple[tuple[InkTrace, ...], ...],
     key: PairedScanKey,
     fingerings: FingeringProbe | None,
+    on_digit_rejected: Callable[[FingeringRejection], None] | None = None,
 ) -> tuple[tuple[SystemView, ...], tuple[SystemView, ...]]:
     with Image.open(io.BytesIO(page.png), formats=["PNG"]) as im:
         clean = degrade.on_white_paper(im).convert("RGB")
@@ -248,7 +311,16 @@ def _crops(
         msg = "Clean page overlay rejected"
         raise RenderRejected(msg)
     original = _views(
-        page, clean, field, boxes, measures, marks=marks, fingerings=fingerings
+        page,
+        clean,
+        field,
+        boxes,
+        measures,
+        marks=marks,
+        fingerings=fingerings,
+        key=key,
+        view="clean",
+        on_digit_rejected=on_digit_rejected,
     )
     scan = degrade.apply_paired_scan(
         clean, systems, [m.box for m in g.measures], key=key
@@ -261,6 +333,9 @@ def _crops(
         scan.measure_boxes,
         marks=marks,
         fingerings=fingerings,
+        key=key,
+        view="scan",
+        on_digit_rejected=on_digit_rejected,
     )
     return original, scanned
 
@@ -281,6 +356,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     count_rasters: Callable[[int], None] | None = None,
     verify_fingerings: bool = False,
     verify_notes: bool = False,
+    on_digit_rejected: Callable[[FingeringRejection], None] | None = None,
 ) -> tuple[SystemPair, ...]:
     """Render an already authorized variant once, then scan its actual pages.
 
@@ -288,6 +364,10 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     symbolic gate, not a count of systems passing downstream ink checks.
     Set verify_fingerings for an additional digit and vertical stack screen
     on both pages, crops and subsequent processor reconstructions.
+    With that screen enabled, on_digit_rejected can retain a private
+    observation before a shape failure unwinds. It cannot change the verdict
+    and is not kept by the returned pairs. Pass a separate sink when checking
+    processor reconstructions.
     Set verify_notes to trace written positions, signs and duration cues
     through the same views. Neither option certifies a training example.
     Keep the caller's timing, provenance and rejected-variant records separate.
@@ -347,7 +427,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
         marks = ink.trace_page(measures, svg, page, control)
         if verify_notes:
             marks = note_checks.trace_notes(measures, svg, page, control, marks)
-        clean, scan = _crops(page, marks, page_key, probe)
+        clean, scan = _crops(page, marks, page_key, probe, on_digit_rejected)
         for original, scanned, traces in zip(clean, scan, marks, strict=True):
             i = len(pairs)
             doc = docs[i]
