@@ -1,0 +1,10 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Packages.props" />
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'AptRepositoryPublisher' or '$(MSBuildProjectName)' == 'AptRepositoryPublisher.Tests'">
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsingMSTestSdk)' == 'true'">
+    <!-- MSTest.Sdk supplies the test reporter versions. -->
+    <PackageVersion Remove="Microsoft.Testing.Extensions.CodeCoverage;Microsoft.Testing.Extensions.TrxReport" />
+  </ItemGroup>
+</Project>

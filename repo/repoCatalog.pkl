@@ -21,6 +21,11 @@ groups {
 }
 
 components {
+    ["scopes/apt-repository-publisher"] {
+        primaryProject = "src/AptRepositoryPublisher.csproj"
+        additionalProjects { "tests/AptRepositoryPublisher.Tests/AptRepositoryPublisher.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
     ["scopes/cf-ddns-updater"] {
         primaryProject = "src/CfDdnsUpdater.csproj"
         additionalProjects { "tests/Hcoona.CfDdnsUpdater.Tests/Hcoona.CfDdnsUpdater.Tests.csproj" }

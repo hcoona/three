@@ -1,0 +1,15 @@
+[
+    {"event":"commit","actor":1,"suite":"stable","slots":["A","A","",""]},
+    {"event":"confirm","actor":1,"suite":"stable","slots":[]},
+    {"event":"pin","actor":1,"suite":"stable","slots":["A","A","",""]},
+    {"event":"commit","actor":3,"suite":"stable","slots":["A","A","A","A"]},
+    {"event":"confirm","actor":3,"suite":"stable","slots":[]},
+    {"event":"commit","actor":2,"suite":"stable","slots":["A","A","AB","A"]},
+    {"event":"confirm","actor":2,"suite":"stable","slots":[]},
+    {"event":"commit","actor":4,"suite":"testing","slots":["A","A","",""]},
+    {"event":"confirm","actor":4,"suite":"testing","slots":[]},
+    {"event":"pin","actor":4,"suite":"testing","slots":["A","A","",""]},
+    {"event":"commit","actor":5,"suite":"testing","slots":["A","A","B",""]},
+    {"event":"confirm","actor":5,"suite":"testing","slots":[]},
+    {"event":"confirm","actor":6,"suite":"stable","slots":[]}
+]

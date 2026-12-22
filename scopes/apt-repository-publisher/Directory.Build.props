@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Build.props" />
+  <PropertyGroup>
+    <TestingPlatformShowTestsFailure Condition="'$(TestingPlatformShowTestsFailure)' == ''">true</TestingPlatformShowTestsFailure>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AptRepositoryPublisher'">
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../verification/history.json" Link="history.json" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/AptRepositoryPublisher.csproj" />
+  </ItemGroup>
+</Project>
