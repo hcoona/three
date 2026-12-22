@@ -246,6 +246,39 @@ public sealed class DotNetRepositoryReaderTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow("error : Invalid framework in project A")]
+    [DataRow("error NU1004: Lock file is inconsistent")]
+    public async Task ReleaseDiscoveryKeepsFirstRestoreErrorBeforeLongStackTrace(string cause)
+    {
+        using var fixture = await DotNetEndpointFixture.CreateAsync(context.CancellationToken);
+        var files = new DotNetReadFiles(typeof(DotNetGraphTask).Assembly.Location,
+            Path.Combine(fixture.Scratch, "release.proj"),
+            Path.Combine(fixture.Scratch, "release.request.json"),
+            Path.Combine(fixture.Scratch, "release.response.json"), 30);
+        string progress = new('p', NativeDiagnostic.TailLength);
+        string trace = new('t', NativeDiagnostic.TailLength);
+        string stdout = $"{progress}\r\nNuGet.RestoreEx.targets(19,5): {cause}\r\n" +
+            $"NuGet.RestoreEx.targets(19,5): error :    at ValidateFrameworks {trace}\r\n" +
+            "last frame";
+        var reader = new DotNetRepositoryReader(fixture.Checkout, files, (_, _) =>
+            Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 1,
+                stdout, "restore stderr", 0, null)), "product/A.csproj", new("win-x64", null));
+
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            reader.ReadEndpointAsync(context.CancellationToken));
+
+        Assert.Contains("role ReleaseRestore", failure.Message);
+        Assert.Contains("GenerateRestoreGraphFile", failure.Message);
+        Assert.Contains("product/A.csproj", failure.Message);
+        Assert.Contains("Exited, exit 1.", failure.Message);
+        Assert.Contains(cause, failure.Message);
+        Assert.Contains("[truncated]", failure.Message);
+        Assert.EndsWith("last frame stderr: restore stderr", failure.Message);
+        Assert.IsLessThan(NativeDiagnostic.TailLength + fixture.Root.Length + 512,
+            failure.Message.Length);
+    }
+
+    [TestMethod]
     public async Task ReadCancellationAndNativeFailureReturnNoFacts()
     {
         var fixture = await DotNetEndpointFixture.SharedAsync(context.CancellationToken);
