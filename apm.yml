@@ -56,7 +56,7 @@ dependencies:
       path: skills/microsoft-code-reference
       ref: 866ce7dc865ce2097309b0e400c8b83502674d5f # main
     - microsoft/win-dev-skills/plugins/winui#v0.7.1
-    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.15
+    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.16
   mcp:
     # Use a name accepted by Pi: letters, digits, underscores, and hyphens only.
     - name: context7
