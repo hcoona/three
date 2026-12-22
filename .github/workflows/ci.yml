@@ -209,7 +209,16 @@ jobs:
               cd "$endpoint"
               mise install --monorepo --locked --jobs 1 dotnet
               mise install --locked dotnet node pnpm pkl
+              # Temporary for #2603: warn on the old YamlDotNet basis only.
+              audit_args=()
+              old_basis=5fb7d9449af0724519c48e3fdae9eff516b37cb3
+              if [[ $PWD == */basis &&
+                    ${GITHUB_SHA:-$old_basis} != "$old_basis" &&
+                    $(git rev-parse HEAD) == "$old_basis" ]]; then
+                audit_args=(-property:WarningsNotAsErrors=NU1903)
+              fi
               mise exec --locked dotnet -- dotnet restore dirs.proj \
+                "${audit_args[@]}" \
                 -property:Configuration=Debug -property:ContinuousIntegrationBuild=true \
                 -property:RestoreLockedMode=true \
                 "-binaryLogger:$RUNNER_TEMP/dotnet-group/endpoint-preparation/$(basename "$endpoint").binlog"
@@ -1345,7 +1354,16 @@ jobs:
               mise install --locked dotnet node pnpm
               mise exec --locked dotnet -- dotnet tool restore
               if [[ -f src/private/app/workflow-delivery/WorkflowDelivery.csproj ]]; then
+                # Temporary for #2603: warn on the old YamlDotNet basis only.
+                audit_args=()
+                old_basis=5fb7d9449af0724519c48e3fdae9eff516b37cb3
+                if [[ $endpoint == basis &&
+                      ${GITHUB_SHA:-$old_basis} != "$old_basis" &&
+                      $(git rev-parse HEAD) == "$old_basis" ]]; then
+                  audit_args=(-property:WarningsNotAsErrors=NU1903)
+                fi
                 mise exec --locked dotnet -- dotnet restore src/private/app/workflow-delivery/WorkflowDelivery.csproj \
+                  "${audit_args[@]}" \
                   --locked-mode -property:Configuration=Debug -property:ContinuousIntegrationBuild=true \
                   -property:RestoreLockedMode=true "-binaryLogger:$state/$endpoint-restore.binlog"
               fi
