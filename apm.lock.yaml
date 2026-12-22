@@ -232,8 +232,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: d924178d2637413fbf924d138922a59a778c2c5a
-  resolved_ref: v1.14.12
+  resolved_commit: 814bc27283301154d6cc056709fe1df8de157870
+  resolved_ref: v1.14.15
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
@@ -253,9 +253,9 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
-  version: 0.2.6
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.2.8
   virtual_path: plugins/dotnet
   is_virtual: true
   package_type: marketplace_plugin
@@ -281,22 +281,26 @@ dependencies:
   - .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md
   - .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md
   - .agents/skills/msbuild/references/antipatterns/private-assets.md
+  - .agents/skills/msbuild/references/authoring-review.md
   - .agents/skills/msbuild/references/binlog-failure-analysis.md
   - .agents/skills/msbuild/references/binlog-generation.md
   - .agents/skills/msbuild/references/build-perf-baseline.md
   - .agents/skills/msbuild/references/build-perf-diagnostics.md
+  - .agents/skills/msbuild/references/build-performance.md
   - .agents/skills/msbuild/references/copy-to-output-directory.md
   - .agents/skills/msbuild/references/eval-performance.md
   - .agents/skills/msbuild/references/extension-points.md
   - .agents/skills/msbuild/references/incremental-build.md
+  - .agents/skills/msbuild/references/incremental-repair.md
   - .agents/skills/msbuild/references/msbuild-antipatterns.md
+  - .agents/skills/msbuild/references/scratch-copy-verification.md
   - .agents/skills/setup-local-sdk
   - .agents/skills/setup-local-sdk/LICENSE
   - .agents/skills/setup-local-sdk/SKILL.md
   deployed_file_hashes:
     .agents/skills/csharp-expert/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/csharp-expert/SKILL.md: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
-    .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+    .agents/skills/csharp-expert/SKILL.md: sha256:a8e40dbfa6ceb6da46230c871c70c450624e5f76a1f323dbac210dfec4f68f1a
+    .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:89295f23219b84b001f30da7c2e43c1d81a139d77bbe14f13336578a013668bb
     .agents/skills/csharp-refactoring/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
     .agents/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
@@ -307,22 +311,26 @@ dependencies:
     .agents/skills/dotnet-breaking-changes/references/public-api.md: sha256:38e9ba24036b69b9b19c7c50cf4a14723cd8f0968a8204a6a0a9b808693915a6
     .agents/skills/dotnet-breaking-changes/references/source-generation.md: sha256:90cb491f2fa04d44a81f2a4f19305f602f4f1a3cb0a9cb27c72622e70944c0f5
     .agents/skills/msbuild/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/msbuild/SKILL.md: sha256:21a2d7feed0edbe5e1e2c9be7938f0f77f4b779a8526c0c362c9100ef8a97fe2
+    .agents/skills/msbuild/SKILL.md: sha256:d150a72155746fd2d9198f00596755763c503f2a26057e5141c0c295106fa5a8
     .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md: sha256:e86a52ded9a846f702def7a92003460ebb1b78a769b1da720b1947abbc524057
     .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md: sha256:361f23ef4cd84da9f8bf875151b2b1df27e0a2ab3354b8b6728d88b94db131ad
     .agents/skills/msbuild/references/antipatterns/private-assets.md: sha256:76ff2c88d729494b21fe3f12078b10e10ffcbc41857161defeb79487b97d829c
+    .agents/skills/msbuild/references/authoring-review.md: sha256:3b4186bf599b72eb1cf450e224df65ca6a3d94c4e80868fc9c82ad791572f4ff
     .agents/skills/msbuild/references/binlog-failure-analysis.md: sha256:11b3962a232ef18ac184be8a52c86de8b35f05e10a3bfc7d5f5b3396f707e5ca
     .agents/skills/msbuild/references/binlog-generation.md: sha256:f6fc3dfbcb895b3cf5cc4c98dcacd76c3eaaab9d3b1a6e714a3bd596557df512
     .agents/skills/msbuild/references/build-perf-baseline.md: sha256:7e45dbf46d1912bde691c2ff2e184d0ce7f1521c30f21658a730cee815ec52fb
     .agents/skills/msbuild/references/build-perf-diagnostics.md: sha256:c715b1dfa297f898b45e893937e40d96e02f6f44c9c3f508dc4442c6dc7cc2f8
+    .agents/skills/msbuild/references/build-performance.md: sha256:2dd08d907255f9de6d6f845307141f357f0cc10557bd2c4ffbdba820035fd8ca
     .agents/skills/msbuild/references/copy-to-output-directory.md: sha256:01409f41fd8df30189d544d82dd20556690e5b2c0f16993625f1492d7bff09b2
     .agents/skills/msbuild/references/eval-performance.md: sha256:8a4eeb553ab4e43c9b2b19252fee41bd7a275fca4a8536920e99f9826cb00bdd
-    .agents/skills/msbuild/references/extension-points.md: sha256:d7f6f7068366f893eecaf43a02f6d7a4fe8e2dd4933140f789560d81c58b40a5
+    .agents/skills/msbuild/references/extension-points.md: sha256:0ef66b35392a5c1fe84f41e63b6f74c52b8bbbe35dc0c66b311186c7a2c2fcc0
     .agents/skills/msbuild/references/incremental-build.md: sha256:d5a177edfd5010837c799ec15d98930b43d28dd41b5095337a447bdef8236818
-    .agents/skills/msbuild/references/msbuild-antipatterns.md: sha256:841b9a256840ebfd822401c32ac53efdfb4e3ad5d7790863f8031a8da237924e
+    .agents/skills/msbuild/references/incremental-repair.md: sha256:c5daa9541e38c5925959f405307b48b52a889e3fb2fe7e68803fcb63770e0b96
+    .agents/skills/msbuild/references/msbuild-antipatterns.md: sha256:a75ca759541f72519c8cf22cffadbde461c8c6d711c8de2f0ed5877aeee2f2be
+    .agents/skills/msbuild/references/scratch-copy-verification.md: sha256:4bb237817db29f84ec294dad3676b7593567e542f07d90878b00c92d71c074c4
     .agents/skills/setup-local-sdk/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/setup-local-sdk/SKILL.md: sha256:6b4904db9ae950da582f85dc2f4cf2adf586776d84ce805a273edb4045f1a74e
-  content_hash: sha256:19d50f6091feeeb7064dd03c26675d9e7262f70235cca135ba5007d8e99a037b
+  content_hash: sha256:22858255179e739d94ca9003a1c6c2023e432d0ea27f127707775f175a789dda
   carried_licenses:
   - path: .apm/skills/csharp-expert/LICENSE
     source: LICENSE
@@ -360,7 +368,7 @@ dependencies:
   native_plugin:
     name: dotnet
     root: .agents/plugins/dotnet
-    fingerprint: sha256:74db5b43e5722aa17e231a95010d62564635f55bb282d4f647cd9dbb4d930c66
+    fingerprint: sha256:d9351eb416d7c83f7bc022783ef46ce7c4c081f2102e0ac78aa3eead4560a572
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -369,8 +377,8 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-advanced
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
   version: 0.2.3
   virtual_path: plugins/dotnet-advanced
   is_virtual: true
@@ -394,18 +402,18 @@ dependencies:
   - .agents/skills/vectorization/SKILL.md
   deployed_file_hashes:
     .agents/skills/csharp-scripts/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/csharp-scripts/SKILL.md: sha256:acc0ea3c023127db9ef4be653686b543808597a252a1ab06a3754a3ae93572f9
+    .agents/skills/csharp-scripts/SKILL.md: sha256:7244fe1c86e3c6464ef9913c2df2cf315731fc493ba1baf0b4fd8b4676c2e915
     .agents/skills/dotnet-pinvoke/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/dotnet-pinvoke/SKILL.md: sha256:05f8fe734ec6b010b8c3eefb28cf594123fec1ce3688cd08f4a804097237037a
-    .agents/skills/dotnet-pinvoke/references/diagnostics.md: sha256:5c3596bc66f89a20dc1216d133fda6cdcf3af951e8ce41bc35c4fc90861528a7
+    .agents/skills/dotnet-pinvoke/references/diagnostics.md: sha256:b3565f6e1663a1cf2e3387acd64ba496054f16bb0fcb1d0be77bd1e2fe0613bf
     .agents/skills/dotnet-pinvoke/references/type-mapping.md: sha256:b8987c9264dc44704dbfdcfe8071f702c7d976cf3aabb6b686850df600c36d7c
     .agents/skills/nuget-trusted-publishing/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/nuget-trusted-publishing/SKILL.md: sha256:e12a67e1239989a36b8835b715daf94a4223c89fbc21336bb24107f51363c3e5
+    .agents/skills/nuget-trusted-publishing/SKILL.md: sha256:8be81932549e4698db573ef3074eb36eddd6f8682d56c333ddb53e3ab4d3ea72
     .agents/skills/nuget-trusted-publishing/references/package-types.md: sha256:f413d6ee9fc24c5b886dfcb0f7063b2bfa16bd8e6a5c938ca103ffd001b4f3b6
     .agents/skills/nuget-trusted-publishing/references/publish-workflow.md: sha256:632b8e8db22115237ce305ddbca00a41d3cbb10869f1cdc3116e329a35ab70df
     .agents/skills/vectorization/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/vectorization/SKILL.md: sha256:7dd6ac2b67b2a2def86045b708993fc651cf9eeaba0c2b72396f548216c97b77
-  content_hash: sha256:59334960d2ff5f281ac7d58c50c9318cf3e99682c870171d1f6a5c582f39296b
+  content_hash: sha256:f4871a61e563c8a876e4af2ae1bf86b90d60293962b9e102e7ad1752f9c8b0c3
   carried_licenses:
   - path: .apm/skills/csharp-scripts/LICENSE
     source: LICENSE
@@ -437,7 +445,7 @@ dependencies:
   native_plugin:
     name: dotnet-advanced
     root: .agents/plugins/dotnet-advanced
-    fingerprint: sha256:b26d49eed2e6594bc7f19f283a02474a18fa6f6821bf4b1b9ad571ec0b6ceb39
+    fingerprint: sha256:a28fdf36494d287f6d1f2f4f275dbf304f226e914a7a24a13924956e29a1dd3b
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -446,8 +454,8 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-ai
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
   version: 0.1.6
   virtual_path: plugins/dotnet-ai
   is_virtual: true
@@ -496,8 +504,8 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-data
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
   version: 0.1.6
   virtual_path: plugins/dotnet-data
   is_virtual: true
@@ -511,10 +519,10 @@ dependencies:
   - .agents/skills/optimizing-ef-core-queries/SKILL.md
   deployed_file_hashes:
     .agents/skills/create-datadriven-aspnetcore/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/create-datadriven-aspnetcore/SKILL.md: sha256:b90587c30ae832293bd25abeeb9f2df1a25dc28bbae0908e3d722086a2c7cf6a
+    .agents/skills/create-datadriven-aspnetcore/SKILL.md: sha256:d1d39c45516f6be2c4425d51f787cdce7b074892b3d4732d800f43ce01546e3c
     .agents/skills/optimizing-ef-core-queries/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/optimizing-ef-core-queries/SKILL.md: sha256:a4c0d87d624f3ac1e291db0e613026815ee3247f5414ece17fd3b45600943ff7
-  content_hash: sha256:606baf5cbaa36e61e7eb056b3a840cb5303ccd60c0fa92c247910ee9c5adc4eb
+    .agents/skills/optimizing-ef-core-queries/SKILL.md: sha256:37ce4fddc6571fb4852edbc056c7c0e5f5b94e2295af0ed61e2e703b662ce8f2
+  content_hash: sha256:96db107e40db5518ca52b9f3c175ebca22d44962b60b9d06d6b75dd309780638
   carried_licenses:
   - path: .apm/skills/create-datadriven-aspnetcore/LICENSE
     source: LICENSE
@@ -534,7 +542,7 @@ dependencies:
   native_plugin:
     name: dotnet-data
     root: .agents/plugins/dotnet-data
-    fingerprint: sha256:5f6fccf48b083c992c39ef0903ad05f976a333bd66b165ffa11eb7964e6d7d1a
+    fingerprint: sha256:bf8b567f88318d2161c7936c891aa45d18c4169751d6f7fc88a02d89dc61bd5c
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -543,8 +551,8 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-diag
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
   version: 0.1.3
   virtual_path: plugins/dotnet-diag
   is_virtual: true
@@ -699,9 +707,9 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-msbuild
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
-  version: 0.1.12
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.1.13
   virtual_path: plugins/dotnet-msbuild
   is_virtual: true
   package_type: marketplace_plugin
@@ -794,14 +802,14 @@ dependencies:
     .agents/skills/copy-to-output-directory/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/copy-to-output-directory/SKILL.md: sha256:f099db9b3165ca2e49e4c3117612ef2d4e133af67c4a33b9b32775c9b493e52c
     .agents/skills/directory-build-organization/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/directory-build-organization/SKILL.md: sha256:747e01fe8e1e78f65b52527b066d7e195375351749996c8e03dbed21e4720af4
+    .agents/skills/directory-build-organization/SKILL.md: sha256:51326483f0addb983fecafaf0e345d9f5da830d6092af4f3a4697cf52706d97e
     .agents/skills/directory-build-organization/references/common-patterns.md: sha256:6e651cb87034e162e8a966228cbf837612e434c564fd7f9928d38ef44a12e7f3
     .agents/skills/directory-build-organization/references/multi-level-examples.md: sha256:6120bf2b385eb2cf348c66173bb27ade493d570db8c497881cc8319f448c820a
-    .agents/skills/directory-build-organization/references/targetframework-props-pitfall.md: sha256:a5f0b84a3138e5fdf1fdf103268493006756a1c86312952926f3a10c3e5dd738
+    .agents/skills/directory-build-organization/references/targetframework-props-pitfall.md: sha256:467cf00867258b3a26c0cd5e521293d15e2dc401db1e92c94aa9904c99c75cd7
     .agents/skills/eliminate-redundant-restores/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/eliminate-redundant-restores/SKILL.md: sha256:178c6b44ae9d5a4b5aedefa73b1366be7d389e07a3c855e2bdceeb54cc435e74
     .agents/skills/eval-performance/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/eval-performance/SKILL.md: sha256:b8cf15c63dcd1f7b97b474c66f328154d492e9eafe50cc2e0c0fd9e3150d235c
+    .agents/skills/eval-performance/SKILL.md: sha256:33b202e9a0dd2118b2fb7dd40bd5f31eba929d0e21d3f8503021f7a17640febd
     .agents/skills/extension-points/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/extension-points/SKILL.md: sha256:fdc86938bd6279a5d3abe2adb49606ce675d91534798cff9e89075e903adff09
     .agents/skills/find-repeated-work-within-one-build/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
@@ -813,12 +821,12 @@ dependencies:
     .agents/skills/item-management/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/item-management/SKILL.md: sha256:dacc4c4c05d7555224b7212411e6151f4a9beca460f2b02c05b63dfc073f8d2e
     .agents/skills/msbuild-antipatterns/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/msbuild-antipatterns/SKILL.md: sha256:9bd1780bd671c5ce3774d3857cb6323ef61ca1e99faae9d2579552bf130ad230
-    .agents/skills/msbuild-antipatterns/references/additional-antipatterns.md: sha256:4a62a12ba5173eb5c3d8b66e2ec4a9f0248e815aacd065664175b6db72adb6d9
+    .agents/skills/msbuild-antipatterns/SKILL.md: sha256:70dd0d5b84d3121a536fb6066d1567e9c5027ae42d39892394b53bf7b4616f02
+    .agents/skills/msbuild-antipatterns/references/additional-antipatterns.md: sha256:4206f4da7b0c5632d4f3088e9d45a025daff66beab595243e7e0ab6b7640e978
     .agents/skills/msbuild-antipatterns/references/incremental-build-inputs-outputs.md: sha256:006a123ea16f95aeb216ae9e2a59be48fc82f15e66ecccdbb92fdcf03b05fdc4
     .agents/skills/msbuild-antipatterns/references/private-assets.md: sha256:1e678c0ef9667d9df92ff71ca12737ac3a4ed26050d73e5197a2478356e0b4f5
     .agents/skills/msbuild-modernization/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/msbuild-modernization/SKILL.md: sha256:5329062e9a28f072771f5a36b17a36c9c7db894ad32eb20dfe7bd3bb8370b74a
+    .agents/skills/msbuild-modernization/SKILL.md: sha256:b9cb07abfffb74560e7de0d62f3754ff2e950abb1c66bd7498428b1f93a7d2f2
     .agents/skills/property-patterns/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/property-patterns/SKILL.md: sha256:fa35856fde19371c9de57c518c468a02e8fe26a80b4ee99a5a680cf1449582fd
     .agents/skills/resolve-project-references/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
@@ -829,8 +837,8 @@ dependencies:
     .agents/skills/troubleshoot-binlog-mcp/SKILL.md: sha256:3fdcbbdcdbe1d07d2dc79c4481866a4ea238848966349151bf5d42f7cf029fba
     .codex/agents/build-perf.toml: sha256:e29d207918f8c5a73d7ee84941f0e6916fe52a877d6bd2a935e7415a29f078bc
     .codex/agents/msbuild-code-review.toml: sha256:38fc5d7eaca905f4bd3e6e41d117e49a47ce0364797acee12ce843aa5ddfac2e
-    .codex/agents/msbuild.toml: sha256:a63f40e565a83f538595e0e4f787c3d5b6148882216ecd0b02199ab92f70b032
-  content_hash: sha256:e9628c315a8d17215a1cd4af99b1ee2e5041e1f05ff5c25272510faec3dd236e
+    .codex/agents/msbuild.toml: sha256:171ad670a9de281df4110a3ecb7a97fccad67995f7f2f4c0f3e22845a28dc2a0
+  content_hash: sha256:13fee0749fc5e15db60168d9053cab85df2fc4b4ec7f7d682e786d33ac0932d5
   carried_licenses:
   - path: .apm/skills/binlog-failure-analysis/LICENSE
     source: LICENSE
@@ -964,7 +972,7 @@ dependencies:
   native_plugin:
     name: dotnet-msbuild
     root: .agents/plugins/dotnet-msbuild
-    fingerprint: sha256:73cc8b3cd1f1bdfc6f71becab9418e00041bef08b2c2a75911ea88fe6622da0a
+    fingerprint: sha256:7b7d4f80d38ca34f6aeb16dd212ed9ebdfa9592a47458a90c48b5e17f333b0ce
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -973,8 +981,8 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-nuget
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
   version: 0.1.1
   virtual_path: plugins/dotnet-nuget
   is_virtual: true
@@ -1021,132 +1029,101 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-test
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
-  version: 1.0.1
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 2.0.1
   virtual_path: plugins/dotnet-test
   is_virtual: true
   package_type: marketplace_plugin
   deployed_files:
-  - .agents/skills/assertion-quality
-  - .agents/skills/assertion-quality/LICENSE
-  - .agents/skills/assertion-quality/SKILL.md
-  - .agents/skills/code-testing
-  - .agents/skills/code-testing-agent
-  - .agents/skills/code-testing-agent/LICENSE
-  - .agents/skills/code-testing-agent/SKILL.md
-  - .agents/skills/code-testing-extensions
-  - .agents/skills/code-testing-extensions/LICENSE
-  - .agents/skills/code-testing-extensions/SKILL.md
-  - .agents/skills/code-testing-extensions/extensions/cpp-examples.md
-  - .agents/skills/code-testing-extensions/extensions/cpp.md
-  - .agents/skills/code-testing-extensions/extensions/dotnet-examples.md
-  - .agents/skills/code-testing-extensions/extensions/dotnet.md
-  - .agents/skills/code-testing-extensions/extensions/go-examples.md
-  - .agents/skills/code-testing-extensions/extensions/go.md
-  - .agents/skills/code-testing-extensions/extensions/java-examples.md
-  - .agents/skills/code-testing-extensions/extensions/java.md
-  - .agents/skills/code-testing-extensions/extensions/kotlin-examples.md
-  - .agents/skills/code-testing-extensions/extensions/kotlin.md
-  - .agents/skills/code-testing-extensions/extensions/powershell-examples.md
-  - .agents/skills/code-testing-extensions/extensions/powershell.md
-  - .agents/skills/code-testing-extensions/extensions/python-examples.md
-  - .agents/skills/code-testing-extensions/extensions/python.md
-  - .agents/skills/code-testing-extensions/extensions/ruby-examples.md
-  - .agents/skills/code-testing-extensions/extensions/ruby.md
-  - .agents/skills/code-testing-extensions/extensions/rust-examples.md
-  - .agents/skills/code-testing-extensions/extensions/rust.md
-  - .agents/skills/code-testing-extensions/extensions/swift.md
-  - .agents/skills/code-testing-extensions/extensions/typescript-examples.md
-  - .agents/skills/code-testing-extensions/extensions/typescript.md
-  - .agents/skills/code-testing/LICENSE
-  - .agents/skills/code-testing/SKILL.md
-  - .agents/skills/code-testing/unit-test-generation.prompt.md
-  - .agents/skills/coverage-analysis
-  - .agents/skills/coverage-analysis/LICENSE
-  - .agents/skills/coverage-analysis/SKILL.md
-  - .agents/skills/coverage-analysis/references/guidelines.md
-  - .agents/skills/coverage-analysis/references/output-format.md
-  - .agents/skills/coverage-analysis/references/report-generation.md
-  - .agents/skills/coverage-analysis/references/setup-discovery.md
-  - .agents/skills/coverage-analysis/scripts/Compute-CrapScores.ps1
-  - .agents/skills/coverage-analysis/scripts/CoverageData.ps1
-  - .agents/skills/coverage-analysis/scripts/Extract-MethodCoverage.ps1
-  - .agents/skills/crap-score
-  - .agents/skills/crap-score/LICENSE
-  - .agents/skills/crap-score/SKILL.md
-  - .agents/skills/detect-static-dependencies
-  - .agents/skills/detect-static-dependencies/LICENSE
-  - .agents/skills/detect-static-dependencies/SKILL.md
-  - .agents/skills/filter-syntax
-  - .agents/skills/filter-syntax/LICENSE
-  - .agents/skills/filter-syntax/SKILL.md
-  - .agents/skills/find-untested-sources
-  - .agents/skills/find-untested-sources/LICENSE
-  - .agents/skills/find-untested-sources/SKILL.md
-  - .agents/skills/find-untested-sources/scripts/Find-UntestedSources.cs
-  - .agents/skills/find-untested-sources/scripts/find_untested_sources.py
-  - .agents/skills/generate-testability-wrappers
-  - .agents/skills/generate-testability-wrappers/LICENSE
-  - .agents/skills/generate-testability-wrappers/SKILL.md
-  - .agents/skills/grade-tests
-  - .agents/skills/grade-tests/LICENSE
-  - .agents/skills/grade-tests/SKILL.md
-  - .agents/skills/migrate-static-to-wrapper
-  - .agents/skills/migrate-static-to-wrapper/LICENSE
-  - .agents/skills/migrate-static-to-wrapper/SKILL.md
-  - .agents/skills/mtp-hot-reload
-  - .agents/skills/mtp-hot-reload/LICENSE
-  - .agents/skills/mtp-hot-reload/SKILL.md
-  - .agents/skills/platform-detection
-  - .agents/skills/platform-detection/LICENSE
-  - .agents/skills/platform-detection/SKILL.md
-  - .agents/skills/platform-detection/references/command-mode.md
-  - .agents/skills/run-tests
-  - .agents/skills/run-tests/LICENSE
-  - .agents/skills/run-tests/SKILL.md
-  - .agents/skills/scaffold-dotnet-test-project
-  - .agents/skills/scaffold-dotnet-test-project/LICENSE
-  - .agents/skills/scaffold-dotnet-test-project/SKILL.md
-  - .agents/skills/test-analysis-extensions
-  - .agents/skills/test-analysis-extensions/LICENSE
-  - .agents/skills/test-analysis-extensions/SKILL.md
-  - .agents/skills/test-analysis-extensions/extensions/cpp.md
-  - .agents/skills/test-analysis-extensions/extensions/dotnet.md
-  - .agents/skills/test-analysis-extensions/extensions/go.md
-  - .agents/skills/test-analysis-extensions/extensions/java.md
-  - .agents/skills/test-analysis-extensions/extensions/kotlin.md
-  - .agents/skills/test-analysis-extensions/extensions/powershell.md
-  - .agents/skills/test-analysis-extensions/extensions/python.md
-  - .agents/skills/test-analysis-extensions/extensions/ruby.md
-  - .agents/skills/test-analysis-extensions/extensions/rust.md
-  - .agents/skills/test-analysis-extensions/extensions/swift.md
-  - .agents/skills/test-analysis-extensions/extensions/typescript.md
-  - .agents/skills/test-anti-patterns
-  - .agents/skills/test-anti-patterns/LICENSE
-  - .agents/skills/test-anti-patterns/SKILL.md
-  - .agents/skills/test-gap-analysis
-  - .agents/skills/test-gap-analysis/LICENSE
-  - .agents/skills/test-gap-analysis/SKILL.md
-  - .agents/skills/test-gap-analysis/references/mutation-catalog.md
-  - .agents/skills/test-gap-analysis/references/per-test-read-only.md
-  - .agents/skills/test-smell-detection
-  - .agents/skills/test-smell-detection/LICENSE
-  - .agents/skills/test-smell-detection/SKILL.md
-  - .agents/skills/test-smell-detection/references/test-smell-catalog.md
-  - .agents/skills/test-tagging
-  - .agents/skills/test-tagging/LICENSE
-  - .agents/skills/test-tagging/SKILL.md
-  - .agents/skills/test-value-evidence
-  - .agents/skills/test-value-evidence/LICENSE
-  - .agents/skills/test-value-evidence/SKILL.md
-  - .agents/skills/testability-obstacle
-  - .agents/skills/testability-obstacle/LICENSE
-  - .agents/skills/testability-obstacle/SKILL.md
-  - .agents/skills/writing-mstest-tests
-  - .agents/skills/writing-mstest-tests/LICENSE
-  - .agents/skills/writing-mstest-tests/SKILL.md
-  - .agents/skills/writing-mstest-tests/references/advanced-mstest-patterns.md
+  - .agents/skills/dotnet-test-runner
+  - .agents/skills/dotnet-test-runner/LICENSE
+  - .agents/skills/dotnet-test-runner/SKILL.md
+  - .agents/skills/dotnet-test-runner/references/command-mode.md
+  - .agents/skills/dotnet-test-runner/references/coverage-analysis.md
+  - .agents/skills/dotnet-test-runner/references/coverage-guidelines.md
+  - .agents/skills/dotnet-test-runner/references/coverage-output-format.md
+  - .agents/skills/dotnet-test-runner/references/coverage-report-generation.md
+  - .agents/skills/dotnet-test-runner/references/coverage-setup-discovery.md
+  - .agents/skills/dotnet-test-runner/references/crap-score.md
+  - .agents/skills/dotnet-test-runner/references/filter-syntax.md
+  - .agents/skills/dotnet-test-runner/references/mtp-hot-reload.md
+  - .agents/skills/dotnet-test-runner/references/platform-detection.md
+  - .agents/skills/dotnet-test-runner/references/run-tests.md
+  - .agents/skills/dotnet-test-runner/scripts/Compute-CrapScores.ps1
+  - .agents/skills/dotnet-test-runner/scripts/CoverageData.ps1
+  - .agents/skills/dotnet-test-runner/scripts/Extract-MethodCoverage.ps1
+  - .agents/skills/dotnet-testability
+  - .agents/skills/dotnet-testability/LICENSE
+  - .agents/skills/dotnet-testability/SKILL.md
+  - .agents/skills/dotnet-testability/references/detect-static-dependencies.md
+  - .agents/skills/dotnet-testability/references/generate-testability-wrappers.md
+  - .agents/skills/dotnet-testability/references/migrate-static-to-wrapper.md
+  - .agents/skills/dotnet-testability/references/testability-obstacle.md
+  - .agents/skills/test-authoring
+  - .agents/skills/test-authoring/LICENSE
+  - .agents/skills/test-authoring/SKILL.md
+  - .agents/skills/test-authoring/references/advanced-mstest-patterns.md
+  - .agents/skills/test-authoring/references/code-testing.md
+  - .agents/skills/test-authoring/references/find-untested-sources.md
+  - .agents/skills/test-authoring/references/lang-cpp-examples.md
+  - .agents/skills/test-authoring/references/lang-cpp.md
+  - .agents/skills/test-authoring/references/lang-dotnet-examples.md
+  - .agents/skills/test-authoring/references/lang-dotnet.md
+  - .agents/skills/test-authoring/references/lang-go-examples.md
+  - .agents/skills/test-authoring/references/lang-go.md
+  - .agents/skills/test-authoring/references/lang-java-examples.md
+  - .agents/skills/test-authoring/references/lang-java.md
+  - .agents/skills/test-authoring/references/lang-kotlin-examples.md
+  - .agents/skills/test-authoring/references/lang-kotlin.md
+  - .agents/skills/test-authoring/references/lang-powershell-examples.md
+  - .agents/skills/test-authoring/references/lang-powershell.md
+  - .agents/skills/test-authoring/references/lang-python-examples.md
+  - .agents/skills/test-authoring/references/lang-python.md
+  - .agents/skills/test-authoring/references/lang-ruby-examples.md
+  - .agents/skills/test-authoring/references/lang-ruby.md
+  - .agents/skills/test-authoring/references/lang-rust-examples.md
+  - .agents/skills/test-authoring/references/lang-rust.md
+  - .agents/skills/test-authoring/references/lang-swift.md
+  - .agents/skills/test-authoring/references/lang-typescript-examples.md
+  - .agents/skills/test-authoring/references/lang-typescript.md
+  - .agents/skills/test-authoring/references/scaffold-dotnet-test-project.md
+  - .agents/skills/test-authoring/references/test-code-changes.md
+  - .agents/skills/test-authoring/references/unit-test-generation.md
+  - .agents/skills/test-authoring/references/web-and-ui-harnesses.md
+  - .agents/skills/test-authoring/references/writing-mstest-tests.md
+  - .agents/skills/test-authoring/scripts/Find-UntestedSources.cs
+  - .agents/skills/test-authoring/scripts/find_untested_sources.py
+  - .agents/skills/test-evidence
+  - .agents/skills/test-evidence/LICENSE
+  - .agents/skills/test-evidence/SKILL.md
+  - .agents/skills/test-evidence/references/mutation-catalog.md
+  - .agents/skills/test-evidence/references/tagging-language-matrix.md
+  - .agents/skills/test-evidence/references/test-gap-verify.md
+  - .agents/skills/test-evidence/references/test-tagging.md
+  - .agents/skills/test-evidence/references/test-value-evidence.md
+  - .agents/skills/test-review
+  - .agents/skills/test-review/LICENSE
+  - .agents/skills/test-review/SKILL.md
+  - .agents/skills/test-review/references/assertion-quality.md
+  - .agents/skills/test-review/references/grade-tests.md
+  - .agents/skills/test-review/references/lang-cpp.md
+  - .agents/skills/test-review/references/lang-dotnet.md
+  - .agents/skills/test-review/references/lang-go.md
+  - .agents/skills/test-review/references/lang-java.md
+  - .agents/skills/test-review/references/lang-kotlin.md
+  - .agents/skills/test-review/references/lang-powershell.md
+  - .agents/skills/test-review/references/lang-python.md
+  - .agents/skills/test-review/references/lang-ruby.md
+  - .agents/skills/test-review/references/lang-rust.md
+  - .agents/skills/test-review/references/lang-swift.md
+  - .agents/skills/test-review/references/lang-typescript.md
+  - .agents/skills/test-review/references/mutation-catalog.md
+  - .agents/skills/test-review/references/per-test-read-only.md
+  - .agents/skills/test-review/references/test-anti-patterns.md
+  - .agents/skills/test-review/references/test-gap-static.md
+  - .agents/skills/test-review/references/test-smell-catalog.md
+  - .agents/skills/test-review/references/test-smell-detection.md
   - .codex/agents/code-testing-builder.toml
   - .codex/agents/code-testing-fixer.toml
   - .codex/agents/code-testing-implementer.toml
@@ -1158,264 +1135,138 @@ dependencies:
   - .codex/agents/test-quality-auditor.toml
   - .codex/agents/testability-migration.toml
   deployed_file_hashes:
-    .agents/skills/assertion-quality/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/assertion-quality/SKILL.md: sha256:08389650d3e0f280acef67bc8e1446c91ec56a77a5df46a242852cce0e9ac330
-    .agents/skills/code-testing-agent/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/code-testing-agent/SKILL.md: sha256:76f48e19182a147c02d8e8ab87f8cb1492ade20bd118b48ebf2d65f799682dbd
-    .agents/skills/code-testing-extensions/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/code-testing-extensions/SKILL.md: sha256:81149d3622f5e358e45d17e2e566077b12c92db311f696d130ea6fc32d95cfc0
-    .agents/skills/code-testing-extensions/extensions/cpp-examples.md: sha256:273ad0def01eb1a34e5a8f6f4ac7a6d7d4e3fa9bedf7b4d17425c89ff1e3fe5d
-    .agents/skills/code-testing-extensions/extensions/cpp.md: sha256:9a2d89347ab8c5a02a32ae2feb60d7e9cf0094f7417d129f676c8e0933090f2a
-    .agents/skills/code-testing-extensions/extensions/dotnet-examples.md: sha256:8316cc012852868b6dd99c6fd3384893919cd9359e4cff04941f0bec381be820
-    .agents/skills/code-testing-extensions/extensions/dotnet.md: sha256:6535fb7b568a5e1d229ec73c405392faf078b0b22c8306a6e142327bbba6905a
-    .agents/skills/code-testing-extensions/extensions/go-examples.md: sha256:e3f2ba1c40c0f1bde5cb62aec46aaad6674de0fc9813038f7845d1512658bf71
-    .agents/skills/code-testing-extensions/extensions/go.md: sha256:4024cdf22cc092cb120406a74c49e58ab5af4802fa446e12416f399df7a94807
-    .agents/skills/code-testing-extensions/extensions/java-examples.md: sha256:c6b0f5662b6a1c1526fd1315d77ab07539e688abeb64e6ccce747ff8b70ae492
-    .agents/skills/code-testing-extensions/extensions/java.md: sha256:25b32c779b49e17dff4cbb44fa3003cd33edba27592a9f1d0ab28c135eb04125
-    .agents/skills/code-testing-extensions/extensions/kotlin-examples.md: sha256:7edadb6affff115d9bcb50271ec8f75a52c6b3a406d0ccc6e1671f0aa3454ef5
-    .agents/skills/code-testing-extensions/extensions/kotlin.md: sha256:7553070dbf0254c1bb91c293ae8ce4313a68450cf1a451975d9f92d5367eb906
-    .agents/skills/code-testing-extensions/extensions/powershell-examples.md: sha256:664d878564d384d578e70a11faebff324d255fb28a6fd2508e72ca36a738c797
-    .agents/skills/code-testing-extensions/extensions/powershell.md: sha256:f34c954bf4b5816347767370011abd8c9b1dacf1c614f1d159437f02456d9dc9
-    .agents/skills/code-testing-extensions/extensions/python-examples.md: sha256:d142728fb8fcd5e0977e317cf52b14bbaa2efb403d8a3dd341470b1fa2f5f238
-    .agents/skills/code-testing-extensions/extensions/python.md: sha256:613cd80d37dadd5237e39eb860aacb0617ad68a75f28a802b835cae63c64c381
-    .agents/skills/code-testing-extensions/extensions/ruby-examples.md: sha256:0320df5702892f3057d33f56e384a9b992f104438a32c7141ef61b5a5db544cf
-    .agents/skills/code-testing-extensions/extensions/ruby.md: sha256:a74f82cef7a4fb9cbc147c79ace44f61fd7fc0f4325ad9ebd1f4db421015b82d
-    .agents/skills/code-testing-extensions/extensions/rust-examples.md: sha256:b4933f329331113cdf0903f9599dd0f281caa20f9a3bd6b762b43f16cf35cd76
-    .agents/skills/code-testing-extensions/extensions/rust.md: sha256:6228a43826eb47112bee333ba34ebbb692770907da235af20296d8938e96ceea
-    .agents/skills/code-testing-extensions/extensions/swift.md: sha256:6765fb1f54ffbe34ecd25099ea5c735bae1c2f8f93bb7ac21d3b1fa0821d2adb
-    .agents/skills/code-testing-extensions/extensions/typescript-examples.md: sha256:0f95defcae997f2e15d71f379e08e043987f5fb9892a82669505bfdfd3767b16
-    .agents/skills/code-testing-extensions/extensions/typescript.md: sha256:c6662430a1e0f04658d210f0031bd7fcc4de362bb64660a924d4fa5842012dbb
-    .agents/skills/code-testing/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/code-testing/SKILL.md: sha256:1a6adfcfe2d3be48c7ad2a72b1d1bd09991cfe5f5273708e58c88e84865fb332
-    .agents/skills/code-testing/unit-test-generation.prompt.md: sha256:9d5fe6443d540846945061916e35a4d78212f491251cbb80f75432ce300c7adc
-    .agents/skills/coverage-analysis/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/coverage-analysis/SKILL.md: sha256:ce960ce57da398846d219bd4e952fd9ad6b9772f3b17d544d9fb59bfd41603f4
-    .agents/skills/coverage-analysis/references/guidelines.md: sha256:1482e2cd12389047c7f1aa6e1c4420967aafc430b25156d9246b1147fedfe071
-    .agents/skills/coverage-analysis/references/output-format.md: sha256:6731a634c278988f9b9c0c83defb3dfe8574176b9ad34a74ce9207069db8ce75
-    .agents/skills/coverage-analysis/references/report-generation.md: sha256:f2583a688de77f950bc18446913531f603ca528839b35c3c394a77981eafd7bb
-    .agents/skills/coverage-analysis/references/setup-discovery.md: sha256:f3fadd68d68b67baa3c3c05d947a30a654223a157e9fd97edbe96aa8e266f9c6
-    .agents/skills/coverage-analysis/scripts/Compute-CrapScores.ps1: sha256:4bb24fea35e692cdf593781667989d1fb28c7327a76c7460eab4f6bc34813d21
-    .agents/skills/coverage-analysis/scripts/CoverageData.ps1: sha256:2ec0e439cd68bf3f291d45ca2da246090fb7b93f1e02141ef93fe177d208550f
-    .agents/skills/coverage-analysis/scripts/Extract-MethodCoverage.ps1: sha256:ed9f4e3d2dd4b99fcded11154f7b8600fbb8ba7a7128146a2d280a75eb933e33
-    .agents/skills/crap-score/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/crap-score/SKILL.md: sha256:dd5a49f1a9a3a10e3d41a4e9552573c5d0a076120bcd00dd8225d1013b2f6fba
-    .agents/skills/detect-static-dependencies/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/detect-static-dependencies/SKILL.md: sha256:f7f6edd9b24b4fb9286a5e8a2228aa2c38cb05e2216a3bd57dd62c365086d796
-    .agents/skills/filter-syntax/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/filter-syntax/SKILL.md: sha256:64c294d0fc2d0c4d5887d391c6684429fc4d7a66b6b9f99a475e6abe390c5d19
-    .agents/skills/find-untested-sources/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/find-untested-sources/SKILL.md: sha256:c1777c1c9a19e9855e87b4db5e1b9b9df349983e16dba2ba9e761fcac52cb83e
-    .agents/skills/find-untested-sources/scripts/Find-UntestedSources.cs: sha256:23d5a4f629676bc546fbfb8d3bcffc975dd09696a1454f49027deb67e10ec8d1
-    .agents/skills/find-untested-sources/scripts/find_untested_sources.py: sha256:983e3b69f1bcd93b09bd38ce4ec05c70b985717f0171007afb3dbad12b0e318e
-    .agents/skills/generate-testability-wrappers/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/generate-testability-wrappers/SKILL.md: sha256:58aac0affca5c0a56dab9e8e751f52ac4014533150355b734d6b5597ac8acec1
-    .agents/skills/grade-tests/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/grade-tests/SKILL.md: sha256:56a352f916befea27b5a585348743ac650d9b3a4105a46080c671301cb642f3a
-    .agents/skills/migrate-static-to-wrapper/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-static-to-wrapper/SKILL.md: sha256:0f4dcf5f3808d0ed089f57916d64945a59769f55c65b6b30db7f17e119a974f7
-    .agents/skills/mtp-hot-reload/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/mtp-hot-reload/SKILL.md: sha256:6b70dd2c0439dd54f56eb420fa61b82214b144a90c44850fd8be6200b68fdf38
-    .agents/skills/platform-detection/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/platform-detection/SKILL.md: sha256:c824bf8f8cbf1233b8b0dbc6e38fae6ac2486c42a6a1f6553a6335daa6838c1a
-    .agents/skills/platform-detection/references/command-mode.md: sha256:08e276dcafe6bd5bfbaab435065ca24a5800a4eae3ffd7fc15daa1e81354bbc4
-    .agents/skills/run-tests/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/run-tests/SKILL.md: sha256:7b9698bb5c1f172ca35695dc3b614957c2cb8badf7b230a4b8118d173650fe2b
-    .agents/skills/scaffold-dotnet-test-project/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/scaffold-dotnet-test-project/SKILL.md: sha256:dfb06c39a27523f5135abd81fdc64ec86c200799af39d085b412510fb4c43683
-    .agents/skills/test-analysis-extensions/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-analysis-extensions/SKILL.md: sha256:2e442c224b78c5b07097fde53bf055060d2d703d4d90418e0e8a07af8cbda673
-    .agents/skills/test-analysis-extensions/extensions/cpp.md: sha256:da2de0bb820edaf523731bf36381d2a7e71009561072204773be548e43911d50
-    .agents/skills/test-analysis-extensions/extensions/dotnet.md: sha256:ef257a931a25501697fde8a36e027ba9195ff624ff701dd5fd276d746c0d25be
-    .agents/skills/test-analysis-extensions/extensions/go.md: sha256:a885da2e49efbedfe30307c196ec71876433571ce3e5c781e6741ee9a77ab8c3
-    .agents/skills/test-analysis-extensions/extensions/java.md: sha256:05f3bd254cad71e2b4ac36a3483e2a8fef41dba0ac6a983925754b60bc50758b
-    .agents/skills/test-analysis-extensions/extensions/kotlin.md: sha256:ef1176cc48c807bfb6e57329df6ee093f6e2475cd629980ffc477d85d879605c
-    .agents/skills/test-analysis-extensions/extensions/powershell.md: sha256:2dbbac3f475b7f7f4f817597379789af228e034d4c179460403757af26240f9b
-    .agents/skills/test-analysis-extensions/extensions/python.md: sha256:e532c6eb1d362e8c0a14b90cb906a84449f0a03330ff432a72d484c79ece0e5d
-    .agents/skills/test-analysis-extensions/extensions/ruby.md: sha256:422044981b8672c26f6c47ac9f828aa25f03eac5cc0c9a2354843a6980a297bc
-    .agents/skills/test-analysis-extensions/extensions/rust.md: sha256:d92041fc8142311070e9c02a5590ac9d10eef0baa4aa9136e163e2c526871725
-    .agents/skills/test-analysis-extensions/extensions/swift.md: sha256:41f4b7c9b8827de0737778ca24de5de26ccd1a3f5ff58d6f58a135fc576c4c52
-    .agents/skills/test-analysis-extensions/extensions/typescript.md: sha256:7dd98060c3941ec791f1128ef67d77cad2733ee8381e39f14ccdc19ad48f90ef
-    .agents/skills/test-anti-patterns/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-anti-patterns/SKILL.md: sha256:7b81c834a4a86a19a2d4a59d1991d3f15c3e69ba9582f6c8fb041f47edb6ca50
-    .agents/skills/test-gap-analysis/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-gap-analysis/SKILL.md: sha256:1214a29071033d4b3da9f24062dcb517b88f7b1f7265a330f72521d92773495a
-    .agents/skills/test-gap-analysis/references/mutation-catalog.md: sha256:38db5656c50813868692c9fff592e6c8cb928b3bfd574dab00674394d9a0e7ca
-    .agents/skills/test-gap-analysis/references/per-test-read-only.md: sha256:ce9582d6dccc52847c51f717818f049a831e6eed4e9cda6b1931f3bc21421bea
-    .agents/skills/test-smell-detection/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-smell-detection/SKILL.md: sha256:ea63c61cadcda2ef1da556836057e13f5827a1665b60dbc4371df508c8ebce16
-    .agents/skills/test-smell-detection/references/test-smell-catalog.md: sha256:974791cc1338c2c9d72556df47e3a7efec878aa90b28e72282018a3309a37a80
-    .agents/skills/test-tagging/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-tagging/SKILL.md: sha256:57ff114eaa15ca9097ea746392b90619ca5e9c638ecb4f5b6c02aa6667fea833
-    .agents/skills/test-value-evidence/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/test-value-evidence/SKILL.md: sha256:25199cc2c189957da34fd9fa417c582a0033d75cfb1772b91caac7d4a135b634
-    .agents/skills/testability-obstacle/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/testability-obstacle/SKILL.md: sha256:e5edc5a1cf9ed9e56a44133e857349a3a41fed51f2e4162473ae59977e391956
-    .agents/skills/writing-mstest-tests/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/writing-mstest-tests/SKILL.md: sha256:0b279db26d24af215a18cbca8db05b70cce7f6f4a9f1541a2f2c7ade23321354
-    .agents/skills/writing-mstest-tests/references/advanced-mstest-patterns.md: sha256:a892712356463c2fc5d01e191862a1317790f603bec2beb72ca081ab74168b68
-    .codex/agents/code-testing-builder.toml: sha256:c7fa33f0724eced3bbfe9785b121fab8674a8ecdd1ecdcc465f1dd72085e6835
-    .codex/agents/code-testing-fixer.toml: sha256:4fbf08f955475d2999c8fcb8675a6e372a1c9deefb40402d688bfde63160de0b
-    .codex/agents/code-testing-implementer.toml: sha256:d134397944201979bd0385fdfb2fa5fe06e139e8fd094a3c00af57f3b54701fd
+    .agents/skills/dotnet-test-runner/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/dotnet-test-runner/SKILL.md: sha256:791fc0e7f7c637a0fed00e78bd152dd5e2fae10f5a00069048e4a95151598d11
+    .agents/skills/dotnet-test-runner/references/command-mode.md: sha256:e06b498c96d8f4a83809886686afdc75c291e11074432e3aedc42714fe94f7da
+    .agents/skills/dotnet-test-runner/references/coverage-analysis.md: sha256:104cc3336fabf2d836534b63cadb5b3bb2031cebf5e1677752d1d3aa96e84520
+    .agents/skills/dotnet-test-runner/references/coverage-guidelines.md: sha256:e1a8ef28517709750454dca19d85b6341f6c8b28d3b7e485f0e830a6773bef72
+    .agents/skills/dotnet-test-runner/references/coverage-output-format.md: sha256:d4e4ab56b7ff97d7a64b71873259147442a380bd3671e741d2973ec4ccf227c1
+    .agents/skills/dotnet-test-runner/references/coverage-report-generation.md: sha256:0655a30dcaba4ab882ea33cbbb08e45b91e3fee29d5ed2c98af6de6de1bd7b2b
+    .agents/skills/dotnet-test-runner/references/coverage-setup-discovery.md: sha256:8a73cad75776d4d5c27faa56cbdc5989c78504af997b46718cc2b165869237f5
+    .agents/skills/dotnet-test-runner/references/crap-score.md: sha256:6820a1b2f1fe567ec4d032c27329c863f4dcdcf735e95a983ab847b1fcab04e3
+    .agents/skills/dotnet-test-runner/references/filter-syntax.md: sha256:f6e1fe34253b6aa8653420389fc6157af611a22463ead9baf00e87a63ea6ac95
+    .agents/skills/dotnet-test-runner/references/mtp-hot-reload.md: sha256:75bb07dd4c0c522fe767d28b6da4d4970237bcb786cac113e14f06c28ed2985e
+    .agents/skills/dotnet-test-runner/references/platform-detection.md: sha256:eff3dddf6a892bb66078e767c2e36c2992c69575eca9f6435c44893465f2b6d0
+    .agents/skills/dotnet-test-runner/references/run-tests.md: sha256:c9d8b4a0cd02a3f6dc24282b3b86432c43e5028ee241654c4df7a685ba1cdae6
+    .agents/skills/dotnet-test-runner/scripts/Compute-CrapScores.ps1: sha256:4bb24fea35e692cdf593781667989d1fb28c7327a76c7460eab4f6bc34813d21
+    .agents/skills/dotnet-test-runner/scripts/CoverageData.ps1: sha256:2ec0e439cd68bf3f291d45ca2da246090fb7b93f1e02141ef93fe177d208550f
+    .agents/skills/dotnet-test-runner/scripts/Extract-MethodCoverage.ps1: sha256:ed9f4e3d2dd4b99fcded11154f7b8600fbb8ba7a7128146a2d280a75eb933e33
+    .agents/skills/dotnet-testability/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/dotnet-testability/SKILL.md: sha256:8375f6fa6d828760d263cf31b1a4f90ad290929b72d36877633bc9d180649fb4
+    .agents/skills/dotnet-testability/references/detect-static-dependencies.md: sha256:4540acd2355cb42a11a0acbb7b3add6af640b94d78c7dcdf47d50cbe3cd84ad0
+    .agents/skills/dotnet-testability/references/generate-testability-wrappers.md: sha256:930354f872967c529f0d79f130da86cf4be9f4310b14c7b0d18ea94e52f735d0
+    .agents/skills/dotnet-testability/references/migrate-static-to-wrapper.md: sha256:39061c3bedc3406c33171dddb01a108e4f3e30125aab997adfc1191c703f660d
+    .agents/skills/dotnet-testability/references/testability-obstacle.md: sha256:bf8b57b6790424052590ed1c664c17adfab91950a8ef97f97476cb93e4797d25
+    .agents/skills/test-authoring/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/test-authoring/SKILL.md: sha256:6403977bb02a97566ae9428c91dfedd94ed4f1d586d49b142a204cf043417d3a
+    .agents/skills/test-authoring/references/advanced-mstest-patterns.md: sha256:14814450c6a20e838a1fe4c587eb28e18a5ff30ad8828457e0a338cd53998d66
+    .agents/skills/test-authoring/references/code-testing.md: sha256:85d5e736838c6b013348ad6f4695724725d843aa9dcac4bf2044e98ad9a6c543
+    .agents/skills/test-authoring/references/find-untested-sources.md: sha256:6e008a27e6414d1098fa81570dc59fc97e85913edc60130b81f9bbdd5b13a011
+    .agents/skills/test-authoring/references/lang-cpp-examples.md: sha256:273ad0def01eb1a34e5a8f6f4ac7a6d7d4e3fa9bedf7b4d17425c89ff1e3fe5d
+    .agents/skills/test-authoring/references/lang-cpp.md: sha256:d7c4dbc1deda15d9d56f3040ce55f33a2bdd85c05639db7b25e5a162ccad8bc3
+    .agents/skills/test-authoring/references/lang-dotnet-examples.md: sha256:8316cc012852868b6dd99c6fd3384893919cd9359e4cff04941f0bec381be820
+    .agents/skills/test-authoring/references/lang-dotnet.md: sha256:38e515d2cf6f952e88032b5b4745c69a0738e6eaadf52f7c63f3ddab926ff934
+    .agents/skills/test-authoring/references/lang-go-examples.md: sha256:e3f2ba1c40c0f1bde5cb62aec46aaad6674de0fc9813038f7845d1512658bf71
+    .agents/skills/test-authoring/references/lang-go.md: sha256:4024cdf22cc092cb120406a74c49e58ab5af4802fa446e12416f399df7a94807
+    .agents/skills/test-authoring/references/lang-java-examples.md: sha256:c6b0f5662b6a1c1526fd1315d77ab07539e688abeb64e6ccce747ff8b70ae492
+    .agents/skills/test-authoring/references/lang-java.md: sha256:25b32c779b49e17dff4cbb44fa3003cd33edba27592a9f1d0ab28c135eb04125
+    .agents/skills/test-authoring/references/lang-kotlin-examples.md: sha256:7edadb6affff115d9bcb50271ec8f75a52c6b3a406d0ccc6e1671f0aa3454ef5
+    .agents/skills/test-authoring/references/lang-kotlin.md: sha256:7fc9d429ba8e77d9729e454436ef51bce9c4308e5945f825e15b0f03afce2558
+    .agents/skills/test-authoring/references/lang-powershell-examples.md: sha256:664d878564d384d578e70a11faebff324d255fb28a6fd2508e72ca36a738c797
+    .agents/skills/test-authoring/references/lang-powershell.md: sha256:2fa34951421bd72428e204969430d2c14918291b4c84efd6444587db0280417d
+    .agents/skills/test-authoring/references/lang-python-examples.md: sha256:d142728fb8fcd5e0977e317cf52b14bbaa2efb403d8a3dd341470b1fa2f5f238
+    .agents/skills/test-authoring/references/lang-python.md: sha256:613cd80d37dadd5237e39eb860aacb0617ad68a75f28a802b835cae63c64c381
+    .agents/skills/test-authoring/references/lang-ruby-examples.md: sha256:0320df5702892f3057d33f56e384a9b992f104438a32c7141ef61b5a5db544cf
+    .agents/skills/test-authoring/references/lang-ruby.md: sha256:a74f82cef7a4fb9cbc147c79ace44f61fd7fc0f4325ad9ebd1f4db421015b82d
+    .agents/skills/test-authoring/references/lang-rust-examples.md: sha256:b4933f329331113cdf0903f9599dd0f281caa20f9a3bd6b762b43f16cf35cd76
+    .agents/skills/test-authoring/references/lang-rust.md: sha256:6228a43826eb47112bee333ba34ebbb692770907da235af20296d8938e96ceea
+    .agents/skills/test-authoring/references/lang-swift.md: sha256:7ec3ccdd80f695c62d5f268ead575770036e3f628acf228942a4f2b4e3101f00
+    .agents/skills/test-authoring/references/lang-typescript-examples.md: sha256:0f95defcae997f2e15d71f379e08e043987f5fb9892a82669505bfdfd3767b16
+    .agents/skills/test-authoring/references/lang-typescript.md: sha256:b27fc2b3b3a5892af167fb7d738e749493ce0fe384df668ab720cb403bb3abd2
+    .agents/skills/test-authoring/references/scaffold-dotnet-test-project.md: sha256:5f6ee6fab4000d917a20cf7e80a025073e749579fc16ad88d85062a92b957a73
+    .agents/skills/test-authoring/references/test-code-changes.md: sha256:43085149e9f71c19a1ecba14b71818d6f1f8b4da3488285833e17df38c011789
+    .agents/skills/test-authoring/references/unit-test-generation.md: sha256:a5d8f8212e486804127b3429cfb1f54678aa971e31eb060c225e30f1c87759bd
+    .agents/skills/test-authoring/references/web-and-ui-harnesses.md: sha256:1cff54f29d52b0e2d786310795cb1971f9e8bcfc5ced34a8f4191ee21cff3225
+    .agents/skills/test-authoring/references/writing-mstest-tests.md: sha256:e84f926b5a375276385f91652d6b37f57e1840b63652cc9cd4993952caa51608
+    .agents/skills/test-authoring/scripts/Find-UntestedSources.cs: sha256:23d5a4f629676bc546fbfb8d3bcffc975dd09696a1454f49027deb67e10ec8d1
+    .agents/skills/test-authoring/scripts/find_untested_sources.py: sha256:983e3b69f1bcd93b09bd38ce4ec05c70b985717f0171007afb3dbad12b0e318e
+    .agents/skills/test-evidence/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/test-evidence/SKILL.md: sha256:e6d2f1c1f8799118b038ea2cbd8f2bbec28f33618e5b2b20717dcf6f0c99d7f4
+    .agents/skills/test-evidence/references/mutation-catalog.md: sha256:69e622400a1b405eec9093d50024eac4a866f90de2b5f22647a48cc020e0ee06
+    .agents/skills/test-evidence/references/tagging-language-matrix.md: sha256:815e74bf887501e4689f05e6fb71465f5bfe6e97377107def8f91a9ad5662bac
+    .agents/skills/test-evidence/references/test-gap-verify.md: sha256:a7b4ab803a1b0b64d39b8d06cd917773187966fa9fad0b8878b73c6582d0faeb
+    .agents/skills/test-evidence/references/test-tagging.md: sha256:83ad804f573b3873dc2ce839e7c9047e8342fee3f185dd7838e33a8e1cc60f4a
+    .agents/skills/test-evidence/references/test-value-evidence.md: sha256:91b18a9f24c4a6bb075b9e05f696e62181d1d8303ce783d412cc63b5128e375e
+    .agents/skills/test-review/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/test-review/SKILL.md: sha256:f6285e067d7bc3c2345101d58b49376f32ffad05a24fb780519800e4496733a3
+    .agents/skills/test-review/references/assertion-quality.md: sha256:192ae11b05be9f7a57bb315152f02fbc0572f1fcc0942e388bf1ddfad66cbc4a
+    .agents/skills/test-review/references/grade-tests.md: sha256:540c22844c649e39398d5c99f3978c913d9695cfa43a7a4e7807625fd42b3425
+    .agents/skills/test-review/references/lang-cpp.md: sha256:549685dded3dbb2a3fd02a6847c8cfbea81757a6beabb0e6e4631c1ef142e707
+    .agents/skills/test-review/references/lang-dotnet.md: sha256:a5ff938132fa52d5f6df8dd56eb52a67790fff680f8449b69874bc8f2c527bed
+    .agents/skills/test-review/references/lang-go.md: sha256:0f733955d94aa4507c10a053f4ab5a127577b5f8162b0f31e678e2e76ea10ef9
+    .agents/skills/test-review/references/lang-java.md: sha256:bcdb2d6fc3ea2c9d6c4d15665361d7a528f0f03bbaec5905196b6c6de440fa10
+    .agents/skills/test-review/references/lang-kotlin.md: sha256:4abcc3bd61ea0d8611b750815faf968b39df627aaefc9fa95aa7e52a3bed468d
+    .agents/skills/test-review/references/lang-powershell.md: sha256:71b96d96b46cc716795992c1a002c32eb826256fda9641c333b6b354c08759b1
+    .agents/skills/test-review/references/lang-python.md: sha256:3d58748ff3606ccd824baa4f6f3204513debc41c86a5c551cbe615fd022a24fc
+    .agents/skills/test-review/references/lang-ruby.md: sha256:debca1267c388ce542af90eb7b8646a5459f79c86b3700685124ecedcc068d7f
+    .agents/skills/test-review/references/lang-rust.md: sha256:e2a8ac4fd8e077959c3d190a1e4527ca910a3062d36babe4ca58e07608a6972d
+    .agents/skills/test-review/references/lang-swift.md: sha256:2c5cd22e5e47984b9c1def7189acc3c26184b7f0cce8dc56d888fb6dab48d070
+    .agents/skills/test-review/references/lang-typescript.md: sha256:dcbad95bc1f0bdf7c79b0ba8edc4af0fa06ca28e78b775f9863292a0ac4f456b
+    .agents/skills/test-review/references/mutation-catalog.md: sha256:53f05a6c2690b5843d5d98d965e966d78d8412398b6130abb6df74090ec135df
+    .agents/skills/test-review/references/per-test-read-only.md: sha256:6815f0a6b8340241731170bc02c941995cae5c315fe00b644c75adeb5ea7d2eb
+    .agents/skills/test-review/references/test-anti-patterns.md: sha256:626982c595f4d54ebc826c915c2c4a8d7029a73205e25b015ed28f3c515a3e40
+    .agents/skills/test-review/references/test-gap-static.md: sha256:a106ff3c276221f1a6fc69b872cf3652826600c6a2c06369f850fe69e519cf97
+    .agents/skills/test-review/references/test-smell-catalog.md: sha256:fe37cb0d30822b88e092c053ae5f4e64f609acf05a235a8da5452cb990a0f102
+    .agents/skills/test-review/references/test-smell-detection.md: sha256:ee58b9a866cb2d017e7514360d3a50d2c57574b35e75bf7c4f68275d629a8064
+    .codex/agents/code-testing-builder.toml: sha256:71529d435aa50849fcedb58177f6799600f32514b7d54fd00b4ade1927b2bbae
+    .codex/agents/code-testing-fixer.toml: sha256:a1df2dd261b68bc1a580a691d3b935dac3d1be6af9ee99b784e92933639c2a85
+    .codex/agents/code-testing-implementer.toml: sha256:a38bbb5f045f84e13667633127d93c05bcaae8ca2c99684e8cfa0a4b0fb9fcbb
     .codex/agents/code-testing-linter.toml: sha256:fdb1b7c8f9a06d79de223542d6a02d65467afbadde2e474126004f0159e4bae3
     .codex/agents/code-testing-planner.toml: sha256:9f47652199c280ad6e685fcfbe66de41371dad33d6273524efdb47200d64453d
-    .codex/agents/code-testing-researcher.toml: sha256:d0c4ec342ef2b6ae19a9f131fa95c021659cef7b638ecd16a7f14a557ab7fa80
-    .codex/agents/code-testing-tester.toml: sha256:0b840bd0e716c983d5a23d880d18cc7b0a86ebbe1e91d54a7e6c661a6d08519d
-    .codex/agents/test-engineer.toml: sha256:d927a7357d24b947a3cfb52e0d6f4fa61bc97ffc639570716b1b3491f9ef57e2
-    .codex/agents/test-quality-auditor.toml: sha256:dc4fc392390703f894bff0e7d0465d4cd7728e992d4f20530f8b6b7cd8e74df4
-    .codex/agents/testability-migration.toml: sha256:a517b0d83f8dfcd7c90d29e5925414f6a8bf80a77a37b4161c93938aeeccb49a
-  content_hash: sha256:b23446cfc7e0c686541f9a124e434cec02200b1b41cf03e9623da2e5662c0b45
+    .codex/agents/code-testing-researcher.toml: sha256:a173e5313a8cb43bdc76b9709e10858b8eee965adcb12fec0055433d2e099993
+    .codex/agents/code-testing-tester.toml: sha256:c251eae501566742713733ed34043e2ccfa2b8697390da92dbbd6114bc1ff3a2
+    .codex/agents/test-engineer.toml: sha256:b9ec122d256789a7895fae251d1d1c427d78579d6acb06b8b65ee1d4de03ce6b
+    .codex/agents/test-quality-auditor.toml: sha256:0c3cb9e1b1a73bef7660ceaace192c598306bba1f0987d4df9b7582d53f01006
+    .codex/agents/testability-migration.toml: sha256:e9d03a3a84feb3f4b682fa8f68d7d8e71b37aa26c35b94d1037a77f499748cf8
+  content_hash: sha256:6c14b395cd8580542cddb46b59d8be644fdccf8c57b262249821761ee7f04d27
   carried_licenses:
-  - path: .apm/skills/assertion-quality/LICENSE
+  - path: .apm/skills/dotnet-test-runner/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/code-testing-agent/LICENSE
+  - path: .apm/skills/dotnet-testability/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/code-testing-extensions/LICENSE
+  - path: .apm/skills/test-authoring/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/code-testing/LICENSE
+  - path: .apm/skills/test-evidence/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/coverage-analysis/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/crap-score/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/detect-static-dependencies/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/filter-syntax/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/find-untested-sources/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/generate-testability-wrappers/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/grade-tests/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-static-to-wrapper/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/mtp-hot-reload/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/platform-detection/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/run-tests/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/scaffold-dotnet-test-project/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-analysis-extensions/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-anti-patterns/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-gap-analysis/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-smell-detection/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-tagging/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/test-value-evidence/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/testability-obstacle/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/writing-mstest-tests/LICENSE
+  - path: .apm/skills/test-review/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
   - path: LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/assertion-quality/LICENSE
+  - path: skills/dotnet-test-runner/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/code-testing-agent/LICENSE
+  - path: skills/dotnet-testability/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/code-testing-extensions/LICENSE
+  - path: skills/test-authoring/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/code-testing/LICENSE
+  - path: skills/test-evidence/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/coverage-analysis/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/crap-score/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/detect-static-dependencies/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/filter-syntax/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/find-untested-sources/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/generate-testability-wrappers/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/grade-tests/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-static-to-wrapper/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/mtp-hot-reload/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/platform-detection/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/run-tests/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/scaffold-dotnet-test-project/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-analysis-extensions/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-anti-patterns/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-gap-analysis/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-smell-detection/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-tagging/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/test-value-evidence/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/testability-obstacle/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/writing-mstest-tests/LICENSE
+  - path: skills/test-review/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
   native_plugin:
     name: dotnet-test
     root: .agents/plugins/dotnet-test
-    fingerprint: sha256:71bf1adbe3c2237b09a6c3d1c91509689e4abe203ea24a237c6b98a4330d3166
+    fingerprint: sha256:e6fa9a827efd6ef952c4ab1d6f83a74538807bff368f5a3771b79fc4ab3fd449
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -1424,9 +1275,9 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-test-migration
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
-  version: 0.1.12
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.1.14
   virtual_path: plugins/dotnet-test-migration
   is_virtual: true
   package_type: marketplace_plugin
@@ -1450,15 +1301,15 @@ dependencies:
     .agents/skills/migrate-mstest-v1v2-to-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/migrate-mstest-v1v2-to-v3/SKILL.md: sha256:8e92f2523295d15eaa1874f5edd8a8e455bddab9c7b967fa4dc9833051a053be
     .agents/skills/migrate-mstest-v3-to-v4/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-mstest-v3-to-v4/SKILL.md: sha256:9cd7c582864da65019684c77fa425bba7941b0e2c6e935769e49551014fa1601
+    .agents/skills/migrate-mstest-v3-to-v4/SKILL.md: sha256:eaf74fb0c97955933a56e35d36b9825725dc91cd12f7dc00c7447c00a641c9cf
     .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md: sha256:bd07b48ff63662d22f659147c8e98c8a4bf5a2041ef816750f8a5f8f10b9fc7d
     .agents/skills/migrate-vstest-to-mtp/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-vstest-to-mtp/SKILL.md: sha256:e4984767f47f06b9cdebdc14f001deb7116e0df2113f034c87d13fe30221a40d
+    .agents/skills/migrate-vstest-to-mtp/SKILL.md: sha256:0c3a0f54f27fc63fe40e9cb66b3adaf5aa400fc2f3d84d771d831f474d7e4708
     .agents/skills/migrate-xunit-to-xunit-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md: sha256:bf3b800a363b1dbfd1e4d6c0c1debb772fb603a24d6bc8ff7e42a077f755f235
-    .codex/agents/test-migration.toml: sha256:7015201c2ae2008aafef749d7234ab986a87a764499e1476efdb2fe526a912db
-    .github/agents/test-migration.agent.md: sha256:4b1d84c8a2f42ee53d12487685a30aeb38552b5b2d38f253c666d188bf3634ff
-  content_hash: sha256:2e9e517c0135d116a8b1417bf40b00229636345459687049ca8468ee22a84a7c
+    .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md: sha256:e7a251489a848ef726ec66e4d50941440ce29030f89e95657584694541b2abaa
+    .codex/agents/test-migration.toml: sha256:51a6399639d9d8b7ba3e7e71c9f89ea38a61853f05b89594e092fa2a0437b505
+    .github/agents/test-migration.agent.md: sha256:ede3625784cfb9969ba0ada60a761f0ed655c10149a9fb3ecb790d86c069626d
+  content_hash: sha256:2b9fdf8be9e55db885e74329d46f60ec24faa83bb05a6e530e72e3ea80e45667
   skill_subset:
   - migrate-mstest-v1v2-to-v3
   - migrate-mstest-v3-to-v4
@@ -1472,6 +1323,9 @@ dependencies:
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
   - path: .apm/skills/migrate-nunit-to-mstest/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-runsettings-to-testconfig/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
   - path: .apm/skills/migrate-vstest-to-mtp/LICENSE
@@ -1495,6 +1349,9 @@ dependencies:
   - path: skills/migrate-nunit-to-mstest/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-runsettings-to-testconfig/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
   - path: skills/migrate-vstest-to-mtp/LICENSE
     source: LICENSE
     hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
@@ -1507,9 +1364,9 @@ dependencies:
 - repo_url: dotnet/skills
   name: dotnet-upgrade
   host: github.com
-  resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
-  version: 0.1.1
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.1.2
   virtual_path: plugins/dotnet-upgrade
   is_virtual: true
   package_type: marketplace_plugin
@@ -1526,6 +1383,7 @@ dependencies:
   - .agents/skills/migrate-dotnet10-to-dotnet11/references/cryptography-dotnet10to11.md
   - .agents/skills/migrate-dotnet10-to-dotnet11/references/csharp-compiler-dotnet10to11.md
   - .agents/skills/migrate-dotnet10-to-dotnet11/references/efcore-dotnet10to11.md
+  - .agents/skills/migrate-dotnet10-to-dotnet11/references/mobile-dotnet10to11.md
   - .agents/skills/migrate-dotnet10-to-dotnet11/references/runtime-jit-dotnet10to11.md
   - .agents/skills/migrate-dotnet10-to-dotnet11/references/sdk-msbuild-dotnet10to11.md
   - .agents/skills/migrate-dotnet8-to-dotnet9
@@ -1567,28 +1425,29 @@ dependencies:
   - .agents/skills/thread-abort-migration/SKILL.md
   deployed_file_hashes:
     .agents/skills/dotnet-aot-compat/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/dotnet-aot-compat/SKILL.md: sha256:7971aab97bdd585def34e7548b81e7d8efb0f8362fea8e9015a40dbc21a90402
+    .agents/skills/dotnet-aot-compat/SKILL.md: sha256:90710f03cec330e80b42ef1e14b22019060e31cb28a3ba0e1f84b6149e463d46
     .agents/skills/dotnet-aot-compat/references/polyfills.md: sha256:d60c955f0fc16fc0d90ac34242e7e14ac2c773a5405c2f53850dbe795b8fa31f
     .agents/skills/migrate-dotnet10-to-dotnet11/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-dotnet10-to-dotnet11/SKILL.md: sha256:63dc826d2cbe5a1becbd33dfb5d4c296434ea5cd2f314531133c36a8cb2b8ed8
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/aspnetcore-dotnet10to11.md: sha256:db79207394b5ba5b7ae7159bc1a4e3e9b500efa209896539bfc4ce6d27cb3ac5
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/core-libraries-dotnet10to11.md: sha256:a92004ded0f412b0129f77cd0e6eeead756052b743f2b848da00cdfe243c1f7b
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/cryptography-dotnet10to11.md: sha256:5e5a9f45acff9a0cbe77df80a328e7ba1cc7d305c5061dd6370fb3409704d78a
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/csharp-compiler-dotnet10to11.md: sha256:67ed87efb6f049b43a92dedb8bfb225a556a71451c6d85a3430a7d01afc526bb
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/efcore-dotnet10to11.md: sha256:85681798e06385d00b9ec9bd5358a0c87fbe481f9f75833b58eb6478c6563599
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/runtime-jit-dotnet10to11.md: sha256:3bb6c41df25f854d39d531d0ddd72faa41e5a2117343fa2aa118016540d6ed36
-    .agents/skills/migrate-dotnet10-to-dotnet11/references/sdk-msbuild-dotnet10to11.md: sha256:2c9588ca9b69a46ca635dac912d3ac6d6880c84615016e60df464f7b3bc8ba3b
+    .agents/skills/migrate-dotnet10-to-dotnet11/SKILL.md: sha256:90fd982624b22c6da08f10062845b3031b3f47cb218f02e35b4243dc7e60f54b
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/aspnetcore-dotnet10to11.md: sha256:8f8a83b652327f691bd1e59f7063f775ce824f6191940757051eec85810bb027
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/core-libraries-dotnet10to11.md: sha256:74b4fee19ebc9bdab4c8bd73e308b2f6ee0bc1a0970fe259aa17efdce98a2d62
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/cryptography-dotnet10to11.md: sha256:39652036e8e44464d9b88c157ff5d0d4261d47696153e6ac9ea71b1f8b1471e0
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/csharp-compiler-dotnet10to11.md: sha256:154f3da96095ec1880800fec9e0641115834da799e1afb8e7bb3b5b8e73fc974
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/efcore-dotnet10to11.md: sha256:0e139a4185954e86189b0a3c2440922bf86099413fbd3a1142d758c026f69b34
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/mobile-dotnet10to11.md: sha256:3da5662a44961374b7ed2d5adb34c6bd4abae308978a7577563c01423641c5a9
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/runtime-jit-dotnet10to11.md: sha256:04405eb2f263e8c0ffc113eaa09320781e6755b49870fb98e989b0e16dfa4dda
+    .agents/skills/migrate-dotnet10-to-dotnet11/references/sdk-msbuild-dotnet10to11.md: sha256:fd4bb6a87c7f3c22b2af30387b76807dc8641bb7334d90309e40fe1252624a22
     .agents/skills/migrate-dotnet8-to-dotnet9/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/migrate-dotnet8-to-dotnet9/SKILL.md: sha256:95d6de4776ccd6b8a71bf1ce776eb3cd8ddb67b590ce1ca66db4785a2d91d9a8
     .agents/skills/migrate-dotnet8-to-dotnet9/references/aspnet-core-dotnet8to9.md: sha256:6d8695375489c6431a8c3acbdc4f1de7c4efebc84615fb04e397e4d834e8fc54
     .agents/skills/migrate-dotnet8-to-dotnet9/references/containers-interop-dotnet8to9.md: sha256:e10129fbca91f5eff00a9eba0a1687f78861de18d512e3a52d73eb1867650a5d
     .agents/skills/migrate-dotnet8-to-dotnet9/references/core-libraries-dotnet8to9.md: sha256:ea5d40eb5bd01213a01969d9e8be1838367e7627cf1ba5be567b3efc26267d91
     .agents/skills/migrate-dotnet8-to-dotnet9/references/cryptography-dotnet8to9.md: sha256:acdfb7016c4b050f8ea1907593f613c4632604499ac5f1bafb447b79045052f4
-    .agents/skills/migrate-dotnet8-to-dotnet9/references/csharp-compiler-dotnet8to9.md: sha256:0a59413db5f0aedd1ee6b073e4ffce5a6ed6ef61dca254d87dfe33d360f300e0
+    .agents/skills/migrate-dotnet8-to-dotnet9/references/csharp-compiler-dotnet8to9.md: sha256:b25011237ea00bde051e7c1d6a3e24a2d5cbf5bf7793f7a3c9c6aa3b8531b0dc
     .agents/skills/migrate-dotnet8-to-dotnet9/references/deployment-runtime-dotnet8to9.md: sha256:c4fa49cb4feceafbea4e6256cbd1b9b56207a26e56b5d8f47c38480d392f146d
     .agents/skills/migrate-dotnet8-to-dotnet9/references/efcore-dotnet8to9.md: sha256:4b16813cb4a6de2db4e8123212565583144206da28812f0d1855edb515032bba
     .agents/skills/migrate-dotnet8-to-dotnet9/references/sdk-msbuild-dotnet8to9.md: sha256:f413c1da8a1c249f44a62c63b195149eccd7c5a1be6971ec89498bc4d73d67e4
-    .agents/skills/migrate-dotnet8-to-dotnet9/references/serialization-networking-dotnet8to9.md: sha256:ac1bc17ece41c8645e71dc51d6a26264475770004b42438410af0570b2b4108f
+    .agents/skills/migrate-dotnet8-to-dotnet9/references/serialization-networking-dotnet8to9.md: sha256:3367598ba0a13d92ef8e88d9bfb9913b48a0d864c83fc8882419018c5f474deb
     .agents/skills/migrate-dotnet8-to-dotnet9/references/winforms-wpf-dotnet8to9.md: sha256:0c8736b3e7360e9ee3042a2e6f5b50cb3688cace295c77c3bb048dc66f9c96e2
     .agents/skills/migrate-dotnet9-to-dotnet10/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/migrate-dotnet9-to-dotnet10/SKILL.md: sha256:f3f6993993ff7b33df6ae8950b61ed4ab72bc2c053e099a1eb1d5a1452655ff9
@@ -1596,7 +1455,7 @@ dependencies:
     .agents/skills/migrate-dotnet9-to-dotnet10/references/containers-interop-dotnet9to10.md: sha256:4f64e899e98fc4e9cc45b6fff6cffdb6fc732a684d0b40e0858e43f1f536c49b
     .agents/skills/migrate-dotnet9-to-dotnet10/references/core-libraries-dotnet9to10.md: sha256:76744765e0886d8ffa68b7852dbbd25c492eb37cd7c6820f2501bf567a79b517
     .agents/skills/migrate-dotnet9-to-dotnet10/references/cryptography-dotnet9to10.md: sha256:718e4accfcb5bb7f7ed38ad52b92a12e616c2bc2416b605ae1ced0468cbec022
-    .agents/skills/migrate-dotnet9-to-dotnet10/references/csharp-compiler-dotnet9to10.md: sha256:a6a158726c4b98d89323fe3139368bcc0833404a636282732b0717a5b45ee8fa
+    .agents/skills/migrate-dotnet9-to-dotnet10/references/csharp-compiler-dotnet9to10.md: sha256:5064a9de9c67cbdcd981f96e70463728c56f99fbba69e0f662914211627f4a1d
     .agents/skills/migrate-dotnet9-to-dotnet10/references/efcore-dotnet9to10.md: sha256:8864ae3710386eae2d1ef7201ad067904b9f7f022fa2649c4541e8b561438488
     .agents/skills/migrate-dotnet9-to-dotnet10/references/extensions-hosting-dotnet9to10.md: sha256:6a762de960712fcd83f6bee173ee85db5e098d60d4e2a553c7fcf41322f28a7d
     .agents/skills/migrate-dotnet9-to-dotnet10/references/sdk-msbuild-dotnet9to10.md: sha256:ffcab567221a4a6439944be69f3e9d131e37b5f4afcfe4af377c7ef679155312
@@ -1611,7 +1470,7 @@ dependencies:
     .agents/skills/migrate-nullable-references/scripts/Get-NullableReadiness.ps1: sha256:61a5540f17c00b3da4d97dbbe82df85c2ccc1c580795586afe6af002d21493e6
     .agents/skills/thread-abort-migration/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/thread-abort-migration/SKILL.md: sha256:0dfe570c456b940b44f5283f03bebe487261ee0dc036cad05a201f871c06e9eb
-  content_hash: sha256:9a97729f43ef578e2146f35c1fc2e8021423a3cb2de62615f2337079f5646518
+  content_hash: sha256:de5136c8e61ef23df7c4efb1f41b048808f5ead1ebab2133bdad348e2ca03100
   carried_licenses:
   - path: .apm/skills/dotnet-aot-compat/LICENSE
     source: LICENSE
@@ -1655,7 +1514,7 @@ dependencies:
   native_plugin:
     name: dotnet-upgrade
     root: .agents/plugins/dotnet-upgrade
-    fingerprint: sha256:8ad4f630442d98e4dd889da203cfa2603b792fdc7e161f469d2b217cd694b163
+    fingerprint: sha256:c8210cbcffed3914332e8ecaf2a46d0554efc2af0dfcff998949b5412676ed52
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -1815,8 +1674,8 @@ dependencies:
 - repo_url: microsoftdocs/mcp
   name: microsoft-code-reference
   host: github.com
-  resolved_commit: f0a9478a954c9b3a7c6525a5183466902ca60731
-  resolved_ref: f0a9478a954c9b3a7c6525a5183466902ca60731
+  resolved_commit: 866ce7dc865ce2097309b0e400c8b83502674d5f
+  resolved_ref: 866ce7dc865ce2097309b0e400c8b83502674d5f
   version: unknown
   virtual_path: skills/microsoft-code-reference
   is_virtual: true
@@ -1836,8 +1695,8 @@ dependencies:
 - repo_url: microsoftdocs/mcp
   name: microsoft-docs
   host: github.com
-  resolved_commit: f0a9478a954c9b3a7c6525a5183466902ca60731
-  resolved_ref: f0a9478a954c9b3a7c6525a5183466902ca60731
+  resolved_commit: 866ce7dc865ce2097309b0e400c8b83502674d5f
+  resolved_ref: 866ce7dc865ce2097309b0e400c8b83502674d5f
   version: unknown
   virtual_path: skills/microsoft-docs
   is_virtual: true
@@ -2026,33 +1885,6 @@ deployments:
   - dotnet/skills/plugins/dotnet-diag
   active_owner: dotnet/skills/plugins/dotnet-diag
   content_hash: sha256:5dd9ffdd9097adf7c104b504ced59e31514202ead8a8c22f5744ee3a0bbc3019
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/assertion-quality
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/assertion-quality/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/assertion-quality/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:08389650d3e0f280acef67bc8e1446c91ec56a77a5df46a242852cce0e9ac330
 - kind: project-relative
   target: antigravity
   value: .agents/skills/binlog-failure-analysis
@@ -2271,285 +2103,6 @@ deployments:
   content_hash: sha256:f594da621cd46f457a93aebc5273ed2e102730a03086eb9cb0cb96e07e2e8472
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/code-testing
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-agent
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-agent/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-agent/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:76f48e19182a147c02d8e8ab87f8cb1492ade20bd118b48ebf2d65f799682dbd
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:81149d3622f5e358e45d17e2e566077b12c92db311f696d130ea6fc32d95cfc0
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/cpp-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:273ad0def01eb1a34e5a8f6f4ac7a6d7d4e3fa9bedf7b4d17425c89ff1e3fe5d
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/cpp.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:9a2d89347ab8c5a02a32ae2feb60d7e9cf0094f7417d129f676c8e0933090f2a
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/dotnet-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:8316cc012852868b6dd99c6fd3384893919cd9359e4cff04941f0bec381be820
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/dotnet.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:6535fb7b568a5e1d229ec73c405392faf078b0b22c8306a6e142327bbba6905a
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/go-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:e3f2ba1c40c0f1bde5cb62aec46aaad6674de0fc9813038f7845d1512658bf71
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/go.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:4024cdf22cc092cb120406a74c49e58ab5af4802fa446e12416f399df7a94807
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/java-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:c6b0f5662b6a1c1526fd1315d77ab07539e688abeb64e6ccce747ff8b70ae492
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/java.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:25b32c779b49e17dff4cbb44fa3003cd33edba27592a9f1d0ab28c135eb04125
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/kotlin-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:7edadb6affff115d9bcb50271ec8f75a52c6b3a406d0ccc6e1671f0aa3454ef5
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/kotlin.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:7553070dbf0254c1bb91c293ae8ce4313a68450cf1a451975d9f92d5367eb906
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/powershell-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:664d878564d384d578e70a11faebff324d255fb28a6fd2508e72ca36a738c797
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/powershell.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:f34c954bf4b5816347767370011abd8c9b1dacf1c614f1d159437f02456d9dc9
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/python-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:d142728fb8fcd5e0977e317cf52b14bbaa2efb403d8a3dd341470b1fa2f5f238
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/python.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:613cd80d37dadd5237e39eb860aacb0617ad68a75f28a802b835cae63c64c381
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/ruby-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:0320df5702892f3057d33f56e384a9b992f104438a32c7141ef61b5a5db544cf
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/ruby.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:a74f82cef7a4fb9cbc147c79ace44f61fd7fc0f4325ad9ebd1f4db421015b82d
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/rust-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:b4933f329331113cdf0903f9599dd0f281caa20f9a3bd6b762b43f16cf35cd76
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/rust.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:6228a43826eb47112bee333ba34ebbb692770907da235af20296d8938e96ceea
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/swift.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:6765fb1f54ffbe34ecd25099ea5c735bae1c2f8f93bb7ac21d3b1fa0821d2adb
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/typescript-examples.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:0f95defcae997f2e15d71f379e08e043987f5fb9892a82669505bfdfd3767b16
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing-extensions/extensions/typescript.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:c6662430a1e0f04658d210f0031bd7fcc4de362bb64660a924d4fa5842012dbb
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:1a6adfcfe2d3be48c7ad2a72b1d1bd09991cfe5f5273708e58c88e84865fb332
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/code-testing/unit-test-generation.prompt.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:9d5fe6443d540846945061916e35a4d78212f491251cbb80f75432ce300c7adc
-- kind: project-relative
-  target: antigravity
   value: .agents/skills/convert-to-cpm
   runtime: null
   scope: project
@@ -2658,123 +2211,6 @@ deployments:
   content_hash: sha256:f099db9b3165ca2e49e4c3117612ef2d4e133af67c4a33b9b32775c9b493e52c
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/coverage-analysis
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ce960ce57da398846d219bd4e952fd9ad6b9772f3b17d544d9fb59bfd41603f4
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/references/guidelines.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:1482e2cd12389047c7f1aa6e1c4420967aafc430b25156d9246b1147fedfe071
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/references/output-format.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:6731a634c278988f9b9c0c83defb3dfe8574176b9ad34a74ce9207069db8ce75
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/references/report-generation.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:f2583a688de77f950bc18446913531f603ca528839b35c3c394a77981eafd7bb
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/references/setup-discovery.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:f3fadd68d68b67baa3c3c05d947a30a654223a157e9fd97edbe96aa8e266f9c6
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/scripts/Compute-CrapScores.ps1
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:4bb24fea35e692cdf593781667989d1fb28c7327a76c7460eab4f6bc34813d21
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/scripts/CoverageData.ps1
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:2ec0e439cd68bf3f291d45ca2da246090fb7b93f1e02141ef93fe177d208550f
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/coverage-analysis/scripts/Extract-MethodCoverage.ps1
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ed9f4e3d2dd4b99fcded11154f7b8600fbb8ba7a7128146a2d280a75eb933e33
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/crap-score
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/crap-score/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/crap-score/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:dd5a49f1a9a3a10e3d41a4e9552573c5d0a076120bcd00dd8225d1013b2f6fba
-- kind: project-relative
-  target: antigravity
   value: .agents/skills/create-datadriven-aspnetcore
   runtime: null
   scope: project
@@ -2799,7 +2235,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-data
   active_owner: dotnet/skills/plugins/dotnet-data
-  content_hash: sha256:b90587c30ae832293bd25abeeb9f2df1a25dc28bbae0908e3d722086a2c7cf6a
+  content_hash: sha256:d1d39c45516f6be2c4425d51f787cdce7b074892b3d4732d800f43ce01546e3c
 - kind: project-relative
   target: antigravity
   value: .agents/skills/csharp-expert
@@ -2826,7 +2262,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
-  content_hash: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
+  content_hash: sha256:a8e40dbfa6ceb6da46230c871c70c450624e5f76a1f323dbac210dfec4f68f1a
 - kind: project-relative
   target: antigravity
   value: .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md
@@ -2835,7 +2271,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
-  content_hash: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+  content_hash: sha256:89295f23219b84b001f30da7c2e43c1d81a139d77bbe14f13336578a013668bb
 - kind: project-relative
   target: antigravity
   value: .agents/skills/csharp-refactoring
@@ -2898,34 +2334,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-advanced
   active_owner: dotnet/skills/plugins/dotnet-advanced
-  content_hash: sha256:acc0ea3c023127db9ef4be653686b543808597a252a1ab06a3754a3ae93572f9
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/detect-static-dependencies
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/detect-static-dependencies/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/detect-static-dependencies/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:f7f6edd9b24b4fb9286a5e8a2228aa2c38cb05e2216a3bd57dd62c365086d796
+  content_hash: sha256:7244fe1c86e3c6464ef9913c2df2cf315731fc493ba1baf0b4fd8b4676c2e915
 - kind: project-relative
   target: antigravity
   value: .agents/skills/directory-build-organization
@@ -2952,7 +2361,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:747e01fe8e1e78f65b52527b066d7e195375351749996c8e03dbed21e4720af4
+  content_hash: sha256:51326483f0addb983fecafaf0e345d9f5da830d6092af4f3a4697cf52706d97e
 - kind: project-relative
   target: antigravity
   value: .agents/skills/directory-build-organization/references/common-patterns.md
@@ -2979,7 +2388,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:a5f0b84a3138e5fdf1fdf103268493006756a1c86312952926f3a10c3e5dd738
+  content_hash: sha256:467cf00867258b3a26c0cd5e521293d15e2dc401db1e92c94aa9904c99c75cd7
 - kind: project-relative
   target: antigravity
   value: .agents/skills/dotnet-aot-compat
@@ -3006,7 +2415,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:7971aab97bdd585def34e7548b81e7d8efb0f8362fea8e9015a40dbc21a90402
+  content_hash: sha256:90710f03cec330e80b42ef1e14b22019060e31cb28a3ba0e1f84b6149e463d46
 - kind: project-relative
   target: antigravity
   value: .agents/skills/dotnet-aot-compat/references/polyfills.md
@@ -3114,7 +2523,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-advanced
   active_owner: dotnet/skills/plugins/dotnet-advanced
-  content_hash: sha256:5c3596bc66f89a20dc1216d133fda6cdcf3af951e8ce41bc35c4fc90861528a7
+  content_hash: sha256:b3565f6e1663a1cf2e3387acd64ba496054f16bb0fcb1d0be77bd1e2fe0613bf
 - kind: project-relative
   target: antigravity
   value: .agents/skills/dotnet-pinvoke/references/type-mapping.md
@@ -3124,6 +2533,222 @@ deployments:
   - dotnet/skills/plugins/dotnet-advanced
   active_owner: dotnet/skills/plugins/dotnet-advanced
   content_hash: sha256:b8987c9264dc44704dbfdcfe8071f702c7d976cf3aabb6b686850df600c36d7c
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:791fc0e7f7c637a0fed00e78bd152dd5e2fae10f5a00069048e4a95151598d11
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/command-mode.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:e06b498c96d8f4a83809886686afdc75c291e11074432e3aedc42714fe94f7da
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/coverage-analysis.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:104cc3336fabf2d836534b63cadb5b3bb2031cebf5e1677752d1d3aa96e84520
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/coverage-guidelines.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:e1a8ef28517709750454dca19d85b6341f6c8b28d3b7e485f0e830a6773bef72
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/coverage-output-format.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:d4e4ab56b7ff97d7a64b71873259147442a380bd3671e741d2973ec4ccf227c1
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/coverage-report-generation.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:0655a30dcaba4ab882ea33cbbb08e45b91e3fee29d5ed2c98af6de6de1bd7b2b
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/coverage-setup-discovery.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:8a73cad75776d4d5c27faa56cbdc5989c78504af997b46718cc2b165869237f5
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/crap-score.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:6820a1b2f1fe567ec4d032c27329c863f4dcdcf735e95a983ab847b1fcab04e3
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/filter-syntax.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:f6e1fe34253b6aa8653420389fc6157af611a22463ead9baf00e87a63ea6ac95
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/mtp-hot-reload.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:75bb07dd4c0c522fe767d28b6da4d4970237bcb786cac113e14f06c28ed2985e
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/platform-detection.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:eff3dddf6a892bb66078e767c2e36c2992c69575eca9f6435c44893465f2b6d0
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/references/run-tests.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:c9d8b4a0cd02a3f6dc24282b3b86432c43e5028ee241654c4df7a685ba1cdae6
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/scripts/Compute-CrapScores.ps1
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:4bb24fea35e692cdf593781667989d1fb28c7327a76c7460eab4f6bc34813d21
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/scripts/CoverageData.ps1
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:2ec0e439cd68bf3f291d45ca2da246090fb7b93f1e02141ef93fe177d208550f
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-test-runner/scripts/Extract-MethodCoverage.ps1
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:ed9f4e3d2dd4b99fcded11154f7b8600fbb8ba7a7128146a2d280a75eb933e33
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:8375f6fa6d828760d263cf31b1a4f90ad290929b72d36877633bc9d180649fb4
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/references/detect-static-dependencies.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:4540acd2355cb42a11a0acbb7b3add6af640b94d78c7dcdf47d50cbe3cd84ad0
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/references/generate-testability-wrappers.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:930354f872967c529f0d79f130da86cf4be9f4310b14c7b0d18ea94e52f735d0
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/references/migrate-static-to-wrapper.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:39061c3bedc3406c33171dddb01a108e4f3e30125aab997adfc1191c703f660d
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/dotnet-testability/references/testability-obstacle.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:bf8b57b6790424052590ed1c664c17adfab91950a8ef97f97476cb93e4797d25
 - kind: project-relative
   target: antigravity
   value: .agents/skills/dotnet-trace-collect
@@ -3483,7 +3108,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:b8cf15c63dcd1f7b97b474c66f328154d492e9eafe50cc2e0c0fd9e3150d235c
+  content_hash: sha256:33b202e9a0dd2118b2fb7dd40bd5f31eba929d0e21d3f8503021f7a17640febd
 - kind: project-relative
   target: antigravity
   value: .agents/skills/extension-points
@@ -3513,33 +3138,6 @@ deployments:
   content_hash: sha256:fdc86938bd6279a5d3abe2adb49606ce675d91534798cff9e89075e903adff09
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/filter-syntax
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/filter-syntax/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/filter-syntax/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:64c294d0fc2d0c4d5887d391c6684429fc4d7a66b6b9f99a475e6abe390c5d19
-- kind: project-relative
-  target: antigravity
   value: .agents/skills/find-repeated-work-within-one-build
   runtime: null
   scope: project
@@ -3565,105 +3163,6 @@ deployments:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
   content_hash: sha256:03bfd9ece8e773d050c0ce48a56a0cfc9df8f1dd4db7a97dfbecd83991c62f63
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/find-untested-sources
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/find-untested-sources/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/find-untested-sources/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:c1777c1c9a19e9855e87b4db5e1b9b9df349983e16dba2ba9e761fcac52cb83e
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/find-untested-sources/scripts/Find-UntestedSources.cs
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:23d5a4f629676bc546fbfb8d3bcffc975dd09696a1454f49027deb67e10ec8d1
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/find-untested-sources/scripts/find_untested_sources.py
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:983e3b69f1bcd93b09bd38ce4ec05c70b985717f0171007afb3dbad12b0e318e
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/generate-testability-wrappers
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/generate-testability-wrappers/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/generate-testability-wrappers/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:58aac0affca5c0a56dab9e8e751f52ac4014533150355b734d6b5597ac8acec1
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/grade-tests
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/grade-tests/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/grade-tests/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:56a352f916befea27b5a585348743ac650d9b3a4105a46080c671301cb642f3a
 - kind: project-relative
   target: antigravity
   value: .agents/skills/grill-me
@@ -3933,7 +3432,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:63dc826d2cbe5a1becbd33dfb5d4c296434ea5cd2f314531133c36a8cb2b8ed8
+  content_hash: sha256:90fd982624b22c6da08f10062845b3031b3f47cb218f02e35b4243dc7e60f54b
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/aspnetcore-dotnet10to11.md
@@ -3942,7 +3441,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:db79207394b5ba5b7ae7159bc1a4e3e9b500efa209896539bfc4ce6d27cb3ac5
+  content_hash: sha256:8f8a83b652327f691bd1e59f7063f775ce824f6191940757051eec85810bb027
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/core-libraries-dotnet10to11.md
@@ -3951,7 +3450,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:a92004ded0f412b0129f77cd0e6eeead756052b743f2b848da00cdfe243c1f7b
+  content_hash: sha256:74b4fee19ebc9bdab4c8bd73e308b2f6ee0bc1a0970fe259aa17efdce98a2d62
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/cryptography-dotnet10to11.md
@@ -3960,7 +3459,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:5e5a9f45acff9a0cbe77df80a328e7ba1cc7d305c5061dd6370fb3409704d78a
+  content_hash: sha256:39652036e8e44464d9b88c157ff5d0d4261d47696153e6ac9ea71b1f8b1471e0
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/csharp-compiler-dotnet10to11.md
@@ -3969,7 +3468,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:67ed87efb6f049b43a92dedb8bfb225a556a71451c6d85a3430a7d01afc526bb
+  content_hash: sha256:154f3da96095ec1880800fec9e0641115834da799e1afb8e7bb3b5b8e73fc974
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/efcore-dotnet10to11.md
@@ -3978,7 +3477,16 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:85681798e06385d00b9ec9bd5358a0c87fbe481f9f75833b58eb6478c6563599
+  content_hash: sha256:0e139a4185954e86189b0a3c2440922bf86099413fbd3a1142d758c026f69b34
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/migrate-dotnet10-to-dotnet11/references/mobile-dotnet10to11.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-upgrade
+  active_owner: dotnet/skills/plugins/dotnet-upgrade
+  content_hash: sha256:3da5662a44961374b7ed2d5adb34c6bd4abae308978a7577563c01423641c5a9
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/runtime-jit-dotnet10to11.md
@@ -3987,7 +3495,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:3bb6c41df25f854d39d531d0ddd72faa41e5a2117343fa2aa118016540d6ed36
+  content_hash: sha256:04405eb2f263e8c0ffc113eaa09320781e6755b49870fb98e989b0e16dfa4dda
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet10-to-dotnet11/references/sdk-msbuild-dotnet10to11.md
@@ -3996,7 +3504,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:2c9588ca9b69a46ca635dac912d3ac6d6880c84615016e60df464f7b3bc8ba3b
+  content_hash: sha256:fd4bb6a87c7f3c22b2af30387b76807dc8641bb7334d90309e40fe1252624a22
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet8-to-dotnet9
@@ -4068,7 +3576,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:0a59413db5f0aedd1ee6b073e4ffce5a6ed6ef61dca254d87dfe33d360f300e0
+  content_hash: sha256:b25011237ea00bde051e7c1d6a3e24a2d5cbf5bf7793f7a3c9c6aa3b8531b0dc
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet8-to-dotnet9/references/deployment-runtime-dotnet8to9.md
@@ -4104,7 +3612,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:ac1bc17ece41c8645e71dc51d6a26264475770004b42438410af0570b2b4108f
+  content_hash: sha256:3367598ba0a13d92ef8e88d9bfb9913b48a0d864c83fc8882419018c5f474deb
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet8-to-dotnet9/references/winforms-wpf-dotnet8to9.md
@@ -4185,7 +3693,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-upgrade
   active_owner: dotnet/skills/plugins/dotnet-upgrade
-  content_hash: sha256:a6a158726c4b98d89323fe3139368bcc0833404a636282732b0717a5b45ee8fa
+  content_hash: sha256:5064a9de9c67cbdcd981f96e70463728c56f99fbba69e0f662914211627f4a1d
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-dotnet9-to-dotnet10/references/efcore-dotnet9to10.md
@@ -4284,7 +3792,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test-migration
   active_owner: dotnet/skills/plugins/dotnet-test-migration
-  content_hash: sha256:9cd7c582864da65019684c77fa425bba7941b0e2c6e935769e49551014fa1601
+  content_hash: sha256:eaf74fb0c97955933a56e35d36b9825725dc91cd12f7dc00c7447c00a641c9cf
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md
@@ -4368,33 +3876,6 @@ deployments:
   content_hash: sha256:61a5540f17c00b3da4d97dbbe82df85c2ccc1c580795586afe6af002d21493e6
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/migrate-static-to-wrapper
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/migrate-static-to-wrapper/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/migrate-static-to-wrapper/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:0f4dcf5f3808d0ed089f57916d64945a59769f55c65b6b30db7f17e119a974f7
-- kind: project-relative
-  target: antigravity
   value: .agents/skills/migrate-vstest-to-mtp
   runtime: null
   scope: project
@@ -4419,7 +3900,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test-migration
   active_owner: dotnet/skills/plugins/dotnet-test-migration
-  content_hash: sha256:e4984767f47f06b9cdebdc14f001deb7116e0df2113f034c87d13fe30221a40d
+  content_hash: sha256:0c3a0f54f27fc63fe40e9cb66b3adaf5aa400fc2f3d84d771d831f474d7e4708
 - kind: project-relative
   target: antigravity
   value: .agents/skills/migrate-xunit-to-xunit-v3
@@ -4446,7 +3927,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test-migration
   active_owner: dotnet/skills/plugins/dotnet-test-migration
-  content_hash: sha256:bf3b800a363b1dbfd1e4d6c0c1debb772fb603a24d6bc8ff7e42a077f755f235
+  content_hash: sha256:e7a251489a848ef726ec66e4d50941440ce29030f89e95657584694541b2abaa
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild
@@ -4482,7 +3963,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:9bd1780bd671c5ce3774d3857cb6323ef61ca1e99faae9d2579552bf130ad230
+  content_hash: sha256:70dd0d5b84d3121a536fb6066d1567e9c5027ae42d39892394b53bf7b4616f02
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild-antipatterns/references/additional-antipatterns.md
@@ -4491,7 +3972,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:4a62a12ba5173eb5c3d8b66e2ec4a9f0248e815aacd065664175b6db72adb6d9
+  content_hash: sha256:4206f4da7b0c5632d4f3088e9d45a025daff66beab595243e7e0ab6b7640e978
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild-antipatterns/references/incremental-build-inputs-outputs.md
@@ -4536,7 +4017,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:5329062e9a28f072771f5a36b17a36c9c7db894ad32eb20dfe7bd3bb8370b74a
+  content_hash: sha256:b9cb07abfffb74560e7de0d62f3754ff2e950abb1c66bd7498428b1f93a7d2f2
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild/LICENSE
@@ -4554,7 +4035,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
-  content_hash: sha256:21a2d7feed0edbe5e1e2c9be7938f0f77f4b779a8526c0c362c9100ef8a97fe2
+  content_hash: sha256:d150a72155746fd2d9198f00596755763c503f2a26057e5141c0c295106fa5a8
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md
@@ -4582,6 +4063,15 @@ deployments:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
   content_hash: sha256:76ff2c88d729494b21fe3f12078b10e10ffcbc41857161defeb79487b97d829c
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/msbuild/references/authoring-review.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet
+  active_owner: dotnet/skills/plugins/dotnet
+  content_hash: sha256:3b4186bf599b72eb1cf450e224df65ca6a3d94c4e80868fc9c82ad791572f4ff
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild/references/binlog-failure-analysis.md
@@ -4620,6 +4110,15 @@ deployments:
   content_hash: sha256:c715b1dfa297f898b45e893937e40d96e02f6f44c9c3f508dc4442c6dc7cc2f8
 - kind: project-relative
   target: antigravity
+  value: .agents/skills/msbuild/references/build-performance.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet
+  active_owner: dotnet/skills/plugins/dotnet
+  content_hash: sha256:2dd08d907255f9de6d6f845307141f357f0cc10557bd2c4ffbdba820035fd8ca
+- kind: project-relative
+  target: antigravity
   value: .agents/skills/msbuild/references/copy-to-output-directory.md
   runtime: null
   scope: project
@@ -4644,7 +4143,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
-  content_hash: sha256:d7f6f7068366f893eecaf43a02f6d7a4fe8e2dd4933140f789560d81c58b40a5
+  content_hash: sha256:0ef66b35392a5c1fe84f41e63b6f74c52b8bbbe35dc0c66b311186c7a2c2fcc0
 - kind: project-relative
   target: antigravity
   value: .agents/skills/msbuild/references/incremental-build.md
@@ -4656,40 +4155,31 @@ deployments:
   content_hash: sha256:d5a177edfd5010837c799ec15d98930b43d28dd41b5095337a447bdef8236818
 - kind: project-relative
   target: antigravity
+  value: .agents/skills/msbuild/references/incremental-repair.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet
+  active_owner: dotnet/skills/plugins/dotnet
+  content_hash: sha256:c5daa9541e38c5925959f405307b48b52a889e3fb2fe7e68803fcb63770e0b96
+- kind: project-relative
+  target: antigravity
   value: .agents/skills/msbuild/references/msbuild-antipatterns.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet
   active_owner: dotnet/skills/plugins/dotnet
-  content_hash: sha256:841b9a256840ebfd822401c32ac53efdfb4e3ad5d7790863f8031a8da237924e
+  content_hash: sha256:a75ca759541f72519c8cf22cffadbde461c8c6d711c8de2f0ed5877aeee2f2be
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/mtp-hot-reload
+  value: .agents/skills/msbuild/references/scratch-copy-verification.md
   runtime: null
   scope: project
   owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/mtp-hot-reload/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/mtp-hot-reload/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:6b70dd2c0439dd54f56eb420fa61b82214b144a90c44850fd8be6200b68fdf38
+  - dotnet/skills/plugins/dotnet
+  active_owner: dotnet/skills/plugins/dotnet
+  content_hash: sha256:4bb237817db29f84ec294dad3676b7593567e542f07d90878b00c92d71c074c4
 - kind: project-relative
   target: antigravity
   value: .agents/skills/nuget-trusted-publishing
@@ -4716,7 +4206,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-advanced
   active_owner: dotnet/skills/plugins/dotnet-advanced
-  content_hash: sha256:e12a67e1239989a36b8835b715daf94a4223c89fbc21336bb24107f51363c3e5
+  content_hash: sha256:8be81932549e4698db573ef3074eb36eddd6f8682d56c333ddb53e3ab4d3ea72
 - kind: project-relative
   target: antigravity
   value: .agents/skills/nuget-trusted-publishing/references/package-types.md
@@ -4788,43 +4278,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-data
   active_owner: dotnet/skills/plugins/dotnet-data
-  content_hash: sha256:a4c0d87d624f3ac1e291db0e613026815ee3247f5414ece17fd3b45600943ff7
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/platform-detection
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/platform-detection/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/platform-detection/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:c824bf8f8cbf1233b8b0dbc6e38fae6ac2486c42a6a1f6553a6335daa6838c1a
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/platform-detection/references/command-mode.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:08e276dcafe6bd5bfbaab435065ca24a5800a4eae3ffd7fc15daa1e81354bbc4
+  content_hash: sha256:37ce4fddc6571fb4852edbc056c7c0e5f5b94e2295af0ed61e2e703b662ce8f2
 - kind: project-relative
   target: antigravity
   value: .agents/skills/property-patterns
@@ -4879,60 +4333,6 @@ deployments:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
   content_hash: sha256:5aa288d6f2204bdf7c3519a74596b9c7c501e9e655c1cd0369a3b877fa732fd9
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/run-tests
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/run-tests/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/run-tests/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:7b9698bb5c1f172ca35695dc3b614957c2cb8badf7b230a4b8118d173650fe2b
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/scaffold-dotnet-test-project
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/scaffold-dotnet-test-project/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/scaffold-dotnet-test-project/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:dfb06c39a27523f5135abd81fdc64ec86c200799af39d085b412510fb4c43683
 - kind: project-relative
   target: antigravity
   value: .agents/skills/scan-batch-diagnostics
@@ -5718,7 +5118,7 @@ deployments:
   content_hash: sha256:a92945d3f167b10739cd836b6dc27ba79520f2830a9ff8ba4d444446c63aebfc
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions
+  value: .agents/skills/test-authoring
   runtime: null
   scope: project
   owners:
@@ -5727,7 +5127,7 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/LICENSE
+  value: .agents/skills/test-authoring/LICENSE
   runtime: null
   scope: project
   owners:
@@ -5736,115 +5136,295 @@ deployments:
   content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/SKILL.md
+  value: .agents/skills/test-authoring/SKILL.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:2e442c224b78c5b07097fde53bf055060d2d703d4d90418e0e8a07af8cbda673
+  content_hash: sha256:6403977bb02a97566ae9428c91dfedd94ed4f1d586d49b142a204cf043417d3a
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/cpp.md
+  value: .agents/skills/test-authoring/references/advanced-mstest-patterns.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:da2de0bb820edaf523731bf36381d2a7e71009561072204773be548e43911d50
+  content_hash: sha256:14814450c6a20e838a1fe4c587eb28e18a5ff30ad8828457e0a338cd53998d66
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/dotnet.md
+  value: .agents/skills/test-authoring/references/code-testing.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ef257a931a25501697fde8a36e027ba9195ff624ff701dd5fd276d746c0d25be
+  content_hash: sha256:85d5e736838c6b013348ad6f4695724725d843aa9dcac4bf2044e98ad9a6c543
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/go.md
+  value: .agents/skills/test-authoring/references/find-untested-sources.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:a885da2e49efbedfe30307c196ec71876433571ce3e5c781e6741ee9a77ab8c3
+  content_hash: sha256:6e008a27e6414d1098fa81570dc59fc97e85913edc60130b81f9bbdd5b13a011
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/java.md
+  value: .agents/skills/test-authoring/references/lang-cpp-examples.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:05f3bd254cad71e2b4ac36a3483e2a8fef41dba0ac6a983925754b60bc50758b
+  content_hash: sha256:273ad0def01eb1a34e5a8f6f4ac7a6d7d4e3fa9bedf7b4d17425c89ff1e3fe5d
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/kotlin.md
+  value: .agents/skills/test-authoring/references/lang-cpp.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ef1176cc48c807bfb6e57329df6ee093f6e2475cd629980ffc477d85d879605c
+  content_hash: sha256:d7c4dbc1deda15d9d56f3040ce55f33a2bdd85c05639db7b25e5a162ccad8bc3
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/powershell.md
+  value: .agents/skills/test-authoring/references/lang-dotnet-examples.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:2dbbac3f475b7f7f4f817597379789af228e034d4c179460403757af26240f9b
+  content_hash: sha256:8316cc012852868b6dd99c6fd3384893919cd9359e4cff04941f0bec381be820
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/python.md
+  value: .agents/skills/test-authoring/references/lang-dotnet.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:e532c6eb1d362e8c0a14b90cb906a84449f0a03330ff432a72d484c79ece0e5d
+  content_hash: sha256:38e515d2cf6f952e88032b5b4745c69a0738e6eaadf52f7c63f3ddab926ff934
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/ruby.md
+  value: .agents/skills/test-authoring/references/lang-go-examples.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:422044981b8672c26f6c47ac9f828aa25f03eac5cc0c9a2354843a6980a297bc
+  content_hash: sha256:e3f2ba1c40c0f1bde5cb62aec46aaad6674de0fc9813038f7845d1512658bf71
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/rust.md
+  value: .agents/skills/test-authoring/references/lang-go.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:d92041fc8142311070e9c02a5590ac9d10eef0baa4aa9136e163e2c526871725
+  content_hash: sha256:4024cdf22cc092cb120406a74c49e58ab5af4802fa446e12416f399df7a94807
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/swift.md
+  value: .agents/skills/test-authoring/references/lang-java-examples.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:41f4b7c9b8827de0737778ca24de5de26ccd1a3f5ff58d6f58a135fc576c4c52
+  content_hash: sha256:c6b0f5662b6a1c1526fd1315d77ab07539e688abeb64e6ccce747ff8b70ae492
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-analysis-extensions/extensions/typescript.md
+  value: .agents/skills/test-authoring/references/lang-java.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:7dd98060c3941ec791f1128ef67d77cad2733ee8381e39f14ccdc19ad48f90ef
+  content_hash: sha256:25b32c779b49e17dff4cbb44fa3003cd33edba27592a9f1d0ab28c135eb04125
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-anti-patterns
+  value: .agents/skills/test-authoring/references/lang-kotlin-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:7edadb6affff115d9bcb50271ec8f75a52c6b3a406d0ccc6e1671f0aa3454ef5
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-kotlin.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:7fc9d429ba8e77d9729e454436ef51bce9c4308e5945f825e15b0f03afce2558
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-powershell-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:664d878564d384d578e70a11faebff324d255fb28a6fd2508e72ca36a738c797
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-powershell.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:2fa34951421bd72428e204969430d2c14918291b4c84efd6444587db0280417d
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-python-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:d142728fb8fcd5e0977e317cf52b14bbaa2efb403d8a3dd341470b1fa2f5f238
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-python.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:613cd80d37dadd5237e39eb860aacb0617ad68a75f28a802b835cae63c64c381
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-ruby-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:0320df5702892f3057d33f56e384a9b992f104438a32c7141ef61b5a5db544cf
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-ruby.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:a74f82cef7a4fb9cbc147c79ace44f61fd7fc0f4325ad9ebd1f4db421015b82d
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-rust-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:b4933f329331113cdf0903f9599dd0f281caa20f9a3bd6b762b43f16cf35cd76
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-rust.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:6228a43826eb47112bee333ba34ebbb692770907da235af20296d8938e96ceea
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-swift.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:7ec3ccdd80f695c62d5f268ead575770036e3f628acf228942a4f2b4e3101f00
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-typescript-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:0f95defcae997f2e15d71f379e08e043987f5fb9892a82669505bfdfd3767b16
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/lang-typescript.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:b27fc2b3b3a5892af167fb7d738e749493ce0fe384df668ab720cb403bb3abd2
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/scaffold-dotnet-test-project.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:5f6ee6fab4000d917a20cf7e80a025073e749579fc16ad88d85062a92b957a73
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/test-code-changes.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:43085149e9f71c19a1ecba14b71818d6f1f8b4da3488285833e17df38c011789
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/unit-test-generation.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:a5d8f8212e486804127b3429cfb1f54678aa971e31eb060c225e30f1c87759bd
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/web-and-ui-harnesses.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:1cff54f29d52b0e2d786310795cb1971f9e8bcfc5ced34a8f4191ee21cff3225
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/references/writing-mstest-tests.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:e84f926b5a375276385f91652d6b37f57e1840b63652cc9cd4993952caa51608
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/scripts/Find-UntestedSources.cs
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:23d5a4f629676bc546fbfb8d3bcffc975dd09696a1454f49027deb67e10ec8d1
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-authoring/scripts/find_untested_sources.py
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:983e3b69f1bcd93b09bd38ce4ec05c70b985717f0171007afb3dbad12b0e318e
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-evidence
   runtime: null
   scope: project
   owners:
@@ -5853,7 +5433,7 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-anti-patterns/LICENSE
+  value: .agents/skills/test-evidence/LICENSE
   runtime: null
   scope: project
   owners:
@@ -5862,16 +5442,61 @@ deployments:
   content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-anti-patterns/SKILL.md
+  value: .agents/skills/test-evidence/SKILL.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:7b81c834a4a86a19a2d4a59d1991d3f15c3e69ba9582f6c8fb041f47edb6ca50
+  content_hash: sha256:e6d2f1c1f8799118b038ea2cbd8f2bbec28f33618e5b2b20717dcf6f0c99d7f4
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-gap-analysis
+  value: .agents/skills/test-evidence/references/mutation-catalog.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:69e622400a1b405eec9093d50024eac4a866f90de2b5f22647a48cc020e0ee06
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-evidence/references/tagging-language-matrix.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:815e74bf887501e4689f05e6fb71465f5bfe6e97377107def8f91a9ad5662bac
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-evidence/references/test-gap-verify.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:a7b4ab803a1b0b64d39b8d06cd917773187966fa9fad0b8878b73c6582d0faeb
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-evidence/references/test-tagging.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:83ad804f573b3873dc2ce839e7c9047e8342fee3f185dd7838e33a8e1cc60f4a
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-evidence/references/test-value-evidence.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:91b18a9f24c4a6bb075b9e05f696e62181d1d8303ce783d412cc63b5128e375e
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-review
   runtime: null
   scope: project
   owners:
@@ -5880,7 +5505,7 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-gap-analysis/LICENSE
+  value: .agents/skills/test-review/LICENSE
   runtime: null
   scope: project
   owners:
@@ -5889,148 +5514,184 @@ deployments:
   content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-gap-analysis/SKILL.md
+  value: .agents/skills/test-review/SKILL.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:1214a29071033d4b3da9f24062dcb517b88f7b1f7265a330f72521d92773495a
+  content_hash: sha256:f6285e067d7bc3c2345101d58b49376f32ffad05a24fb780519800e4496733a3
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-gap-analysis/references/mutation-catalog.md
+  value: .agents/skills/test-review/references/assertion-quality.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:38db5656c50813868692c9fff592e6c8cb928b3bfd574dab00674394d9a0e7ca
+  content_hash: sha256:192ae11b05be9f7a57bb315152f02fbc0572f1fcc0942e388bf1ddfad66cbc4a
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-gap-analysis/references/per-test-read-only.md
+  value: .agents/skills/test-review/references/grade-tests.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ce9582d6dccc52847c51f717818f049a831e6eed4e9cda6b1931f3bc21421bea
+  content_hash: sha256:540c22844c649e39398d5c99f3978c913d9695cfa43a7a4e7807625fd42b3425
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-smell-detection
+  value: .agents/skills/test-review/references/lang-cpp.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
+  content_hash: sha256:549685dded3dbb2a3fd02a6847c8cfbea81757a6beabb0e6e4631c1ef142e707
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-smell-detection/LICENSE
+  value: .agents/skills/test-review/references/lang-dotnet.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  content_hash: sha256:a5ff938132fa52d5f6df8dd56eb52a67790fff680f8449b69874bc8f2c527bed
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-smell-detection/SKILL.md
+  value: .agents/skills/test-review/references/lang-go.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:ea63c61cadcda2ef1da556836057e13f5827a1665b60dbc4371df508c8ebce16
+  content_hash: sha256:0f733955d94aa4507c10a053f4ab5a127577b5f8162b0f31e678e2e76ea10ef9
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-smell-detection/references/test-smell-catalog.md
+  value: .agents/skills/test-review/references/lang-java.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:974791cc1338c2c9d72556df47e3a7efec878aa90b28e72282018a3309a37a80
+  content_hash: sha256:bcdb2d6fc3ea2c9d6c4d15665361d7a528f0f03bbaec5905196b6c6de440fa10
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-tagging
+  value: .agents/skills/test-review/references/lang-kotlin.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
+  content_hash: sha256:4abcc3bd61ea0d8611b750815faf968b39df627aaefc9fa95aa7e52a3bed468d
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-tagging/LICENSE
+  value: .agents/skills/test-review/references/lang-powershell.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  content_hash: sha256:71b96d96b46cc716795992c1a002c32eb826256fda9641c333b6b354c08759b1
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-tagging/SKILL.md
+  value: .agents/skills/test-review/references/lang-python.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:57ff114eaa15ca9097ea746392b90619ca5e9c638ecb4f5b6c02aa6667fea833
+  content_hash: sha256:3d58748ff3606ccd824baa4f6f3204513debc41c86a5c551cbe615fd022a24fc
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-value-evidence
+  value: .agents/skills/test-review/references/lang-ruby.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
+  content_hash: sha256:debca1267c388ce542af90eb7b8646a5459f79c86b3700685124ecedcc068d7f
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-value-evidence/LICENSE
+  value: .agents/skills/test-review/references/lang-rust.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  content_hash: sha256:e2a8ac4fd8e077959c3d190a1e4527ca910a3062d36babe4ca58e07608a6972d
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/test-value-evidence/SKILL.md
+  value: .agents/skills/test-review/references/lang-swift.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:25199cc2c189957da34fd9fa417c582a0033d75cfb1772b91caac7d4a135b634
+  content_hash: sha256:2c5cd22e5e47984b9c1def7189acc3c26184b7f0cce8dc56d888fb6dab48d070
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/testability-obstacle
+  value: .agents/skills/test-review/references/lang-typescript.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
+  content_hash: sha256:dcbad95bc1f0bdf7c79b0ba8edc4af0fa06ca28e78b775f9863292a0ac4f456b
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/testability-obstacle/LICENSE
+  value: .agents/skills/test-review/references/mutation-catalog.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  content_hash: sha256:53f05a6c2690b5843d5d98d965e966d78d8412398b6130abb6df74090ec135df
 - kind: project-relative
   target: antigravity
-  value: .agents/skills/testability-obstacle/SKILL.md
+  value: .agents/skills/test-review/references/per-test-read-only.md
   runtime: null
   scope: project
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:e5edc5a1cf9ed9e56a44133e857349a3a41fed51f2e4162473ae59977e391956
+  content_hash: sha256:6815f0a6b8340241731170bc02c941995cae5c315fe00b644c75adeb5ea7d2eb
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-review/references/test-anti-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:626982c595f4d54ebc826c915c2c4a8d7029a73205e25b015ed28f3c515a3e40
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-review/references/test-gap-static.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:a106ff3c276221f1a6fc69b872cf3652826600c6a2c06369f850fe69e519cf97
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-review/references/test-smell-catalog.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:fe37cb0d30822b88e092c053ae5f4e64f609acf05a235a8da5452cb990a0f102
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/test-review/references/test-smell-detection.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet-test
+  active_owner: dotnet/skills/plugins/dotnet-test
+  content_hash: sha256:ee58b9a866cb2d017e7514360d3a50d2c57574b35e75bf7c4f68275d629a8064
 - kind: project-relative
   target: antigravity
   value: .agents/skills/thread-abort-migration
@@ -6383,42 +6044,6 @@ deployments:
   active_owner: microsoft/win-dev-skills/plugins/winui
   content_hash: sha256:b8756a23a41df2b5b0905821d3d23bb4735eb81d791a9ca2a24072b5c69ffe11
 - kind: project-relative
-  target: antigravity
-  value: .agents/skills/writing-mstest-tests
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: null
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/writing-mstest-tests/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/writing-mstest-tests/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:0b279db26d24af215a18cbca8db05b70cce7f6f4a9f1541a2f2c7ade23321354
-- kind: project-relative
-  target: antigravity
-  value: .agents/skills/writing-mstest-tests/references/advanced-mstest-patterns.md
-  runtime: null
-  scope: project
-  owners:
-  - dotnet/skills/plugins/dotnet-test
-  active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:a892712356463c2fc5d01e191862a1317790f603bec2beb72ca081ab74168b68
-- kind: project-relative
   target: codex
   value: .agents/skills/migrate-xunit-to-mstest
   runtime: null
@@ -6462,7 +6087,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:c7fa33f0724eced3bbfe9785b121fab8674a8ecdd1ecdcc465f1dd72085e6835
+  content_hash: sha256:71529d435aa50849fcedb58177f6799600f32514b7d54fd00b4ade1927b2bbae
 - kind: project-relative
   target: codex
   value: .codex/agents/code-testing-fixer.toml
@@ -6471,7 +6096,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:4fbf08f955475d2999c8fcb8675a6e372a1c9deefb40402d688bfde63160de0b
+  content_hash: sha256:a1df2dd261b68bc1a580a691d3b935dac3d1be6af9ee99b784e92933639c2a85
 - kind: project-relative
   target: codex
   value: .codex/agents/code-testing-implementer.toml
@@ -6480,7 +6105,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:d134397944201979bd0385fdfb2fa5fe06e139e8fd094a3c00af57f3b54701fd
+  content_hash: sha256:a38bbb5f045f84e13667633127d93c05bcaae8ca2c99684e8cfa0a4b0fb9fcbb
 - kind: project-relative
   target: codex
   value: .codex/agents/code-testing-linter.toml
@@ -6507,7 +6132,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:d0c4ec342ef2b6ae19a9f131fa95c021659cef7b638ecd16a7f14a557ab7fa80
+  content_hash: sha256:a173e5313a8cb43bdc76b9709e10858b8eee965adcb12fec0055433d2e099993
 - kind: project-relative
   target: codex
   value: .codex/agents/code-testing-tester.toml
@@ -6516,7 +6141,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:0b840bd0e716c983d5a23d880d18cc7b0a86ebbe1e91d54a7e6c661a6d08519d
+  content_hash: sha256:c251eae501566742713733ed34043e2ccfa2b8697390da92dbbd6114bc1ff3a2
 - kind: project-relative
   target: codex
   value: .codex/agents/msbuild-code-review.toml
@@ -6534,7 +6159,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-msbuild
   active_owner: dotnet/skills/plugins/dotnet-msbuild
-  content_hash: sha256:a63f40e565a83f538595e0e4f787c3d5b6148882216ecd0b02199ab92f70b032
+  content_hash: sha256:171ad670a9de281df4110a3ecb7a97fccad67995f7f2f4c0f3e22845a28dc2a0
 - kind: project-relative
   target: codex
   value: .codex/agents/optimizing-dotnet-performance.toml
@@ -6552,7 +6177,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:d927a7357d24b947a3cfb52e0d6f4fa61bc97ffc639570716b1b3491f9ef57e2
+  content_hash: sha256:b9ec122d256789a7895fae251d1d1c427d78579d6acb06b8b65ee1d4de03ce6b
 - kind: project-relative
   target: codex
   value: .codex/agents/test-migration.toml
@@ -6561,7 +6186,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test-migration
   active_owner: dotnet/skills/plugins/dotnet-test-migration
-  content_hash: sha256:7015201c2ae2008aafef749d7234ab986a87a764499e1476efdb2fe526a912db
+  content_hash: sha256:51a6399639d9d8b7ba3e7e71c9f89ea38a61853f05b89594e092fa2a0437b505
 - kind: project-relative
   target: codex
   value: .codex/agents/test-quality-auditor.toml
@@ -6570,7 +6195,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:dc4fc392390703f894bff0e7d0465d4cd7728e992d4f20530f8b6b7cd8e74df4
+  content_hash: sha256:0c3cb9e1b1a73bef7660ceaace192c598306bba1f0987d4df9b7582d53f01006
 - kind: project-relative
   target: codex
   value: .codex/agents/testability-migration.toml
@@ -6579,7 +6204,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:a517b0d83f8dfcd7c90d29e5925414f6a8bf80a77a37b4161c93938aeeccb49a
+  content_hash: sha256:e9d03a3a84feb3f4b682fa8f68d7d8e71b37aa26c35b94d1037a77f499748cf8
 - kind: project-relative
   target: codex
   value: .codex/agents/winui-dev.toml
@@ -6597,7 +6222,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test-migration
   active_owner: dotnet/skills/plugins/dotnet-test-migration
-  content_hash: sha256:4b1d84c8a2f42ee53d12487685a30aeb38552b5b2d38f253c666d188bf3634ff
+  content_hash: sha256:ede3625784cfb9969ba0ada60a761f0ed655c10149a9fb3ecb790d86c069626d
 - kind: project-relative
   target: copilot
   value: .github/agents/translation-linguist.agent.md
