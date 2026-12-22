@@ -57,7 +57,7 @@
     <PackageVersion Include="NuGet.Protocol" Version="8.0.1" />
     <PackageVersion Include="NuGet.Versioning" Version="8.0.1" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="Svg" Version="3.4.8" />
-    <PackageVersion Include="Svg.Skia" Version="5.2.5" />
+    <PackageVersion Include="Svg.Skia" Version="6.0.0" />
     <PackageVersion Include="System.IO.Compression.ZipFile" Version="4.3.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
