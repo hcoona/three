@@ -1,7 +1,7 @@
 <Project>
   <Import Project="../../repo/build/dotnet/cli/Directory.Packages.props" />
   <ItemGroup>
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'">
     <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" />
