@@ -45,7 +45,7 @@ jobs:
         id: tools
         run: python3 eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks python uv >> "$GITHUB_OUTPUT"
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -128,7 +128,7 @@ jobs:
           path: ${{ runner.temp }}/prepared
           digest-mismatch: error
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -217,7 +217,7 @@ jobs:
           path: ${{ runner.temp }}/observation
           digest-mismatch: error
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -310,7 +310,7 @@ jobs:
           digest-mismatch: error
         if: needs.publish.outputs.publication-id != ''
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -391,7 +391,7 @@ jobs:
         if: needs.publish-github-anchor.outputs.anchor-id != ''
         continue-on-error: true
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
