@@ -14,6 +14,13 @@ mise exec -- uv run --locked pytest -q scopes/coding-agent-notifier/tests
 mise exec -- uv run --locked -m repo.scripts test-dotnet
 ```
 
+The [test project](Hcoona.CodingAgentNotifier.Tests/Hcoona.CodingAgentNotifier.Tests.csproj)
+uses xUnit v3 through VSTest. When changing runners, compare all case
+names, including theory arguments. Check `nativeLocations` in the
+[full CI report](../../../repo/docs/05-design/ci.md#work-within-one-attempt)
+for the file and method of each [indexed C# witness](../docs/README.md#acceptance-index).
+`test-dotnet` alone does not check these bindings.
+
 The [package test](test_notifier_delivery.py) unpacks an unsigned local
 tar outside the checkout. It installs into a private home with a
 [read-only process substitute](fixtures/gopass.in), loads the installed

@@ -6,7 +6,6 @@ using Hcoona.CodingAgentNotifier.Logging;
 using Hcoona.CodingAgentNotifier.Notifications;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Hcoona.CodingAgentNotifier.Tests;
 
@@ -51,7 +50,8 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         foreach (string path in workers)
         {
             Assert.Equal(Path.Combine(directory.Path, "spool"), Path.GetDirectoryName(path));
-            using var file = JsonDocument.Parse(await File.ReadAllBytesAsync(path));
+            using var file = JsonDocument.Parse(
+                await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
             JsonElement payload = file.RootElement;
             string id = payload.GetProperty("event_id").GetString()!;
             Assert.True(expected.Remove(id, out bool send), $"Unexpected launch: {id}");
@@ -116,7 +116,8 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         string[] paths = await CopilotCliExtensionManagerTests.TurnsAsync(directory.Path);
         Assert.Equal(2, paths.Length);
         Assert.NotEqual(paths[0], paths[1]);
-        byte[] original = await File.ReadAllBytesAsync(paths[0]);
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        byte[] original = await File.ReadAllBytesAsync(paths[0], cancellation);
 
         // Deliver out of order, after the Node session has exited.
         using var fallback = new RecordingHttpMessageHandler();
@@ -131,7 +132,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         Assert.DoesNotContain("&amp;", missing, StringComparison.Ordinal);
         Assert.DoesNotContain("Interim", missing, StringComparison.Ordinal);
         Assert.False(File.Exists(paths[1]));
-        Assert.Equal(original, await File.ReadAllBytesAsync(paths[0]));
+        Assert.Equal(original, await File.ReadAllBytesAsync(paths[0], cancellation));
 
         using var handler = new RecordingHttpMessageHandler(
             Enumerable.Range(1, attempts).Select(i => i == reject
@@ -149,7 +150,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         string[] parts = CheckParts(handler.Requests, first);
         if (file == "ready")
         {
-            Assert.Equal(original, await File.ReadAllBytesAsync(paths[0]));
+            Assert.Equal(original, await File.ReadAllBytesAsync(paths[0], cancellation));
             string recovered = Assert.Single(
                 await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path));
             Assert.Equal(paths[0], recovered);
@@ -257,6 +258,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         using HttpClient firstClient = CreateHttpClient(first);
         using HttpClient secondClient = CreateHttpClient(second);
         List<string> trace = [];
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
 
         void Observe()
         {
@@ -275,7 +277,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             new FileInfo(path), CancellationToken.None);
         try
         {
-            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
             Observe();
             Assert.True(File.Exists(path + ".working"));
             string[] attempts = await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
@@ -294,7 +296,7 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             try
             {
                 await Task.WhenAny(second.Started.Task, contender)
-                    .WaitAsync(TimeSpan.FromSeconds(10));
+                    .WaitAsync(TimeSpan.FromSeconds(10), cancellation);
                 Observe();
             }
             finally
@@ -330,9 +332,10 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             new FileInfo(path), CancellationToken.None);
         try
         {
-            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            CancellationToken cancellation = TestContext.Current.CancellationToken;
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
             // Even a broken contender will observe cancellation before looking up credentials.
-            await File.WriteAllTextAsync(path + ".cancelled", string.Empty);
+            await File.WriteAllTextAsync(path + ".cancelled", string.Empty, cancellation);
             string worker = typeof(CopilotCliNotificationService).Assembly.Location;
             using Process contender = new()
             {
@@ -347,14 +350,15 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             contender.Start();
             try
             {
-                await contender.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                await contender.WaitForExitAsync(cancellation)
+                    .WaitAsync(TimeSpan.FromSeconds(20), cancellation);
             }
             finally
             {
                 if (!contender.HasExited)
                 {
                     contender.Kill(entireProcessTree: true);
-                    await contender.WaitForExitAsync();
+                    await contender.WaitForExitAsync(CancellationToken.None);
                 }
             }
 
