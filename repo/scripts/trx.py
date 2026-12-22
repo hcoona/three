@@ -1,6 +1,7 @@
 """Project a current, private .NET test report. The TRX never defines selection."""
 
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree
@@ -42,7 +43,16 @@ def flat_report(run: ElementTree.Element) -> bool:
         direct = run.findall("/".join(NS + tag for tag in tags))
         if run.findall(".//{*}" + tags[-1]) != direct:
             return False
-    return run.find(".//{*}InnerResults") is None
+    return run.find(".//{*}InnerResults") is None and run.find(".//{*}TestRun") is None
+
+
+def inner_results(direct: list[ElementTree.Element]) -> Iterator[ElementTree.Element]:
+    """Walk only result edges, never into another TestRun or embedded output."""
+    pending = direct.copy()
+    while pending:
+        for child in pending.pop().findall(f"{NS}InnerResults/{NS}UnitTestResult"):
+            yield child
+            pending.append(child)
 
 
 def project(
@@ -76,22 +86,33 @@ def project(
             (methods[0].get("codeBase", ""), definition.get(definition_field, ""))
         )
 
-    rows = set()
-    observed = set()
-    direct = set(document.findall(f"{NS}Results/{NS}UnitTestResult"))
-    for row in document.iter(NS + "UnitTestResult"):
-        state = row.get("outcome", "").lower()
-        if row not in direct and state != "failed":
-            continue  # Never promote a misplaced pass. Check failures independently.
+    def binding(row: ElementTree.Element) -> tuple[tuple[str, str], str] | None:
         key = (row.get("testId", ""), row.get("executionId", ""))
         # A valid pair of IDs can belong to another case in this same DLL.
         item = row.get(key_field, "")
         if not all(key) or not item or definitions.get(key) != [(str(assembly), item)]:
+            return None
+        return key, item
+
+    rows = set()
+    observed = set()
+    direct = document.findall(f"{NS}Results/{NS}UnitTestResult")
+    for row in direct:
+        match = binding(row)
+        if match is None:
             job.gaps.add(name + " definition")
             continue
+        key, item = match
         observed.add(key)
-        rows.add((key, item, state))
-    job.coverage(name, cases, ((item, state) for _, item, state in rows))
+        rows.add((key, item, row.get("outcome", "").lower()))
+
+    # Diagnostic failures contribute to the case, not to reconciliation
+    # of the direct rows, their definitions or the run summary.
+    outcomes = {(item, state) for _, item, state in rows}
+    for child in inner_results(direct):
+        if child.get("outcome", "").lower() == "failed" and (match := binding(child)):
+            outcomes.add((match[1], "failed"))
+    job.coverage(name, cases, outcomes)
     if (
         len(document.findall(NS + "Results")) != 1
         or len(document.findall(NS + "TestDefinitions")) != 1

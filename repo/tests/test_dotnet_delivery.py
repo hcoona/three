@@ -359,6 +359,51 @@ def test_lost_target_does_not_repeat_or_replace(
     assert len(launched(base)) == 2
 
 
+@pytest.mark.parametrize("runner,item", [("mtp", "1"), ("vstest", "A")])
+@pytest.mark.parametrize("scenario", ["otherRun", "failedSummary", "deep"])
+def test_inner_failure_scope(runner: str, item: str, scenario: str) -> None:
+    fields = 'testName="A" testId="1" executionId="a"'
+    failure = f'<UnitTestResult {fields} outcome="Failed"/>'
+    definition = (
+        '<UnitTest id="1" name="A"><Execution id="a"/>'
+        '<TestMethod codeBase="/tmp/A.dll"/></UnitTest>'
+    )
+    summary = "Completed"
+    if scenario == "otherRun":
+        foreign = definition.replace("/tmp/A.dll", "/tmp/B.dll")
+        child = (
+            f"<TestRun><Results>{failure}</Results>"
+            f"<TestDefinitions>{foreign}</TestDefinitions></TestRun>"
+        )
+    elif scenario == "failedSummary":
+        child = failure.replace('executionId="a"', 'executionId="unrelated"')
+        summary = "Failed"
+    else:
+        child = (
+            f'<UnitTestResult {fields} outcome="Passed">'
+            f"<InnerResults>{failure}</InnerResults></UnitTestResult>"
+        )
+    xml = (
+        f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
+        f'<UnitTestResult {fields} outcome="Passed"><InnerResults>{child}</InnerResults>'
+        f"</UnitTestResult></Results><TestDefinitions>{definition}</TestDefinitions>"
+        f'<ResultSummary outcome="{summary}"><Counters total="1" executed="1"'
+        ' passed="1" failed="0"/></ResultSummary></TestRun>'
+    )
+    job = ci.Verdict()
+    job.select(FIRST, [item])
+    trx.project(job, FIRST, Path("/tmp/A.dll"), runner, [item], xml.encode())
+    assert FIRST + " structure" in job.gaps
+    if scenario == "deep":
+        assert job.outcomes[FIRST] == {item: ["failed", "passed"]}
+        assert job.failures == {FIRST + " " + item}
+    else:
+        assert job.outcomes[FIRST] == {item: ["passed"]}
+        assert job.failures == (
+            {FIRST + " summary"} if scenario == "failedSummary" else set()
+        )
+
+
 @pytest.mark.parametrize("fault,item", [("nested", CASE), ("mtpNested", "id")])
 def test_conflicting_inner_result(
     fault: str,

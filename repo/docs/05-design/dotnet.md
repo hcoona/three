@@ -65,10 +65,14 @@ reports of the pinned runners. Results, definitions and the summary
 belong directly to the run. A displaced record, nested result set or
 unsupported entry in a result or definition table leaves a gap.
 Do not take a pass from a nested row or guess its identity from its
-parent. Retain a failed unit result that has its own exact binding to
-a direct definition. Repetition of the same flat outcome remains
-idempotent. These are checks on the records used for qualification,
-not validation of arbitrary TRX extensions.
+parent. For diagnostics follow only `InnerResults/UnitTestResult` edges
+from this run's direct results. Each failed unit needs its own exact
+binding to a direct definition. Never join another run's records or
+arbitrary embedded data to this target. Reconcile the direct definitions,
+counters and summary independently: an unbound child must not hide a
+failed run summary. Repetition of the same flat outcome remains
+idempotent. These checks cover the records used for qualification,
+not arbitrary TRX extensions.
 
 For a fixed snapshot this is an order-independent projection.
 In [DotnetDelivery](../../specs/DotnetDelivery.tla), an unsupported

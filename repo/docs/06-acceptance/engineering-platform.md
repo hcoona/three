@@ -217,7 +217,9 @@ TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verifica
   apparently passing one **before** sealing the report. Keep both
   successful process exits, the attributable failure and a coverage
   gap. A nested pass cannot supply a missing case. Contrast an ordinary
-  repeated identical row, an unbound failure and a valid flat report.
+  repeated identical row and a valid flat report. Reuse both IDs in a
+  nested run with a foreign assembly: do not attribute its failure to
+  this target. An unbound child cannot erase a failed direct summary.
   Keep independent targets running.
 - Preserve the [CI controls](ci.md#ci-001), including the real
   same-named suites, [metadata failures](../../tests/test_native_locations.py),

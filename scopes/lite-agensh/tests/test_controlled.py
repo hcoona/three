@@ -38,6 +38,9 @@ def test_platform_discovery(tmp_path: Path) -> None:
         "duplicate",
         "duplicate-result",
         "duplicate-failure",
+        "inner-failure",
+        "inner-repeat",
+        "inner-run",
         "missing",
         "missing-failed",
         "skip",
@@ -125,6 +128,21 @@ def test_platform_delivery(
         # artifact contract also requires exactly one physical row per ID.
         assert not recovered.gaps
         assert record["gaps"] == [label + " duplicate result " + last]
+    if fault.startswith("inner-"):
+        assert record["stage"] == "reconcile" and not record["passed"]
+        assert (
+            label + " structure" in record["gaps"]
+            and label + " structure" in recovered.gaps
+        )
+        assert (label + " duplicate result " + last in record["gaps"]) == (
+            fault != "inner-run"
+        )
+        if fault == "inner-failure":
+            assert record["outcomes"][last] == ["failed", "passed"]
+            assert record["failures"] == [label + " " + last]
+        else:
+            assert record["outcomes"][last] == ["passed"] and not record["failures"]
+        assert record["failures"] == sorted(recovered.failures)
     if fault == "skip":
         assert label + " " + last in record["gaps"]
 
@@ -154,6 +172,22 @@ def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):
         ET.SubElement(row, ns + "Output").text = "private"
         if repeated and uid == ids[-1]:
             results.append(row)
+        if fault.startswith("inner-") and uid == ids[-1]:
+            inner = ET.SubElement(row, ns + "InnerResults", name="private")
+            if fault == "inner-run":
+                child = ET.SubElement(inner, ns + "TestRun", name="private")
+                inner = ET.SubElement(child, ns + "Results")
+            nested = ET.SubElement(
+                inner,
+                ns + "UnitTestResult",
+                testId=uid,
+                executionId=uid,
+                testName="private",
+                computerName="private",
+                outcome="Passed" if fault == "inner-repeat" else "Failed",
+            )
+            ET.SubElement(nested, ns + "Output").text = str(assembly)
+
     summary = ET.SubElement(
         xml,
         ns + "ResultSummary",

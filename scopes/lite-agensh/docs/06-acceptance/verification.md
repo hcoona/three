@@ -71,7 +71,10 @@ days, including available files on failure. Under `native/`, compare
 candidate, SDK, assembly, selection, exits and case outcomes. The TRX
 is a projection of the report checked by the native adapter: keep
 definition and execution IDs, outcomes, counters and assembly agreement,
-not host paths, process output or stacks. Record original byte digests
+not host paths, process output or stacks. Keep the [current result tree](../../../../repo/docs/05-design/dotnet.md#transfer-and-closure)
+for conflicting inner records. Never credit them as passes. Replaying
+the sanitized report must reproduce the receipt's case outcomes. Count
+even identical inner repeats for the physical UID check. Record original byte digests
 separately. Inspect the failed stage even if later files are missing.
 For a local copy set `LITEAGENSH_EVIDENCE` as below before the controlled
 command. Never reuse its native directory. Local dirty inputs are

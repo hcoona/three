@@ -105,6 +105,7 @@ def projection(raw: bytes, assembly: Path) -> tuple[bytes, list[str]]:
     keys = {
         "TestDefinitions": (),
         "Results": (),
+        "InnerResults": (),
         "UnitTest": ("id",),
         "Execution": ("id",),
         "TestMethod": ("codeBase",),
@@ -117,7 +118,10 @@ def projection(raw: bytes, assembly: Path) -> tuple[bytes, list[str]]:
         for child in source:
             key = child.tag.removeprefix(trx.NS)
             if key in keys and child.tag == trx.NS + key:
-                attributes = {k: v for k, v in child.items() if k in keys[key]}
+                fields = keys[key]
+                if key == "UnitTestResult" and source.tag == trx.NS + "InnerResults":
+                    fields = ("testId", "executionId", "outcome")
+                attributes = {k: v for k, v in child.items() if k in fields}
                 if key == "TestMethod":
                     attributes = (
                         {"codeBase": assembly.name}
@@ -130,10 +134,9 @@ def projection(raw: bytes, assembly: Path) -> tuple[bytes, list[str]]:
     transfer(xml, clean)
     # This supplemental artifact requires one physical row, before
     # general CI folds repeated identical outcomes into one observation.
-    counts = Counter(
-        row.get("testId", "")
-        for row in xml.findall(f"{trx.NS}Results/{trx.NS}UnitTestResult")
-    )
+    direct = xml.findall(f"{trx.NS}Results/{trx.NS}UnitTestResult")
+    counts = Counter(row.get("testId", "") for row in direct)
+    counts.update(row.get("testId", "") for row in trx.inner_results(direct))
     repeated = [uid for uid, count in counts.items() if count > 1]
     return ET.tostring(clean, encoding="utf-8", xml_declaration=True), repeated
 
