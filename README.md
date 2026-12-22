@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Cloudflare DDNS Updater](scopes/cf-ddns-updater/README.md) — public, single-run NativeAOT command.
 - [Steam Account History to CSV](scopes/steam-account-history-to-csv/README.md) — browser extension.
 - [Hexo AsciiDoc renderer](scopes/hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Qidian Novel Downloader](scopes/qidian-novel-downloader/README.md) — private .NET application.
@@ -106,6 +107,10 @@ use `mise exec -- uv run --locked -m repo.scripts test-python` with a
 [native .NET suites](repo/tests/README.md#native-net-suites) separately with
 `mise exec -- uv run --locked -m repo.scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
 [combined checks](repo/docs/05-design/ci.md) on a Linux merge checkout.
+
+The [DDNS package checks](scopes/cf-ddns-updater/tests/README.md) require
+Linux x64, a C compiler, NativeAOT prerequisites, binutils and dpkg-deb.
+They extract packages in temporary directories; they do not install them.
 
 For the [Node checks](repo/tests/README.md#nodejs-workspaces) use
 `mise exec -- uv run --locked -m repo.scripts test-node` on a clean revision.

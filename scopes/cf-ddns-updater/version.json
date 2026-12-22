@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "1.1.1",
+  "release": {
+    "tagName": "release/cf-ddns-updater/v{version}"
+  },
+  "pathFilters": [
+    "version.json",
+    "src/**/*",
+    "Directory.Build.props",
+    "Directory.Packages.props",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "COPYING",
+    "COPYING.LESSER",
+    "LGPL-3.0-linking-exception.txt",
+    "THIRD-PARTY-NOTICES.TXT",
+    "docs/07-operations/systemd/*.example",
+    "packaging/deb/build.py",
+    "packaging/deb/DEBIAN/*",
+    ":/global.json",
+    ":/nuget.config",
+    ":/.config/dotnet-tools.json",
+    ":/repo/build/dotnet/cli/Directory.Build.props"
+  ],
+  "gitCommitIdShortFixedLength": 7,
+  "gitCommitIdShortAutoMinimum": 7,
+  "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/tags/release/cf-ddns-updater/v.+$"],
+  "inherit": false
+}

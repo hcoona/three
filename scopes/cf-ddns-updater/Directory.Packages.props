@@ -1,0 +1,6 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Packages.props" />
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
+  </ItemGroup>
+</Project>

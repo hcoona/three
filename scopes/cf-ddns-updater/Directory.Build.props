@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Build.props" />
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'CfDdnsUpdater'">
+    <GitVersionBaseDirectory>$(MSBuildThisFileDirectory)</GitVersionBaseDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hcoona.CfDdnsUpdater.Tests'">
+    <CentralPackageVersionOverrideEnabled>true</CentralPackageVersionOverrideEnabled>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
+</Project>

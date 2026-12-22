@@ -33,6 +33,7 @@ dev = [
 [tool.ruff]
 include = [
     "scopes/**/tests/**/*.py",
+    "scopes/cf-ddns-updater/packaging/**/*.py",
     "scopes/scholarly-publication/**/*.py",
     "scopes/nbgv-python/**/*.py",
     "scopes/nbgv-python/**/*.pyi",
@@ -65,6 +66,7 @@ project-includes = [
     "scopes/PhiFailureDetector/tests/**/*.py",
     "scopes/WebHdfs.Extensions.FileProviders/tests/**/*.py",
     "scopes/XunitLogging/tests/**/*.py",
+    "scopes/cf-ddns-updater/**/*.py",
     "scopes/document-translator-cli/tests/**/*.py",
     "scopes/eng/tests/**/*.py",
     "scopes/hexo-renderer-asciidoc/tests/**/*.py",
@@ -125,6 +127,7 @@ testpaths = [
     "scopes/PhiFailureDetector/tests",
     "scopes/WebHdfs.Extensions.FileProviders/tests",
     "scopes/XunitLogging/tests",
+    "scopes/cf-ddns-updater/tests",
     "scopes/document-translator-cli/tests",
     "scopes/eng/tests",
     "scopes/enterprise-translation-team/tests",
