@@ -16,7 +16,7 @@
     <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Hjg.Pngcs" Version="1.1.5" />
     <PackageVersion Include="IO.Github.Hcoona.Pngcs" Version="1.4.0" />
-    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="Markdig" Version="1.7.1" />
     <PackageVersion Include="Microsoft.Build" Version="18.13.1" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="Microsoft.Build.Framework" Version="18.13.1" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.13.1" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />

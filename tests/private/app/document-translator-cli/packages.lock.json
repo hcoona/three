@@ -291,7 +291,7 @@
         "dependencies": {
           "Azure.AI.Translation.Document": "[3.0.0, )",
           "Azure.Identity": "[1.21.0, )",
-          "Markdig": "[1.6.0, )",
+          "Markdig": "[1.7.1, )",
           "System.CommandLine": "[3.0.1, )"
         }
       },
@@ -315,9 +315,9 @@
       },
       "Markdig": {
         "type": "CentralTransitive",
-        "requested": "[1.6.0, )",
-        "resolved": "1.6.0",
-        "contentHash": "rJEpDfPM8wrfXUgkNejjg2bJN9bciy44uVyRwKUI+92CnSmbaLeJTLPYcCdvgM4RFsKrhs8d2H2hO78yZpMl3g=="
+        "requested": "[1.7.1, )",
+        "resolved": "1.7.1",
+        "contentHash": "fUVKZkeE14hG+rul6cVDimNk8r89Esw9ilxk7be+Wwedd5oEHRee0zXKS34oQbBVRazrVtHvGUoNocaO/rXsXA=="
       },
       "System.CommandLine": {
         "type": "CentralTransitive",
