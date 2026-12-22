@@ -231,11 +231,13 @@ internal static partial class CiScope
                 manifest.EndsWith("/pyproject.toml", StringComparison.Ordinal) &&
                 Under(path, Parent(manifest))).ToArray();
             bool pythonInput = python.Length != 0 || PythonResponsibility(path);
-            // A standalone PEP 723 script has no Python group consumer; HK's fixed ruff copy
-            // owns it instead.
-            if (Under(path, ".agents/plugins") || Under(path, ".agents/skills"))
+            // APM's directory globs do not match individual paths as literal tooling references.
+            if (Under(path, ".agents/plugins") || Under(path, ".agents/skills") ||
+                Under(path, ".codex/agents") || Under(path, ".github/agents"))
                 Add("conformance", ".github/workflows/ci.yml#conformance",
                     "apm-deployment", ".github/workflows/ci.yml", "apm.lock.yaml");
+            // A standalone PEP 723 script has no Python group consumer; HK's fixed ruff copy
+            // owns it instead.
             else if (recordTasks.Length == 0 && !pythonInput &&
                 path.EndsWith(".py", StringComparison.Ordinal) &&
                 (inlineScripts ?? []).Contains(path, StringComparer.Ordinal) &&

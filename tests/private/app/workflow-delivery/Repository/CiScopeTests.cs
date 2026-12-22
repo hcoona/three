@@ -678,6 +678,55 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
+    public void ApmDeploymentFiltersHaveEndpointOwners()
+    {
+        string config = File.ReadAllText(Path.Combine(Root(), CiScope.RenovateConfiguration));
+        using var document = JsonDocument.Parse(config);
+        JsonElement deployment = document.RootElement.GetProperty("packageRules").EnumerateArray()
+            .Single(rule => rule.TryGetProperty("postUpgradeTasks", out var tasks) &&
+                tasks.GetProperty("commands").EnumerateArray().Any(command =>
+                    command.GetString() == "bash eng/renovate/update-apm-artifacts.sh"));
+        var filters = deployment.GetProperty("postUpgradeTasks").GetProperty("fileFilters");
+        foreach (JsonElement item in filters.EnumerateArray())
+        {
+            string filter = item.GetString()!;
+            bool tree = filter.EndsWith("/**", StringComparison.Ordinal);
+            string path = tree ? filter[..^2] + "agent.toml" : filter;
+            ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(
+                Revision(path, "apm.lock.yaml"), [path], [], [], Tasks, Hk, new(null, config)));
+            Assert.IsTrue(row.Reasons.Any(reason => reason.Owner == "conformance" &&
+                reason.Target == ".github/workflows/ci.yml#conformance" &&
+                reason.Rule == (tree ? "apm-deployment" : "literal-tooling-reference")), path);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(".codex/agents/code-testing-builder.toml")]
+    [DataRow(".github/agents/test-migration.agent.md")]
+    public void DeletedApmAgentsKeepOnlyTheirBasisResponsibility(string path)
+    {
+        ScopeCoordinate basis = Assert.ContainsSingle(CiScope.Owners(
+            Revision(path, "apm.lock.yaml"), [path], [], [], Tasks, Hk));
+        ScopeResponsibility reason = Assert.ContainsSingle(basis.Reasons);
+        Assert.AreEqual("apm-deployment", reason.Rule);
+        CollectionAssert.AreEqual(ApmSources, reason.Sources);
+        ScopeCoordinate deleted = Assert.ContainsSingle(CiScope.Owners(
+            Revision("apm.lock.yaml"), [path], [], [], Tasks, Hk));
+        Assert.IsFalse(deleted.Present);
+        Assert.IsEmpty(deleted.Reasons);
+    }
+
+    [TestMethod]
+    [DataRow(".codex/agents-local/example.toml")]
+    [DataRow(".github/agents-local/example.md")]
+    public void UnrelatedAgentDirectoriesRemainUnresolved(string path)
+    {
+        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(
+            Revision(path, "apm.lock.yaml"), [path], [], [], Tasks, Hk));
+        Assert.IsEmpty(row.Reasons);
+    }
+
+    [TestMethod]
     public void RenovateCompatibilityCoversFullValidationAndDeletedInputs()
     {
         CiScopeApplicability full = CiScope.Select([], Comparison(), true, []);
@@ -1064,6 +1113,7 @@ public sealed class CiScopeTests
         Assert.IsFalse(CiScope.ReferencesPath(tooling.Hk!, ".editorconfig"));
     }
 
+    private static readonly string[] ApmSources = [".github/workflows/ci.yml", "apm.lock.yaml"];
     private static readonly string[] WorkflowLintSources = [".github/workflows/ci.yml",
         "hk.pkl"];
     private const string HkSource = "hk.pkl";
