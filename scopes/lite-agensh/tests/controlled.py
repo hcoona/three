@@ -102,33 +102,51 @@ def execute(app: Path, filters: list[str], tmp_path: Path) -> int:
 def projection(raw: bytes, assembly: Path) -> tuple[bytes, list[str]]:
     """Keep TRX case evidence without machine names, paths, logs or stack traces."""
     xml = ET.fromstring(raw, parser=ET.XMLParser(target=trx.ReportTree()))
-    keys = {
-        "TestDefinitions": (),
-        "Results": (),
-        "InnerResults": (),
-        "UnitTest": ("id",),
-        "Execution": ("id",),
-        "TestMethod": ("codeBase",),
-        "UnitTestResult": ("testId", "executionId", "outcome", "duration", "testName"),
-        "ResultSummary": ("outcome",),
-        "Counters": ("total", "executed", "passed", "failed", "notExecuted", "skipped"),
+    if xml.tag != trx.NS + "TestRun":
+        raise ValueError("Unexpected controlled test report")
+    # Reach each permitted field through its own path from this run.
+    # In particular, a displaced Results table is not a fresh root.
+    edges: dict[tuple[str, str], tuple[str, ...]] = {
+        ("TestRun", "TestDefinitions"): (),
+        ("TestDefinitions", "UnitTest"): ("id",),
+        ("UnitTest", "Execution"): ("id",),
+        ("UnitTest", "TestMethod"): ("codeBase",),
+        ("TestRun", "Results"): (),
+        ("Results", "UnitTestResult"): (
+            "testId",
+            "executionId",
+            "outcome",
+            "duration",
+            "testName",
+        ),
+        ("UnitTestResult", "InnerResults"): (),
+        ("InnerResults", "UnitTestResult"): ("testId", "executionId", "outcome"),
+        ("TestRun", "ResultSummary"): ("outcome",),
+        ("ResultSummary", "Counters"): (
+            "total",
+            "executed",
+            "passed",
+            "failed",
+            "notExecuted",
+            "skipped",
+        ),
     }
 
     def transfer(source: ET.Element, target: ET.Element) -> None:
+        parent = source.tag.removeprefix(trx.NS)
         for child in source:
             key = child.tag.removeprefix(trx.NS)
-            if key in keys and child.tag == trx.NS + key:
-                fields = keys[key]
-                if key == "UnitTestResult" and source.tag == trx.NS + "InnerResults":
-                    fields = ("testId", "executionId", "outcome")
-                attributes = {k: v for k, v in child.items() if k in fields}
-                if key == "TestMethod":
-                    attributes = (
-                        {"codeBase": assembly.name}
-                        if attributes.get("codeBase") == str(assembly)
-                        else {}
-                    )
-                transfer(child, ET.SubElement(target, child.tag, attributes))
+            fields = edges.get((parent, key))
+            if fields is None or child.tag != trx.NS + key:
+                continue
+            attributes = {k: v for k, v in child.items() if k in fields}
+            if key == "TestMethod":
+                attributes = (
+                    {"codeBase": assembly.name}
+                    if attributes.get("codeBase") == str(assembly)
+                    else {}
+                )
+            transfer(child, ET.SubElement(target, child.tag, attributes))
 
     clean = ET.Element(trx.NS + "TestRun")
     transfer(xml, clean)

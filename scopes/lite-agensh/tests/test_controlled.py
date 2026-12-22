@@ -41,6 +41,7 @@ def test_platform_discovery(tmp_path: Path) -> None:
         "inner-failure",
         "inner-repeat",
         "inner-run",
+        "inner-wrapper",
         "missing",
         "missing-failed",
         "skip",
@@ -135,7 +136,7 @@ def test_platform_delivery(
             and label + " structure" in recovered.gaps
         )
         assert (label + " duplicate result " + last in record["gaps"]) == (
-            fault != "inner-run"
+            fault not in {"inner-run", "inner-wrapper"}
         )
         if fault == "inner-failure":
             assert record["outcomes"][last] == ["failed", "passed"]
@@ -143,6 +144,9 @@ def test_platform_delivery(
         else:
             assert record["outcomes"][last] == ["passed"] and not record["failures"]
         assert record["failures"] == sorted(recovered.failures)
+        if fault in {"inner-run", "inner-wrapper"}:
+            (marker,) = ET.fromstring(evidence).iter(trx.NS + "InnerResults")
+            assert not list(marker) and not marker.attrib
     if fault == "skip":
         assert label + " " + last in record["gaps"]
 
@@ -177,12 +181,15 @@ def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):
             if fault == "inner-run":
                 child = ET.SubElement(inner, ns + "TestRun", name="private")
                 inner = ET.SubElement(child, ns + "Results")
+            if fault == "inner-wrapper":
+                inner = ET.SubElement(inner, ns + "Results")
             nested = ET.SubElement(
                 inner,
                 ns + "UnitTestResult",
                 testId=uid,
                 executionId=uid,
-                testName="private",
+                testName="/home/private/work/scenario",
+                duration="private",
                 computerName="private",
                 outcome="Passed" if fault == "inner-repeat" else "Failed",
             )

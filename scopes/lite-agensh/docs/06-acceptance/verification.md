@@ -72,7 +72,9 @@ candidate, SDK, assembly, selection, exits and case outcomes. The TRX
 is a projection of the report checked by the native adapter: keep
 definition and execution IDs, outcomes, counters and assembly agreement,
 not host paths, process output or stacks. Keep the [current result tree](../../../../repo/docs/05-design/dotnet.md#transfer-and-closure)
-for conflicting inner records. Never credit them as passes. Replaying
+for conflicting inner records. Retain only a child unit's test ID,
+execution ID and outcome. Exclude unrelated branches even if they
+reuse result tags. Never credit inner records as passes. Replaying
 the sanitized report must reproduce the receipt's case outcomes. Count
 even identical inner repeats for the physical UID check. Record original byte digests
 separately. Inspect the failed stage even if later files are missing.
