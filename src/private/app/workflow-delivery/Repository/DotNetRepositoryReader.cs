@@ -192,9 +192,30 @@ internal sealed class DotNetRepositoryReader
                 files.DeadlineSeconds, environment), token);
             token.ThrowIfCancellationRequested();
             if (!result.Succeeded)
-                throw Unavailable("ReleaseRestore", NativeDiagnostic.Describe(result,
-                    includeStdout: true));
+                throw Unavailable("ReleaseRestore", $"{target} for {entryProject}: " +
+                    NativeDiagnostic.Describe(result with { Stdout = RestoreOutput(result.Stdout) },
+                        includeStdout: true));
         }
+    }
+
+    // NuGet may repeat the MSBuild error prefix on every stack frame. If the normal
+    // tail would lose the first error, share its budget between that error and the end.
+    private static string RestoreOutput(string stdout)
+    {
+        const int limit = NativeDiagnostic.TailLength;
+        const string gap = "\n[truncated]\n";
+        ReadOnlySpan<char> text = stdout.AsSpan().Trim();
+        if (text.Length <= limit) return stdout;
+        int error = text.IndexOf(": error ", StringComparison.OrdinalIgnoreCase);
+        if (error < 0 || error >= text.Length - limit) return stdout;
+
+        int start = text[..error].LastIndexOf('\n') + 1;
+        if (error - start >= limit / 4) start = error + 2;
+        int end = start + limit / 2;
+        if (char.IsHighSurrogate(text[end - 1])) end--;
+        int tail = text.Length - (limit / 2 - gap.Length);
+        if (char.IsLowSurrogate(text[tail])) tail++;
+        return string.Concat(text[start..end], gap, text[tail..]);
     }
 
     private void RequireUnlinkedRestorePath(string path)
