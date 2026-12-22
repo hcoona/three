@@ -2136,8 +2136,15 @@ class _BrokenUnpicklableError(Exception):
         raise RuntimeError(msg)
 
 
+def _publish_worker_pid(marker: Path) -> None:
+    # Readers treat existence as readiness, so publish only after close.
+    pending = marker.with_suffix(".pid.tmp")
+    pending.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    pending.replace(marker)
+
+
 def _stalled_forkserver_job(pid_file: str) -> int:
-    Path(pid_file).write_text(f"{os.getpid()}\n", encoding="utf-8")
+    _publish_worker_pid(Path(pid_file))
     time.sleep(30)
     return 1
 
@@ -2149,7 +2156,7 @@ def _prep_fail_first_stall_second(plan, _preferred):
         while not marker.is_file() and time.monotonic() < deadline:
             time.sleep(0.02)
         return packaging._WorkerError("stop", "first prep failed")  # noqa: SLF001
-    marker.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    _publish_worker_pid(marker)
     time.sleep(30)
     return packaging._WorkerError("stop", "unreachable")  # noqa: SLF001
 
