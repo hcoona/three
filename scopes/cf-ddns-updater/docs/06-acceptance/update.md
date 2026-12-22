@@ -19,7 +19,8 @@ The [oracle check](../../tests/test_cycles.py) must also establish
 [native input table](../../verification/cycles.json). Reading an old A
 record and treating a failed last page as empty must violate
 `Conservative`. Stopping on a failure must violate `Complete`;
-using only the last outcome must violate `ExactExit`. For a concrete
+using only owner two's outcome must violate `ExactExit`, regardless of
+the order of completion. For a concrete
 control, return just the preceding records from the API client on
 a failed second page: [every pair containing pageError](https://github.com/hcoona/three/issues/2602)
 must now fail the comparison. This is not a claim about live writes.
@@ -46,7 +47,11 @@ Run the [Linux tests](../../tests/test_cf_ddns_apt_packaging.py).
 A link into an unshipped checkout, a changed executable, a dropped legal
 notice or a service pointing at the manual install must fail. Check the
 three suite-specific ICU dependencies, control scripts and empty
-configuration directory without executing a maintainer script.
+configuration directory without executing a maintainer script. Inspect
+the stored members before extraction: require `0755` for the updater,
+maintainer programs and Debian directories, and `0644` for other files.
+An executable README or a service with mode `0600` must fail even if
+every byte is correct.
 
 ## DDNS-004
 

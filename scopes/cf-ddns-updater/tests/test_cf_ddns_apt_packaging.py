@@ -1,6 +1,7 @@
 """DDNS-002/003: exercise the Linux x64 command and unpack unsigned DEBs."""
 
 import importlib.util
+import io
 import json
 import platform
 import shutil
@@ -117,6 +118,31 @@ def files(root: Path) -> set[str]:
     return names
 
 
+def check_members(
+    archive: tarfile.TarFile,
+    paths: set[str],
+    programs: set[str],
+    *,
+    directories: set[str] | None = None,
+) -> None:
+    # The extraction filter or the user's umask may change local modes.
+    expected = {name: 0o755 if name in programs else 0o644 for name in paths}
+    if directories is not None:
+        folders = {str(parent) for name in paths for parent in Path(name).parents}
+        expected.update(dict.fromkeys(folders | directories, 0o755))
+    seen = set()
+    for item in archive:
+        name = item.name.removeprefix("./")
+        assert name not in seen and name in expected, name
+        seen.add(name)
+        if name in paths:
+            assert item.isfile(), name
+        else:
+            assert item.isdir(), name
+        assert item.mode == expected[name], name
+    assert seen == expected.keys()
+
+
 def test_linux_payload(tmp_path: Path, packager: ModuleType) -> None:
     """Use native publish outputs, not an allowlist that fills missing files."""
     publish = tmp_path / "publish"
@@ -156,6 +182,7 @@ def test_linux_payload(tmp_path: Path, packager: ModuleType) -> None:
             out.add(publish / path, arcname=path, recursive=False)
     extracted = tmp_path / "extracted"
     with tarfile.open(archive) as package:
+        check_members(package, paths, {NAME})
         package.extractall(extracted, filter="data")
     assert files(extracted) == paths
     for path, source in sources.items():
@@ -191,8 +218,6 @@ def check_deb(
         "ca-certificates",
         "adduser",
     } <= set(dependencies)
-    unpacked = root / "tree"
-    _run("dpkg-deb", "--raw-extract", deb, unpacked)
     binary = f"usr/bin/{NAME}"
     doc = f"usr/share/doc/{NAME}"
     units = f"usr/lib/systemd/system/{NAME}"
@@ -208,8 +233,21 @@ def check_deb(
     for name in ("postinst", "prerm", "postrm"):
         path = "DEBIAN/" + name
         expected[path] = PACKAGER.parent / path
-        assert (unpacked / path).stat().st_mode & 0o777 == 0o755
+    controls = {"postinst", "prerm", "postrm"}
+    data = {name for name in expected if not name.startswith("DEBIAN/")}
+    for option, paths, programs in (
+        ("--ctrl-tarfile", controls | {"control"}, controls),
+        ("--fsys-tarfile", data | {units + ".service"}, {binary}),
+    ):
+        raw = subprocess.check_output(["dpkg-deb", option, deb])
+        with tarfile.open(fileobj=io.BytesIO(raw)) as members:
+            empty = {"etc", f"etc/{NAME}"} if option == "--fsys-tarfile" else set()
+            check_members(members, paths, programs, directories=empty)
+    unpacked = root / "tree"
+    _run("dpkg-deb", "--raw-extract", deb, unpacked)
     assert files(unpacked) == expected.keys() | {"DEBIAN/control", units + ".service"}
+    for name in controls:
+        assert (unpacked / "DEBIAN" / name).stat().st_mode & 0o777 == 0o755
     for path, source in expected.items():
         assert (unpacked / path).read_bytes() == source.read_bytes()
     assert (unpacked / binary).stat().st_mode & 0o777 == 0o755
