@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "2.0.0",
+  "release": {
+    "tagName": "release/coding-agent-notifier/v{version}"
+  },
+  "pathFilters": [
+    "version.json",
+    "src/**/*",
+    "Directory.Build.props",
+    "Directory.Packages.props",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "COPYING",
+    "COPYING.LESSER",
+    "LGPL-3.0-linking-exception.txt",
+    "THIRD-PARTY-NOTICES.TXT",
+    ":/global.json",
+    ":/nuget.config",
+    ":/.config/dotnet-tools.json",
+    ":/repo/build/dotnet/cli/Directory.Build.props",
+    ":/repo/build/dotnet/cli/Directory.Packages.props"
+  ],
+  "gitCommitIdShortFixedLength": 7,
+  "gitCommitIdShortAutoMinimum": 7,
+  "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/tags/release/coding-agent-notifier/v.+$"],
+  "inherit": false
+}

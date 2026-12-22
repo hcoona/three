@@ -15,6 +15,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 - [APT Repository Publisher](scopes/apt-repository-publisher/README.md) — private .NET application.
 - [Cloudflare DDNS Updater](scopes/cf-ddns-updater/README.md) — public, single-run NativeAOT command.
+- [Coding Agent Notifier](scopes/coding-agent-notifier/README.md) — public Copilot extension installer and Telegram delivery worker.
 - [Steam Account History to CSV](scopes/steam-account-history-to-csv/README.md) — browser extension.
 - [Hexo AsciiDoc renderer](scopes/hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Qidian Novel Downloader](scopes/qidian-novel-downloader/README.md) — private .NET application.
@@ -112,6 +113,9 @@ use `mise exec -- uv run --locked -m repo.scripts test-python` with a
 The [DDNS package checks](scopes/cf-ddns-updater/tests/README.md) require
 Linux x64, a C compiler, NativeAOT prerequisites, binutils and dpkg-deb.
 They extract packages in temporary directories; they do not install them.
+The [Notifier tests](scopes/coding-agent-notifier/tests/README.md) also
+use Linux x64 NativeAOT and Node.js. Use a disposable profile without
+credentials; the tests use a simulated session and in-memory HTTP.
 The [APT publisher suite](scopes/apt-repository-publisher/tests/README.md)
 also needs APT, dpkg and GnuPG. Run as an ordinary Linux user. It installs
 only synthetic marker packages into a temporary, isolated dpkg root.

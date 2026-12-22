@@ -1,0 +1,14 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Build.props" />
+  <PropertyGroup>
+    <TestingPlatformShowTestsFailure Condition="'$(TestingPlatformShowTestsFailure)' == ''">true</TestingPlatformShowTestsFailure>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'CodingAgentNotifier'">
+    <GitVersionBaseDirectory>$(MSBuildThisFileDirectory)</GitVersionBaseDirectory>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Hcoona.CodingAgentNotifier.Tests'">
+    <CentralPackageVersionOverrideEnabled>true</CentralPackageVersionOverrideEnabled>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
+</Project>

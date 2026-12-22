@@ -36,6 +36,7 @@ scopes/cf-ddns-updater/docs/07-operations/*.asc text eol=lf
 scopes/cf-ddns-updater/docs/07-operations/systemd/*.example text eol=lf
 scopes/cf-ddns-updater/packaging/deb/DEBIAN/* text eol=lf
 scopes/cf-ddns-updater/THIRD-PARTY-NOTICES.TXT text eol=lf
+scopes/coding-agent-notifier/THIRD-PARTY-NOTICES.TXT text eol=lf
 *.toml text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf

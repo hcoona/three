@@ -50,6 +50,7 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 [tool.pyrefly]
 search-path = [
     ".",
+    "scopes/coding-agent-notifier",
     "scopes/html-sm-processor/src",
     "scopes/lite-agensh",
     "scopes/nbgv-python/library/src",
@@ -68,6 +69,7 @@ project-includes = [
     "scopes/XunitLogging/tests/**/*.py",
     "scopes/apt-repository-publisher/tests/**/*.py",
     "scopes/cf-ddns-updater/**/*.py",
+    "scopes/coding-agent-notifier/tests/**/*.py",
     "scopes/document-translator-cli/tests/**/*.py",
     "scopes/eng/tests/**/*.py",
     "scopes/hexo-renderer-asciidoc/tests/**/*.py",
@@ -130,6 +132,7 @@ testpaths = [
     "scopes/XunitLogging/tests",
     "scopes/apt-repository-publisher/tests",
     "scopes/cf-ddns-updater/tests",
+    "scopes/coding-agent-notifier/tests",
     "scopes/document-translator-cli/tests",
     "scopes/eng/tests",
     "scopes/enterprise-translation-team/tests",

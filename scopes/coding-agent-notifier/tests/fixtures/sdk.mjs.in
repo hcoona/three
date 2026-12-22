@@ -1,0 +1,33 @@
+// SDK peer for one installed session. Hand the launch back to the test.
+import cp from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+
+export async function joinSession() {
+  const handlers = new Map();
+  const launches = [];
+  cp.spawn = (program, args, options) => {
+    launches.push({ program, args, options });
+    return { on() {}, unref() {} };
+  };
+  syncBuiltinESMExports();
+  process.once("beforeExit", () => {
+    const timestamp = "2026-03-20T12:00:00.000Z";
+    function emit(name, id, data) {
+      for (const handler of handlers.get(name)) {
+        handler({ id, timestamp, data });
+      }
+    }
+    emit("user.message", "prompt", { interactionId: "root" });
+    emit("assistant.message", "reply", { content: "Root answer" });
+    emit("session.idle", "idle-1", {});
+    console.log(JSON.stringify(launches));
+  });
+  return {
+    sessionId: "test-session",
+    on(name, handler) {
+      const list = handlers.get(name) ?? [];
+      list.push(handler);
+      handlers.set(name, list);
+    },
+  };
+}

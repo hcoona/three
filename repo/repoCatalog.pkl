@@ -31,6 +31,11 @@ components {
         additionalProjects { "tests/Hcoona.CfDdnsUpdater.Tests/Hcoona.CfDdnsUpdater.Tests.csproj" }
         contracts { ["app"] = "public" }
     }
+    ["scopes/coding-agent-notifier"] {
+        primaryProject = "src/CodingAgentNotifier.csproj"
+        additionalProjects { "tests/Hcoona.CodingAgentNotifier.Tests/Hcoona.CodingAgentNotifier.Tests.csproj" }
+        contracts { ["app"] = "public" }
+    }
     ["scopes/document-translator-cli"] {
         primaryProject = "src/DocumentTranslatorCli.csproj"
         additionalProjects { "tests/Hcoona.DocumentTranslatorCli.Tests/Hcoona.DocumentTranslatorCli.Tests.csproj" }
