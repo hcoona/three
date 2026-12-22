@@ -83,7 +83,9 @@ Each display row must occur exactly once across the batches and match
 the separate listing. Each method's frequency in the file must equal
 the number of batches containing it. Order is immaterial. Keep the
 original file digest. A source path is needed only for binding, not
-for this comparison. Recheck these mappings on upgrades.
+for this comparison. In a discovery row, treat a repeated `CodeFilePath`
+as absent, never as the first or last value. Reject other duplicate
+fields in the batch proof. Recheck these mappings on upgrades.
 Don't switch comparison keys to make an incomplete run pass.
 
 For an indexed C# witness the assembly and its compile inputs alone

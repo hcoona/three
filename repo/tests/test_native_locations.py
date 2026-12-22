@@ -120,6 +120,10 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
         "split",
         "no-witness",
         "no-source",
+        "duplicate-path",
+        "duplicate-identity",
+        "duplicate-total",
+        "misplaced-path",
         "one-batch",
         "frequency",
         "omitted",
@@ -174,6 +178,23 @@ def test_vstest_batch_methods(
                 Payload=dict(TotalTests=5, IsAborted=False, LastDiscoveredTests=last),
             )
         )
+    packets = [json.dumps(e) for e in events]
+    # Insert the conflicting value before the correct one. A last-wins
+    # decoder would mistakenly credit a witness or admit a bad proof.
+    if variant == "duplicate-path":
+        packets[-1] = packets[-1].replace(
+            '"CodeFilePath":', '"CodeFilePath":"other.cs","CodeFilePath":', 1
+        )
+    if variant == "duplicate-identity":
+        packets[-1] = packets[-1].replace(
+            '"Source":', '"Source":"other.dll","Source":', 1
+        )
+    if variant == "duplicate-total":
+        packets[-1] = packets[-1].replace(
+            '"TotalTests":', '"TotalTests":0,"TotalTests":', 1
+        )
+    if variant == "misplaced-path":
+        packets[0] = '{"CodeFilePath":"a","CodeFilePath":"b",' + packets[0][1:]
     calls_seen = []
 
     def run(args, **kwargs):
@@ -184,7 +205,7 @@ def test_vstest_batch_methods(
             if variant != "no-proof" and f"--Diag:{log}" in args:
                 log.write_text(
                     "".join(
-                        native_locations.MESSAGE + json.dumps(e) + "\n" for e in events
+                        native_locations.MESSAGE + packet + "\n" for packet in packets
                     )
                 )
             return subprocess.CompletedProcess(args, 0)
@@ -209,11 +230,17 @@ def test_vstest_batch_methods(
         )
     assert calls_seen == ["--ListFullyQualifiedTests", "--ListTests"]
     assert target["methods"]["hash"] == assessment.digest(data)
-    if variant in ("split", "no-witness", "no-source"):
+    missing = variant in ("no-source", "duplicate-path")
+    if missing or variant in ("split", "no-witness"):
         assert job.selections == {suite: names[::-1]}
-        assert job.gaps == (
-            {suite + " source locations"} if variant == "no-source" else set()
-        )
+        if missing:
+            job.coverage(
+                suite,
+                names[::-1],
+                [(n, "failed" if n == names[1] else "passed") for n in names],
+            )
+            assert job.failures == {suite + " " + names[1]}
+        assert job.gaps == ({suite + " source locations"} if missing else set())
         if variant == "split":
             assert job.native_locations[suite] == {
                 n: {
