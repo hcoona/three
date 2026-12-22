@@ -171,8 +171,11 @@ outside the commit. If this could affect an original, agents must use
 The [script check](../../scripts/policy.py) rejects shell scripts, common
 alternative script formats in automation directories, additional Python
 entry points and third-party imports in `repo/scripts/`. Shared
-`repo/build/` settings are not a second script area. Review inline
-commands and the purpose of new modules manually.
+`repo/build/` settings are not a second script area. Under the shared
+pytest `testpaths`, the check also rejects an extensionless regular
+file starting with `#!`. Removing a suffix does not turn a test
+launcher into a fixture. Review inline commands, native delivery
+inputs and the purpose of new modules manually.
 
 A Python file shipped to consumers under an
 [APM plugin skill](../02-architecture/apm-packages.md#packaged-skill-commands)

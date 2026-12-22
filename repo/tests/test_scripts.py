@@ -277,6 +277,38 @@ def test_skill_commands_are_not_repository_entry_points(git_worktree: Path) -> N
     assert policy.skill_deployment(root, misplaced.relative_to(root)) is None
 
 
+@pytest.mark.parametrize("pattern", ["scopes/App/tests", "scopes/*/tests"])
+def test_shared_launcher(git_worktree: Path, pattern: str) -> None:
+    """PLATFORM-001: inspect a test launcher without executing it."""
+    root = git_worktree
+    shutil.copytree(
+        Path(__file__).parents[1] / "scripts",
+        root / "repo/scripts",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    (root / "pyproject.toml").write_text(f'[tool.pytest]\ntestpaths = ["{pattern}"]\n')
+    owner = root / "scopes/App"
+    directory = owner / "tests/nested"
+    directory.mkdir(parents=True)
+    (owner / "src").mkdir()
+    (owner / "src/program").write_bytes(b"#!/usr/bin/env python3\n")
+    (directory / "data").write_bytes(b"\xff\x00")
+    (directory / "fixture.in").write_bytes(b"#!/bin/sh\n")
+    check = [sys.executable, "-B", "-m", "repo.scripts", "script-policy"]
+    subprocess.run(check, cwd=root, check=True)
+
+    file = directory / "consume.sh"
+    file.write_bytes(b"#!/bin/sh\n")
+    for label in ("suffix", "new", "staged"):
+        if label == "new":
+            file = file.rename(directory / "consume")
+        if label == "staged":
+            subprocess.run(["git", "add", file], cwd=root, check=True)
+        result = subprocess.run(check, cwd=root, capture_output=True, text=True)
+        assert result.returncode == 1, label
+        assert file.relative_to(root).as_posix() in result.stderr, label
+
+
 def test_script_scope(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", tmp_path], check=True)
     for name in (

@@ -8,6 +8,7 @@ Predicate: for one checkout the actual parser choices must be a subset of the re
 | Change | Required observation |
 | --- | --- |
 | Add a second owner query behind the existing Python runner | The [public file check](../../tests/test_scripts.py) names the extra command. A different spelling or alias is still a registration. |
+| Put a standalone launcher under a shared pytest root and remove its shell suffix | The [script check](../../scripts/policy.py) still names the extensionless file beginning with `#!`, whether tracked or new. Keep ordinary data and native source outside the suite distinct. |
 | Change only the implementation of an existing query | [Review scope](../../scripts/ci.py) highlights engineering code and the boundary guide. Independent review compares prior decisions and checks for new interpretations. |
 | Point an automated decision at an acceptance heading whose only route is manual | Reject the test label. A manual review procedure can coexist with an automated route but is not an automated pass. |
 | Put a working test between a component and the repository in an unregistered container | Reject the link even when the runner collects it. The [verified scope comparison](../../../scopes/eng/docs/06-acceptance/scopes.md#eng-005) must not authorize it. |

@@ -95,9 +95,9 @@ def violation(path: Path, root: Path, test_roots: tuple[Path, ...] = ()) -> str 
         return "use the repository Python runner"
     if suffix == ".pkl" and path.parent.name.lower() == "verification":
         return "move executable checks into scripts"
-    # Owner-local pytest suites share the same Python checks. Do not
-    # apply script restrictions to native projects beside those files.
-    suite = suffix == ".py" and any(path.is_relative_to(p) for p in test_roots)
+    # Shared suites can also contain extensionless launchers. Native
+    # project files beside the Python tests keep their own tooling.
+    suite = suffix in ("", ".py") and any(path.is_relative_to(p) for p in test_roots)
     if not (automation or at_root or suite) or file.is_symlink():
         return None
     if not suffix:
