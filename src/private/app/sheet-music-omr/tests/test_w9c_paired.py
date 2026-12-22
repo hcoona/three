@@ -861,7 +861,7 @@ def screened(scene, monkeypatch, tmp_path):
     )
     result = replace(result, pages=(page, result.pages[1]))
 
-    def run():
+    def run(**options):
         monkeypatch.setattr(
             vr, "stage_verovio_subprocess", lambda *_args, **_kwargs: stage
         )
@@ -883,6 +883,7 @@ def screened(scene, monkeypatch, tmp_path):
             max_pages=2,
             max_scratch_bytes=100000,
             verify_fingerings=True,
+            **options,
         )
 
     return run
@@ -911,6 +912,8 @@ def _gray_ink(image):
 )
 def test_bad_view_withholds_edition(screened, monkeypatch, surface):
     """Change only the last system at one image boundary, not later views."""
+    last = screened()[-1]
+    frames = []
     check = ink.check_ink
 
     def substitute(traces, image, box, field, **options):
@@ -924,12 +927,18 @@ def test_bad_view_withholds_edition(screened, monkeypatch, surface):
             )
             if f"{side}-{kind}" == surface:
                 image = _gray_ink(image)
+                frames.append(image)
                 check(traces, image, box, field)
         check(traces, image, box, field, **options)
 
     monkeypatch.setattr(ink, "check_ink", substitute)
     with pytest.raises(vr.RenderRejected, match="shape differs"):
         screened()
+    events = []
+    with pytest.raises(vr.RenderRejected) as error:
+        screened(on_digit_rejected=events.append)
+    assert str(error.value) == "Fingering shape differs from the label"
+    _assert_digit_rejection(events, last, surface, frames[-1])
 
 
 @pytest.mark.parametrize("side", ["clean", "scan"])
@@ -948,3 +957,44 @@ def test_processor_checks_reconstructed_digits(screened, side):
     replace(pair, fingerings=None).check_processor_images(clean, scan)
     with pytest.raises(vr.RenderRejected, match="shape differs"):
         pair.check_processor_images(clean, scan)
+
+    events = []
+    with pytest.raises(vr.RenderRejected) as error:
+        pair.check_processor_images(
+            clean, scan, on_digit_rejected=events.append
+        )
+    assert str(error.value) == "Fingering shape differs from the label"
+    frame = clean if side == "clean" else scan
+    _assert_digit_rejection(events, pair, f"{side}-processor", frame)
+    with pytest.raises(vr.RenderRejected, match="shape differs"):
+        pair.check_processor_images(clean, scan)
+    assert len(events) == 1
+
+
+def _assert_digit_rejection(events, pair, surface, frame):
+    (event,) = events
+    assert isinstance(event, paired.FingeringRejection)
+    assert event.key == pair.key
+    assert (event.key.page, event.system) == (2, 1)
+    assert (event.view, event.stage) == tuple(surface.split("-"))
+    assert "omr-event-4-1" not in repr(event)
+    assert pair.key.canonical_sha256 not in repr(event)
+    digit = event.digit
+    assert isinstance(digit, ink.DigitRejection)
+    assert digit.note_id == "omr-event-4-1"
+    assert (digit.expected, digit.observed) == ("3", "5")
+    gray = frame.convert("L")
+    assert digit.image_size == frame.size
+    assert digit.gray_sha256 == sha256(gray.tobytes()).hexdigest()
+    assert digit.pixels == gray.crop(digit.box).tobytes()
+
+
+def test_digit_rejection_sink_is_not_retained(screened):
+    """Successful preparation cannot subscribe to later processor calls."""
+    events = []
+    pair = screened(on_digit_rejected=events.append)[-1]
+    clean = Image.open(io.BytesIO(pair.clean.png))
+    scan = Image.open(io.BytesIO(pair.scan.png))
+    with pytest.raises(vr.RenderRejected, match="shape differs"):
+        pair.check_processor_images(_gray_ink(clean), scan)
+    assert events == []

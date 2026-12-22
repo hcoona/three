@@ -366,3 +366,117 @@ def test_chord_geometry_limits():
     other = _head("b", 44, 56, member=1, staff="2")
     with pytest.raises(RenderRejected, match="members"):
         fi.check_columns([low, other, digit], _FIELD)
+
+
+@pytest.mark.parametrize(
+    ("observed", "message"),
+    [
+        ("3", "Fingering shape differs from the label"),
+        (None, "Uncertain fingering shape"),
+    ],
+    ids=["wrong", "uncertain"],
+)
+def test_digit_rejection_snapshot(observed, message, tmp_path, monkeypatch):
+    """Capture the actual projected window, including paper and faint paint."""
+    marks, image = _triad()
+    digit = marks.pop()
+    x, y = digit.foreground
+    tip = (np.r_[x, 44.5], np.r_[y, 20.5])
+    marks.append(replace(digit, digit_pixels=tip))
+    image.putpixel((44, 20), 147)
+    image.putpixel((43, 23), 56)
+    box = (10, 10, 90, 80)
+    gray = image.crop(box).resize((160, 140), Image.Resampling.NEAREST)
+    frame = gray.convert("RGBA")
+    frame.putpixel((64, 25), (0, 0, 0, 0))
+    gray.putpixel((64, 25), 255)
+    reader = Mock()
+    reader.read.return_value = observed
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(RenderRejected) as default:
+        ink.check_ink(marks, frame, box, _FIELD, fingerings=reader)
+    assert str(default.value) == message
+    assert not list(tmp_path.iterdir())
+    # A truthy response cannot release the sample.
+    capture = Mock(return_value=True)
+
+    with pytest.raises(RenderRejected) as error:
+        ink.check_ink(
+            marks,
+            frame,
+            box,
+            _FIELD,
+            fingerings=reader,
+            on_digit_rejected=capture,
+        )
+    assert str(error.value) == message
+    capture.assert_called_once()
+    (event,) = capture.call_args.args
+    assert isinstance(event, ink.DigitRejection)
+    assert (event.note_id, event.expected, event.observed) == (
+        "c",
+        "2",
+        observed,
+    )
+    assert event.box == (59, 21, 70, 30)
+    assert isinstance(event.pixels, bytes)
+    assert event.pixels == gray.crop(event.box).tobytes()
+    assert event.image_size == gray.size
+    assert event.gray_sha256 == sha256(gray.tobytes()).hexdigest()
+    assert "note_id=" not in repr(event)
+    assert repr(event.pixels) not in repr(event)
+    assert event.gray_sha256 not in repr(event)
+    with pytest.raises(AttributeError):
+        setattr(event, "expected", "5")  # noqa: B010
+
+
+def test_digit_rejection_excludes_other_outcomes(probe):
+    """Neither successful reads nor unrelated failures produce a snapshot."""
+    marks, image = _triad()
+    events = []
+
+    def check(traces, frame, box=_BOX, reader=probe):
+        ink.check_ink(
+            traces,
+            frame,
+            box,
+            _FIELD,
+            fingerings=reader,
+            on_digit_rejected=events.append,
+        )
+
+    check(marks, image)
+    wrong, same = _triad("a")
+    with pytest.raises(RenderRejected, match="stack order"):
+        check(wrong, same)
+    missing = replace(marks[-1], digit_pixels=None)
+    with pytest.raises(RenderRejected, match="Missing digit footprint"):
+        check([*marks[:-1], missing], image)
+    box = (0, 21, 100, 100)
+    with pytest.raises(RenderRejected, match="clipped"):
+        check(marks, image.crop(box), box)
+    image.paste(Image.fromarray(_glyph("3")), (39, 20))
+    check(marks, image, reader=None)
+    image.paste(255, (39, 20, 42, 25))
+    with pytest.raises(RenderRejected, match="contrast"):
+        check(marks, image)
+    assert events == []
+
+
+def test_digit_rejection_sink_error(probe):
+    """A broken sink must not silently accept or replace its own failure."""
+    marks, image = _triad()
+    image.paste(Image.fromarray(_glyph("3")), (39, 20))
+    failure = OSError("sink unavailable")
+    sink = Mock(side_effect=failure)
+    with pytest.raises(OSError, match="sink unavailable") as error:
+        ink.check_ink(
+            marks,
+            image,
+            _BOX,
+            _FIELD,
+            fingerings=probe,
+            on_digit_rejected=sink,
+        )
+    assert error.value is failure
+    sink.assert_called_once()
