@@ -16,6 +16,35 @@ class ReportTree(ElementTree.TreeBuilder):
         raise ValueError("Unexpected DTD in a native report.")
 
 
+def flat_report(run: ElementTree.Element) -> bool:
+    """Check placement of evidence, not the contents of logs or attachments."""
+    for table, entry in (
+        ("Results", "UnitTestResult"),
+        ("TestDefinitions", "UnitTest"),
+    ):
+        for group in run.findall(NS + table):
+            if any(child.tag != NS + entry for child in group):
+                return False
+    # Compare element identities. Counting just direct children can hide a
+    # second result or definition, including one with a different namespace.
+    paths = (
+        "Results",
+        "Results/UnitTestResult",
+        "TestDefinitions",
+        "TestDefinitions/UnitTest",
+        "TestDefinitions/UnitTest/Execution",
+        "TestDefinitions/UnitTest/TestMethod",
+        "ResultSummary",
+        "ResultSummary/Counters",
+    )
+    for path in paths:
+        tags = path.split("/")
+        direct = run.findall("/".join(NS + tag for tag in tags))
+        if run.findall(".//{*}" + tags[-1]) != direct:
+            return False
+    return run.find(".//{*}InnerResults") is None
+
+
 def project(
     job: Verdict, name: str, assembly: Path, runner: str, cases: list[str], data: bytes
 ) -> None:
@@ -27,6 +56,9 @@ def project(
         raise ValueError("Unsupported native test report encoding.") from exc
     if document.tag != NS + "TestRun":
         raise ValueError("Unknown native report format.")
+
+    if not flat_report(document):
+        job.gaps.add(name + " structure")
 
     # storage is lowercased even on Linux. Join each row to its exact
     # definition, not just to a plausible case or file somewhere in the run.
@@ -46,7 +78,11 @@ def project(
 
     rows = set()
     observed = set()
-    for row in document.findall(f"{NS}Results/{NS}UnitTestResult"):
+    direct = set(document.findall(f"{NS}Results/{NS}UnitTestResult"))
+    for row in document.iter(NS + "UnitTestResult"):
+        state = row.get("outcome", "").lower()
+        if row not in direct and state != "failed":
+            continue  # Never promote a misplaced pass. Check failures independently.
         key = (row.get("testId", ""), row.get("executionId", ""))
         # A valid pair of IDs can belong to another case in this same DLL.
         item = row.get(key_field, "")
@@ -54,7 +90,7 @@ def project(
             job.gaps.add(name + " definition")
             continue
         observed.add(key)
-        rows.add((key, item, row.get("outcome", "").lower()))
+        rows.add((key, item, state))
     job.coverage(name, cases, ((item, state) for _, item, state in rows))
     if (
         len(document.findall(NS + "Results")) != 1

@@ -60,6 +60,24 @@ evidence as well as complete case coverage. Do not accept DTDs or
 import general external reports. Preserve attributable failures even
 when another row, the summary or the delivery is incomplete.
 
+The [projection](../../scripts/trx.py) supports the flat UnitTest
+reports of the pinned runners. Results, definitions and the summary
+belong directly to the run. A displaced record, nested result set or
+unsupported entry in a result or definition table leaves a gap.
+Do not take a pass from a nested row or guess its identity from its
+parent. Retain a failed unit result that has its own exact binding to
+a direct definition. Repetition of the same flat outcome remains
+idempotent. These are checks on the records used for qualification,
+not validation of arbitrary TRX extensions.
+
+For a fixed snapshot this is an order-independent projection.
+In [DotnetDelivery](../../specs/DotnetDelivery.tla), an unsupported
+shape clears `complete` even with a valid receipt. An attributable
+failure also sets `failed`. These correspond to the `partial` and
+`both` cases of the [oracle](../../verification/DotnetDeliveryOracle.tla).
+[CI-003](../06-acceptance/ci.md#ci-003) distinguishes conflicting
+observations from repeats. No new work is dispatched to settle either.
+
 Inspect `dotnetSetup` for project and host observations, restore,
 build and discovery, including their separate process results. For
 each test label in `expansion.builds`, inspect `dotnetExecutions`

@@ -359,6 +359,80 @@ def test_lost_target_does_not_repeat_or_replace(
     assert len(launched(base)) == 2
 
 
+@pytest.mark.parametrize("fault,item", [("nested", CASE), ("mtpNested", "id")])
+def test_conflicting_inner_result(
+    fault: str,
+    item: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The real supervisor seals the conflict; this is not a late edit.
+    workspace(git_worktree)
+    base = tmp_path / "mixed"
+    job = exercise(git_worktree, base, eng_assembly, fault, monkeypatch)
+    assert job.dotnet_executions[FIRST]["admitted"]
+    assert job.exits[FIRST] == job.exits["eng " + FIRST] == 0
+    assert job.outcomes[SECOND] == {item: ["passed"]} and len(launched(base)) == 2
+    assert job.finish() == 1 and job.failures == {FIRST + " " + item}
+    assert job.outcomes[FIRST] == {item: ["failed", "passed"]}
+    assert {FIRST + " structure", FIRST + " " + item} <= job.gaps
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "nestedPass",
+        "nestedOnly",
+        "unboundFailure",
+        "foreignElement",
+        "unexpectedKind",
+        "hiddenDefinition",
+        "hiddenSummary",
+        "hiddenCounters",
+    ],
+)
+def test_nonflat_report(fault: str) -> None:
+    good = '<UnitTestResult testName="A" testId="1" executionId="a" outcome="Passed"/>'
+    definition = (
+        '<UnitTest id="1" name="A"><Execution id="a"/>'
+        '<TestMethod codeBase="/tmp/A.dll"/></UnitTest>'
+    )
+    counters = '<Counters total="1" executed="1" passed="1" failed="0"/>'
+    rows = good
+    extra = ""
+    if fault == "nestedPass":
+        rows = good[:-2] + f"><InnerResults>{good}</InnerResults></UnitTestResult>"
+    elif fault == "nestedOnly":
+        rows = f"<InnerResults>{good}</InnerResults>"
+    elif fault == "unboundFailure":
+        bad = good.replace('executionId="a"', 'executionId="b"').replace(
+            "Passed", "Failed"
+        )
+        rows += f"<InnerResults>{bad}</InnerResults>"
+    elif fault == "foreignElement":
+        extra = '<UnitTestResult xmlns="" outcome="Failed"/>'
+    elif fault == "unexpectedKind":
+        rows += '<TestResultAggregation outcome="Failed"/>'
+    elif fault == "hiddenDefinition":
+        extra = f"<Extra>{definition}</Extra>"
+    elif fault == "hiddenSummary":
+        extra = '<Extra><ResultSummary outcome="Failed"/></Extra>'
+    elif fault == "hiddenCounters":
+        extra = f"<Extra>{counters}</Extra>"
+    xml = (
+        f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>{rows}</Results>'
+        f"<TestDefinitions>{definition}</TestDefinitions>{extra}"
+        f'<ResultSummary outcome="Completed">{counters}</ResultSummary></TestRun>'
+    )
+    job = ci.Verdict()
+    job.select(FIRST, ["A"])
+    trx.project(job, FIRST, Path("/tmp/A.dll"), "vstest", ["A"], xml.encode())
+    assert FIRST + " structure" in job.gaps and not job.failures
+    assert job.outcomes[FIRST] == ({} if fault == "nestedOnly" else {"A": ["passed"]})
+
+
 @pytest.mark.parametrize(
     "issue", ["foreign", "swap", "aborted", "counters", "doctype", "repeated"]
 )

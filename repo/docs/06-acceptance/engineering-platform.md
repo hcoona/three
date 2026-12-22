@@ -200,7 +200,7 @@ failures survive even when the text is unavailable.
 
 ## PLATFORM-008
 
-Refines [PLATFORM-008](../03-requirements/engineering-platform.md#platform-008) via [close](../../scripts/dotnet_execution.py): compare restore, each inner target, discovery, supervision and the projected cases without accepting results from a sibling or retry.
+Refines [PLATFORM-008](../03-requirements/engineering-platform.md#platform-008) via [close](../../scripts/dotnet_execution.py): compare restore, each inner target, discovery, supervision and the [projected cases](../../scripts/trx.py) without accepting results from a sibling or retry.
 TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verification/DotnetDeliveryOracle.cfg)
 
 - [Replay](../../tests/test_dotnet_delivery.py) two frameworks with
@@ -213,6 +213,12 @@ TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verifica
   repair the gap. Keep any independently attributable failure. Repeat
   with duplicate envelope status: keep a unique failed receipt and
   exclude any TRX that contradicts its digest.
+- In both supported runners, put a second failed result inside an
+  apparently passing one **before** sealing the report. Keep both
+  successful process exits, the attributable failure and a coverage
+  gap. A nested pass cannot supply a missing case. Contrast an ordinary
+  repeated identical row, an unbound failure and a valid flat report.
+  Keep independent targets running.
 - Preserve the [CI controls](ci.md#ci-001), including the real
   same-named suites, [metadata failures](../../tests/test_native_locations.py),
   duplicate identities and the compiled-file comparison. Exercise
