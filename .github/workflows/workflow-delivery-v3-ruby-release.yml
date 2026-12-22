@@ -49,7 +49,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected native tools
@@ -145,7 +145,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected native tools
@@ -238,7 +238,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected native tools
@@ -315,7 +315,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected native tools
@@ -436,7 +436,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected control runtime
@@ -510,7 +510,7 @@ jobs:
       - name: Prepare selected runtime without product execution
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Install selected native tools

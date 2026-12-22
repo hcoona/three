@@ -61,7 +61,7 @@ jobs:
       - name: Prepare the selected runtime without checking out the product
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.13
           install: false
           working_directory: ${{ runner.temp }}
       - name: Evaluate the primary proof before granting repository write access
