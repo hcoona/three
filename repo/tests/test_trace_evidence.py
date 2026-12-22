@@ -414,6 +414,21 @@ def test_trace_adapter_never_runs_a_precheck_subset(
         )
         assert result.returncode and not result.stdout, result
 
+    # The private reader must still report the actual document problems.
+    (root / "repo/scripts/node_execution.py").unlink()
+    response = subprocess.run(
+        [*command, "--observe-files"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        input=json.dumps(handoff).encode(),
+    )
+    assert response.returncode == 0 and not response.stderr, response
+    facts = json.loads(response.stdout)
+    assert facts["documents"] == facts["records"] == []
+    assert any("missing documentation index" in p for p in facts["problems"])
+    assert any("Missing ADR index" in p for p in facts["problems"])
+
 
 def test_job_uses_the_verified_trace(eng_assembly: Path, tmp_path: Path) -> None:
     verdict = ci.Verdict()

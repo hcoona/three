@@ -654,6 +654,31 @@ def test_review_includes_the_old_path_and_new_gate(git_worktree: Path) -> None:
     assert not any(ci.review_scope(root, original, original).values())
 
 
+@pytest.mark.parametrize("missing", ["ci", "node_execution"])
+def test_review_shows_an_unavailable_driver(git_worktree: Path, missing: str) -> None:
+    root = git_worktree
+    copy_working_files(ROOT, root, "repo/scripts")
+    ci.git(root, "add", ".")
+    base = commit(root, ci.git(root, "write-tree").decode().strip(), b"base")
+    ci.git(root, "update-ref", "HEAD", base)
+    old = f"repo/scripts/{missing}.py"
+    new = "repo/scripts/replacement.py"
+    (root / old).rename(root / new)
+
+    command = [sys.executable, "-E", "-S", "-B", "-m", "repo.scripts"]
+    args = [*command, "review-scope", "--base"]
+    scope = json.loads(subprocess.check_output([*args, base], cwd=root))
+    assert scope == ci.review_scope(root, base)
+    assert scope["deleted"] == [old]
+    assert scope["automation"] == sorted([old, new])
+    unknown = subprocess.run([*args, "no-such-base"], cwd=root, capture_output=True)
+    assert unknown.returncode and not unknown.stdout
+
+    # An available review is not a successful package check.
+    failed = subprocess.run([*command, "script-policy"], cwd=root, capture_output=True)
+    assert failed.returncode and not failed.stdout and missing.encode() in failed.stderr
+
+
 def test_review_recalls_imports_on_a_move(git_worktree: Path) -> None:
     root = git_worktree
     prior = root / "Directory.Packages.props"

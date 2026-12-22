@@ -1,23 +1,24 @@
-import argparse
 import json
 import subprocess
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from . import (
-    acceptance,
-    adr_index,
-    bootstrap,
-    ci,
-    commit_title,
-    policy,
-    protect_inputs,
-    trace_input,
-)
+COMMAND_ERRORS = (ImportError, OSError, ValueError, subprocess.CalledProcessError)
 
 
 def main() -> int:
+    root = Path(__file__).resolve().parents[2]
+    if sys.argv[1:2] == ["--"]:
+        try:
+            from . import bootstrap
+
+            return bootstrap.launch(root, sys.argv[2:])
+        except COMMAND_ERRORS as error:
+            print(f"eng bootstrap: {error}", file=sys.stderr)
+            return 1
+
+    import argparse
+
     parser = argparse.ArgumentParser(description="Check repository conventions.")
     checks = parser.add_subparsers(dest="command", required=True)
     checks.add_parser("adr-index", help="Check ADR indexes and accepted constraints.")
@@ -60,36 +61,57 @@ def main() -> int:
         "--attempt", required=True, help="Unique run and attempt reference"
     )
 
-    root = Path(__file__).resolve().parents[2]
-    if sys.argv[1:2] == ["--"]:
-        try:
-            return bootstrap.launch(root, sys.argv[2:])
-        except (OSError, ValueError, subprocess.CalledProcessError) as error:
-            print(f"eng bootstrap: {error}", file=sys.stderr)
-            return 1
-
     args = parser.parse_args()
     try:
         match args.command:
             case "adr-index":
+                from . import adr_index
+
                 adr_index.check(root)
+                return 0
             case "check-acceptance":
                 if args.observe_files:
+                    from . import trace_input
+
                     trace_input.observe(root)
                     return 0
+                from . import acceptance
+
                 inventory = acceptance.check(root)
                 if args.json:
                     print(json.dumps(inventory, indent=2))
+                return 0
             case "script-policy":
+                from . import policy
+
                 policy.check_commands(set(checks.choices))
                 policy.check(root)
+                return 0
             case "protect-inputs":
+                from . import protect_inputs
+
                 decision = protect_inputs.check(root, json.load(sys.stdin.buffer))
                 if decision:
                     print(json.dumps(decision))
+                return 0
             case "commit-title":
+                from . import commit_title
+
                 commit_title.check(args.message_file.read_text(encoding="utf-8"))
+                return 0
+            case "review-scope":
+                from .review import review_scope
+
+                print(json.dumps(review_scope(root, args.base), indent=2))
+                return 0
+
+        # The suite drivers share the CI controller.
+        from . import ci
+
+        match args.command:
             case "test-python":
+                from tempfile import TemporaryDirectory
+
                 verdict = ci.Verdict()
                 with TemporaryDirectory() as work:
                     ci.check_python(root, Path(work), verdict)
@@ -98,8 +120,6 @@ def main() -> int:
                 return ci.check_node(root, args.report)
             case "test-dotnet":
                 return ci.check_dotnet(root, args.report)
-            case "review-scope":
-                print(json.dumps(ci.review_scope(root, args.base), indent=2))
             case "ci":
                 return ci.check(
                     root,
@@ -111,10 +131,9 @@ def main() -> int:
                 )
             case _:
                 parser.error("Unknown repository command")
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except COMMAND_ERRORS as error:
         print(f"{args.command}: {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

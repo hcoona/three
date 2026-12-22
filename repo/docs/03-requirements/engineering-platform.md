@@ -16,6 +16,12 @@ must be visible to verification review, even without catalog edits.
 A declared test must be in the owner's suite or a real enclosing
 scope's suite, not just in a directory named `tests`.
 
+Keep [input protection](original-inputs.md#input-001), message checks,
+declaration reading, review hints and [checkout launch](#platform-002)
+available when a suite driver cannot be imported. Each still needs its
+own inputs. A successful narrow operation cannot excuse a broken driver:
+the package check must still load the command implementations.
+
 Use the [boundary cases](../06-acceptance/engineering-platform.md#platform-001)
 and [cutover criteria](../02-architecture/engineering-platform.md#cutover).
 A candidate may produce evidence but cannot approve its own change.

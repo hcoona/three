@@ -310,6 +310,11 @@ def test_launcher_ignores_timestamp_bytecode(
     assert subprocess.check_output([*TASK, "--help"], cwd=caller, env=env) == warm
     assert list(cache.rglob("receipt.json")) == [receipt]
 
+    # An unrelated native adapter is not part of the launch recipe.
+    recipe.with_name("node_execution.py").unlink()
+    assert subprocess.check_output([*TASK, "--help"], cwd=caller, env=env) == warm
+    assert list(cache.rglob("receipt.json")) == [receipt]
+
 
 def test_stale_entry_cannot_publish_a_stale_recipe(
     git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

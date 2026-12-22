@@ -303,7 +303,9 @@ A missing upload requires investigation; a candidate-produced artifact
 cannot certify the integrity of its own checker.
 
 For a local change, run `mise exec -- uv run --locked -m repo.scripts review-scope --base BASE`.
-It compares the working tree (including non-ignored additions) with the
+The [Git reader](../../scripts/review.py) runs without importing the
+suite drivers, so it can report a deleted adapter. It compares the
+working tree (including non-ignored additions) with the
 prior commit, showing deletions, criteria and automation changes. Also
 inspect [pending paths](../../../scopes/eng/docs/04-contracts/planning.md#reading-the-answer)
 for staged edits that cancel out in the working tree. For

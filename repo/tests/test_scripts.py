@@ -1,5 +1,6 @@
 """Regression checks for the commands invoked by hk."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -51,6 +52,59 @@ def test_message_file_with_spaces(tmp_path: Path) -> None:
     failed = subprocess.run(command, capture_output=True, text=True)
     assert failed.returncode == 1
     assert "title" in failed.stderr and "Title" in failed.stderr
+
+
+@pytest.mark.parametrize("module", ["repo.scripts", "scripts"])
+def test_command_dependencies(git_worktree: Path, module: str) -> None:
+    """PLATFORM-001: package checks cover more than a single hook."""
+    root = git_worktree
+    folder = root / "repo/scripts"
+    shutil.copytree(
+        Path(__file__).parents[1] / "scripts",
+        folder,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    event = json.dumps(
+        {
+            "cwd": str(root),
+            "toolName": "edit",
+            "toolArgs": {"path": "Orders/docs/00-human-input/brief.md"},
+        }
+    ).encode()
+
+    def run(*args: str, data: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(
+            [sys.executable, "-E", "-S", "-B", "-m", module, *args],
+            cwd=root if module == "repo.scripts" else root / "repo",
+            input=data,
+            capture_output=True,
+        )
+
+    assert run("script-policy").returncode == 0
+    adapter = folder / "node_execution.py"
+    source = adapter.read_bytes()
+    adapter.unlink()
+    refusal = run("protect-inputs", data=event)
+    assert refusal.returncode == 0 and not refusal.stderr, refusal
+    assert json.loads(refusal.stdout)["permissionDecision"] == "deny"
+    message = root / "message"
+    message.write_text("test: Inspect the Checkout", encoding="utf-8")
+    assert run("commit-title", str(message)).returncode == 0
+    for failed in (run("test-node"), run("script-policy")):
+        assert (
+            failed.returncode
+            and not failed.stdout
+            and b"node_execution" in failed.stderr
+        )
+
+    adapter.write_bytes(source)
+    (folder / "protect_inputs.py").unlink()
+    for failed in (run("protect-inputs", data=event), run("script-policy")):
+        assert (
+            failed.returncode
+            and not failed.stdout
+            and b"protect_inputs" in failed.stderr
+        )
 
 
 def test_script_command_boundary(git_worktree: Path) -> None:

@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from importlib import import_module
 from pathlib import Path
 
 SHELL = frozenset(".sh .bash .ksh .zsh .fish .ps1 .bat .cmd".split())
@@ -38,6 +39,17 @@ def check_commands(registered: set[str]) -> None:
             f"Unexpected script commands: {', '.join(sorted(extra))}. "
             "See repo/docs/02-architecture/engineering-platform.md#where-to-add-behavior"
         )
+
+    # The package-wide check still exercises the imports formerly made
+    # by every command, including those used only by the private handoffs.
+    import_module(".acceptance", __package__)
+    import_module(".adr_index", __package__)
+    import_module(".bootstrap", __package__)
+    import_module(".ci", __package__)
+    import_module(".commit_title", __package__)
+    import_module(".protect_inputs", __package__)
+    import_module(".review", __package__)
+    import_module(".trace_input", __package__)
 
 
 def python_violation(path: Path, text: str) -> str | None:
