@@ -74,6 +74,11 @@
         "resolved": "2.23.0",
         "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
       },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
+      },
       "Microsoft.Build.Tasks.Git": {
         "type": "Transitive",
         "resolved": "11.0.101",
@@ -154,28 +159,29 @@
         "type": "Project",
         "dependencies": {
           "Hcoona.EntraAuthUnofficial.Core": "[1.0.0, )",
-          "Microsoft.Identity.Client": "[4.93.0, )",
-          "Microsoft.Identity.Client.Broker": "[4.93.0, )",
+          "Microsoft.Identity.Client": "[4.94.0, )",
+          "Microsoft.Identity.Client.Broker": "[4.94.0, )",
           "Microsoft.Identity.Client.NativeInterop": "[0.20.8, )"
         }
       },
       "Microsoft.Identity.Client": {
         "type": "CentralTransitive",
-        "requested": "[4.93.0, )",
-        "resolved": "4.93.0",
-        "contentHash": "qZ/W3LlpFZS3ld7vHQLKNWOvPvrXbFwSmAKcwS/j5NKpNKzLYMSPuGAxGrhmO07ww0kSJkCYxrEP7dBey/f6eA==",
+        "requested": "[4.94.0, )",
+        "resolved": "4.94.0",
+        "contentHash": "o3+yOmUZ+cIN40eUiOntyJHR0ZWRYCXOfnHJ2pgLKLPpZ97Ih4PcH1KzM8TZpE+Nx+//zQC70zatM3LLNYbrjA==",
         "dependencies": {
+          "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.IdentityModel.Abstractions": "8.14.0"
         }
       },
       "Microsoft.Identity.Client.Broker": {
         "type": "CentralTransitive",
-        "requested": "[4.93.0, )",
-        "resolved": "4.93.0",
-        "contentHash": "nMuND8Qn3NOkXN4wl775U8cEWBM7ACaIuQkGmMRrqCLaAUdnrRVL3n4S+flFLpbfHyRvb/uskoc9VoE1iOKXRA==",
+        "requested": "[4.94.0, )",
+        "resolved": "4.94.0",
+        "contentHash": "/SxX4Oe8WobLFim0J+7UAa+aQNkEADQbOORJWVS6dctcyrsYmy0vvvk0bu4cYr+lctB2tABXNA4Y7M7QErBz1w==",
         "dependencies": {
-          "Microsoft.Identity.Client": "4.93.0",
-          "Microsoft.Identity.Client.NativeInterop": "0.20.7"
+          "Microsoft.Identity.Client": "4.94.0",
+          "Microsoft.Identity.Client.NativeInterop": "0.20.8"
         }
       },
       "Microsoft.Identity.Client.NativeInterop": {

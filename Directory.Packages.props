@@ -7,7 +7,7 @@
     <WorkflowDeliveryNuGet Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Destinations.NuGet'">true</WorkflowDeliveryNuGet>
   </PropertyGroup>
   <ItemGroup Label="Direct">
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" Condition="'$(MSBuildProjectName)' == 'AptRepositoryPublisher' or '$(MSBuildProjectName)' == 'AptRepositoryPublisher.Tests'" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" Condition="'$(MSBuildProjectName)' == 'AptRepositoryPublisher' or '$(MSBuildProjectName)' == 'AptRepositoryPublisher.Tests'" />
     <PackageVersion Include="Azure.AI.Translation.Document" Version="3.0.0" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
@@ -35,18 +35,18 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Tests' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
-    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.94.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.8" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.66.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
     <!-- MSTest.Sdk owns these versions for SDK-style MSTest projects. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.3.3" Condition="'$(UsingMSTestSdk)' != 'true'" />
-    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="NuGet.Commands" Version="8.0.1" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="NuGet.Configuration" Version="8.0.1" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
