@@ -43,9 +43,12 @@ TLA+: [Advance](../../specs/Batch.tla) → [PrefixSafe](../../verification/Batch
 
 Require the [blocked write](../../tests/AptRepositoryPublisher.Tests/PublicationTests.cs) to be retried,
 the third archive untouched and the old signed pointer preserved. Check
-exit 1 with rerun guidance and all three versions after rerun. Check
+exit 1 with rerun guidance. On rerun, observe verification of the
+seed before the first new commit. Require two successive signed views
+with versions `{1, 2}` and `{1, 2, 3}`, not just the final set. Check
 `Finishes` under the [stated assumptions](../05-design/publishing.md#deadline-and-progress).
-Advancing past the blocked file must violate `PrefixSafe`.
+Advancing past the blocked file or committing version three before
+version two on rerun must violate `PrefixSafe`.
 Also keep the 429, dropped reply, delayed application, signing failure,
 malformed input and interrupted batch cases.
 

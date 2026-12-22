@@ -27,8 +27,9 @@ treatment of [refinement mappings and stuttering steps](https://lamport.azureweb
   maps Debian versions that compare equal to the same identity. Creating the
   pool object binds the bytes. An identical upload can reuse it. Different bytes
   produce a conflict even if the first publisher crashed before its first
-  commit. The orphan witness below reproduces this consequence of the path
-  choice. A By-Hash index key includes its suite, slot and digest.
+  commit. The [orphan witness](../../verification/OrphanConflictWitness.cfg)
+  reproduces this consequence of the path choice. A By-Hash index key
+  includes its suite, slot and digest.
 - **Write outcomes.** A request can be dropped, applied before a reply is lost,
   or applied after the caller restarts. Restart clears the caller's local base.
   Its outstanding PUT can still compete with a retry. A verified reread that
@@ -66,7 +67,7 @@ store compares a validator and replaces the pointer atomically. The model
 distinguishes absent and different committed catalogs. Changes of validator
 for identical catalog bytes can cause extra retries. The checks give finite
 evidence under those assumptions. Progress under repeated failures depends on
-the store and scheduling. The implementation and client checks above exercise
-specific SDK and APT configurations. A serialized publisher fallback,
+the store and scheduling. The [implementation and client checks](../../README.md#implementation-and-client-checks)
+exercise specific SDK and APT configurations. A serialized publisher fallback,
 detached signatures and transactions across suites would need their own
 argument. [R2 consistency and conditional writes](https://developers.cloudflare.com/r2/reference/consistency/).

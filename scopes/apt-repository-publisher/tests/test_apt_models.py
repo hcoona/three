@@ -47,6 +47,7 @@ def test_publication(tmp_path: Path, module: str, config: str, states: int) -> N
         (DELIVERY, "MutablePath", "PinnedFetchSucceeds", "Fetch"),
         (ORIGIN, "OldPinWitness", "NoOldPinAfterBothSucceed", "Confirm"),
         ("Batch", "SkipBlocked", "PrefixSafe", "SkipBlocked"),
+        ("Batch", "ThirdFirst", "PrefixSafe", "ThirdFirst"),
     ],
 )
 def test_publication_invariant(

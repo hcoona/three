@@ -51,6 +51,7 @@ PrefixSafe ==
     /\ run \in {"blocked", "timeout"} =>
          (cursor <= 2 /\ catalogs["stable"] = InitialCatalog("stable"))
     /\ \A i \in Publishers : i < cursor => i \in acknowledged
+    /\ \A i \in Publishers : i > cursor => ~Contains(catalogs["stable"], i)
     /\ run = "success" => acknowledged = Publishers
 
 \* Progress assumes the modeled deadline, external rerun and restored service.
@@ -61,4 +62,13 @@ SkipBlocked ==
     /\ cursor' = 3
     /\ UNCHANGED <<vars, run, attempts>>
 SkipSpec == Start /\ [][Move \/ SkipBlocked]_state
+
+\* The final catalog alone cannot distinguish this reordered rerun.
+ThirdFirst ==
+    /\ run = "healthy" /\ cursor = 2
+    /\ ~Contains(catalogs["stable"], 2) /\ ~Contains(catalogs["stable"], 3)
+    /\ Publish(3)
+    /\ UNCHANGED batch
+ReorderSpec ==
+    Start /\ [][Move \/ ThirdFirst \/ (run = "success" /\ UNCHANGED state)]_state
 =============================================================================

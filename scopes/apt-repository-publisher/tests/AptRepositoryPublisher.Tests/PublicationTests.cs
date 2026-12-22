@@ -495,7 +495,25 @@ public sealed class PublicationTests
         Assert.AreEqual("1.0", prior["main/binary-amd64/Packages"].Single()["Version"]);
 
         repo.Bucket.PersistentWriteFault = null;
+        var restart = repo.Bucket.Exchanges.Count;
+        var commits = new List<(string Key, byte[] Release, int Exchanges)>();
+        repo.Bucket.ObserveCommit = (key, release) =>
+            commits.Add((key, release.ToArray(), repo.Bucket.Exchanges.Count));
         Assert.AreEqual(0, await repo.PublishAsync(batch));
+
+        // A correct final set alone cannot establish per-file publication order.
+        Assert.HasCount(2, commits);
+        Assert.IsTrue(commits.All(item => item.Key == ConditionalBucket.StableHead));
+        var beforeFirst = repo.Bucket.Exchanges.Skip(restart).Take(commits[0].Exchanges - restart);
+        Assert.IsTrue(beforeFirst.Any(item => item.Key == seedKey && item.Verb == "GET"
+            && item.Status == HttpStatusCode.OK));
+        var intermediate = await repo.VerifyViewAsync(commits[0].Release);
+        var prefix = intermediate["main/binary-amd64/Packages"]
+            .Select(entry => entry["Version"]).ToArray();
+        TestContext.WriteLine($"First rerun commit: {string.Join(", ", prefix)}");
+        string[] firstVersions = ["1.0", "2.0"];
+        CollectionAssert.AreEquivalent(firstVersions, prefix);
+        CollectionAssert.AreEqual(commits[1].Release, repo.Head());
         var current = await repo.VerifyViewAsync(repo.Head());
         string[] versions = ["1.0", "2.0", "3.0"];
         CollectionAssert.AreEquivalent(versions,
