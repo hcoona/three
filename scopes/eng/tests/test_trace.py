@@ -435,6 +435,20 @@ def test_trace_is_not_a_local_fallback(eng_assembly: Path, git_worktree: Path) -
     assert rejected["diagnostics"][0]["code"] == "no-owner"
 
 
+@pytest.mark.parametrize("name", ["eng.csproj", "packages.lock.json"])
+def test_recipe_input_reaches_bootstrap(eng_assembly: Path, name: str) -> None:
+    path = "scopes/eng/src/" + name
+    trace = run(ROOT, ["dotnet", eng_assembly], "trace", path)["trace"]
+    (row,) = [
+        r
+        for r in trace["requirements"]
+        if r["declaration"]["owner"] == "." and r["declaration"]["id"] == "PLATFORM-002"
+    ]
+    assert row["reasons"] == ["reference"]
+    assert path in row["references"]
+    assert row["declaration"]["test"] == "repo/tests/test_bootstrap.py"
+
+
 def test_all_basis_links(eng_assembly: Path) -> None:
     for path in (
         "repo/docs/03-requirements/development.md",

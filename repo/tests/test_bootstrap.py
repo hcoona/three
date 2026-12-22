@@ -145,7 +145,10 @@ def test_checkout_bootstrap(
         return entry
 
     a = invoke(caller, *query, builds=1)
-    assert a.is_file()
+    assert a.is_file(), (
+        "Expected a reusable checkout build. Check the project and lock against "
+        "RECIPE in repo/scripts/bootstrap.py; see repo/docs/05-design/bootstrap.md#reuse-profile."
+    )
     # Put a working same-version A on PATH after the cold start.
     old = install_tool(root, tmp_path / "old", PROJECT, "eng")
     assert shutil.which("eng", path=env["PATH"]) == str(old)

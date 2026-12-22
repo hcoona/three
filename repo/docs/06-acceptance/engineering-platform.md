@@ -21,7 +21,7 @@ before authorizing a transfer. These cases do not certify the reviewer.
 
 ## PLATFORM-002
 
-Refines [PLATFORM-002](../03-requirements/engineering-platform.md#platform-002) via [acquire](../../scripts/bootstrap.py): authorize only a matching executable and publish only a successful complete selection for later calls.
+Refines [PLATFORM-002](../03-requirements/engineering-platform.md#platform-002) via [acquire](../../scripts/bootstrap.py): authorize only a matching executable and publish only a successful complete selection for later calls. Follow the [reuse profile](../05-design/bootstrap.md#reuse-profile) before approving changes to the [project](../../../scopes/eng/src/eng.csproj) or [package lock](../../../scopes/eng/src/packages.lock.json) for reuse.
 TLA+: [Acquire](../../specs/Bootstrap.tla) → [ExactLaunch](../../verification/BootstrapOracle.cfg)
 
 Compare [all modeled transitions](../../tests/test_bootstrap.py) with

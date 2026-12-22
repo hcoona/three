@@ -27,7 +27,7 @@ OPTIONS = (
 # See repo/docs/05-design/bootstrap.md before extending this profile.
 RECIPE = {
     PROJECT: "8e5a7a81584f9c23ba7ab090e47addf8c84045b1f617eee152630b35b6443833",
-    LOCK: "e6871a4d7d6c3815ea24b256af51e3b8d1f742fcb2dc4c2358c8775e024ee5f6",
+    LOCK: "14a1a2380d802792089bc762e6832fdbf422805db20617f643e2d499c46eb887",
 }
 
 
