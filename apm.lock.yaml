@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.40.2
+apm_version: 0.42.0
 manifest_targets:
 - antigravity
 - codex
@@ -232,8 +232,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: 814bc27283301154d6cc056709fe1df8de157870
-  resolved_ref: v1.14.15
+  resolved_commit: 0ec4f613d66e1d291b7d424f154235bebafc58bb
+  resolved_ref: v1.14.16
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
