@@ -28,9 +28,9 @@
       },
       "Markdig": {
         "type": "Direct",
-        "requested": "[1.7.1, )",
-        "resolved": "1.7.1",
-        "contentHash": "fUVKZkeE14hG+rul6cVDimNk8r89Esw9ilxk7be+Wwedd5oEHRee0zXKS34oQbBVRazrVtHvGUoNocaO/rXsXA=="
+        "requested": "[1.8.0, )",
+        "resolved": "1.8.0",
+        "contentHash": "FSbvOVANd1gIM1kPUaMnAQra4kxmvy/OVj3tS7ZpijDH5rk8Hs253y7aMpmQwGy8myOXM/a6VMcACu45hzP/OQ=="
       },
       "Microsoft.SourceLink.GitHub": {
         "type": "Direct",
