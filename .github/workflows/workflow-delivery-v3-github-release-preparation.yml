@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $versions | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -293,7 +293,7 @@ jobs:
           path: ${{ runner.temp }}/portable-parts/osx-arm64
           digest-mismatch: error
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false

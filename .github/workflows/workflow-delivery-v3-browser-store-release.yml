@@ -63,7 +63,7 @@ jobs:
         run: python3 eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks node pnpm >> "$GITHUB_OUTPUT"
       - &mise
         name: Prepare runtime without product execution
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.13
           install: false
@@ -166,7 +166,7 @@ jobs:
         name: Acquire read-only Chrome Web Store token
         id: read-token
         if: inputs.store == 'chrome-web-store' && inputs.dry-run == false
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.WORKFLOW_DELIVERY_CWS_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.WORKFLOW_DELIVERY_CWS_SERVICE_ACCOUNT }}
@@ -241,7 +241,7 @@ jobs:
       - name: Acquire publishing Chrome Web Store token
         id: write-token
         if: inputs.store == 'chrome-web-store'
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.WORKFLOW_DELIVERY_CWS_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.WORKFLOW_DELIVERY_CWS_SERVICE_ACCOUNT }}
