@@ -69,12 +69,21 @@ match the IDs from `--list-tests json` against `testId` in the
 [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx).
 The xUnit v3 runner can report a UID different from the TRX GUID. For
 projects with the xUnit VSTest adapter, use the SDK's `dotnet vstest`
-for both phases. Its `--ListFullyQualifiedTests` file lists methods,
-not all theory rows. Cross-check those methods against the pinned SDK's
-English `--ListTests` output before running tests. Retain the full display
-name, including arguments, to match TRX `testName`. An unknown format,
-ambiguous names or differing method sets leave a gap. Recheck these
-mappings on upgrades.
+for both phases. Before running tests, match the method set from
+`--ListFullyQualifiedTests` to the owners of the pinned SDK's English
+`--ListTests` rows. Retain each unique full display name, including
+arguments, to match TRX `testName`. An unknown format, ambiguous row
+names or differing method sets leave a gap.
+
+The [SDK lists each method once per discovery event](https://github.com/microsoft/vstest/blob/v18.12.0/src/vstest.console/Processors/ListFullyQualifiedTestsArgumentProcessor.cs),
+not once per assembly. Request diagnostics on the method call even
+without a source witness. If a method repeats, require the complete
+discovery messages below for that assembly, including the final batch.
+Each display row must occur exactly once across the batches and match
+the separate listing. Each method's frequency in the file must equal
+the number of batches containing it. Order is immaterial. Keep the
+original file digest. A source path is needed only for binding, not
+for this comparison. Recheck these mappings on upgrades.
 Don't switch comparison keys to make an incomplete run pass.
 
 For an indexed C# witness the assembly and its compile inputs alone

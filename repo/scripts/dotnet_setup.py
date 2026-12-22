@@ -274,7 +274,7 @@ def vstest_cases(methods: list[str], listing: str) -> list[str]:
             raise ValueError(f"Unexpected VSTest discovery line: {line!r}")
         names.append(line[4:])
     owners = {name.partition("(")[0] for name in names}
-    if not methods or len(set(methods)) != len(methods):
+    if not unique_cases(methods):
         raise ValueError("Expected distinct, nonempty VSTest method selection.")
     duplicates = {
         n.partition("(")[0] for n, count in Counter(names).items() if count > 1
@@ -321,6 +321,7 @@ def discover(
     ):
         raise ValueError("Changed test assembly or dependency.")
     discovery = None
+    batches = None
     display: dict[str, str] = {}
     if xunit:
         base = [host, "vstest", str(assembly)]
@@ -335,7 +336,7 @@ def discover(
                 *base,
                 "--ListFullyQualifiedTests",
                 f"--ListTestsTargetPath:{selection}",
-                *([f"--Diag:{work / 'discovery.log'}"] if locate else []),
+                f"--Diag:{work / 'discovery.log'}",
             ],
         )
         data = read_output(selection)
@@ -352,7 +353,16 @@ def discover(
             english=True,
         )
         target["listing"]["hash"] = write(work / "listing.txt", listing)
-        cases = vstest_cases(methods, listing.decode("utf-8"))
+        distinct = list(dict.fromkeys(methods))
+        cases = vstest_cases(distinct, listing.decode("utf-8"))
+        if len(distinct) != len(methods):
+            # A repeated method needs proof from the same discovery, even
+            # for a target without source witnesses. Never list it again.
+            batches = native_locations.discover_vstest(
+                work / "discovery.log", assembly, cases
+            )
+            if batches.methods != Counter(methods):
+                raise ValueError("VSTest methods do not match discovery batches.")
     else:
         listing = run(
             root,
@@ -389,10 +399,14 @@ def discover(
         )
     if locate:
         with job.checking(name + " source locations"):
-            job.native_locations[name] = (
-                native_locations.vstest(root, work / "discovery.log", assembly, cases)
-                if discovery is None
-                else native_locations.mtp(root, discovery, cases)
-            )
+            if discovery is None:
+                batches = batches or native_locations.discover_vstest(
+                    work / "discovery.log", assembly, cases
+                )
+                job.native_locations[name] = native_locations.vstest(root, batches)
+            else:
+                job.native_locations[name] = native_locations.mtp(
+                    root, discovery, cases
+                )
             job.ledger.refer(name, job.native_locations[name])
     return cases

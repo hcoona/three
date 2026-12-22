@@ -219,7 +219,9 @@ its own executable and TRX report. The default is Microsoft.Testing.Platform
 with JSON discovery. For xUnit projects referencing `xunit.runner.visualstudio`,
 use VSTest and require a distinct fully qualified display name per case,
 including the argument suffix for each theory row. Match it to its TRX name.
-Duplicate selections, unsupported runner formats and missing reports leave a gap.
+A [method can span batches](../docs/05-design/ci.md#work-within-one-attempt);
+it is not a case identity. Duplicate case selections, unsupported
+runner formats and missing reports leave a gap.
 
 For example, passing exception objects to a theory can defer enumeration
 until execution. Long values can also collapse to the same displayed name.

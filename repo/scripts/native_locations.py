@@ -1,6 +1,7 @@
 """Read selected .NET runners' source observations, never infer them from names."""
 
 import json
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,12 +19,19 @@ def relative(root: Path, value: str) -> str:
     return path.relative_to(root).as_posix()
 
 
-def vstest(
-    root: Path, log: Path, assembly: Path, expected: list[str]
-) -> dict[str, dict[str, str]]:
+@dataclass
+class VstestDiscovery:
+    methods: Counter[str]
+    rows: dict[str, tuple[str, object]]
+
+
+def discover_vstest(log: Path, assembly: Path, expected: list[str]) -> VstestDiscovery:
     """Join version 7 discovery batches to the independently selected row names."""
-    locations = {}
+    methods: Counter[str] = Counter()
+    rows = {}
     complete = False
+    if log.is_symlink() or not log.is_file():
+        raise ValueError("Missing VSTest discovery messages.")
     with log.open(encoding="utf-8-sig") as stream:
         for line in stream:
             _, marker, packet = line.partition(MESSAGE)
@@ -62,28 +70,39 @@ def vstest(
                     continue
                 case _:
                     raise ValueError("Invalid or incomplete VSTest discovery message.")
+            # The SDK's FQN writer takes Distinct within each event.
+            group = set()
             for row in batch:
                 match row:
                     case {
                         "DisplayName": str(name),
                         "FullyQualifiedName": str(method),
                         "Source": str(binary),
-                        "CodeFilePath": str(path),
                     } if (
-                        name not in locations
+                        name not in rows
                         and Path(binary) == assembly
                         and name.partition("(")[0] == method
                     ):
-                        locations[name] = {
-                            "file": relative(root, path),
-                            "method": method.split(".")[-1],
-                        }
+                        group.add(method)
+                        rows[name] = (method, row.get("CodeFilePath"))
                     case _:
-                        raise ValueError(
-                            "Missing or ambiguous VSTest source observation."
-                        )
-    if not complete or set(locations) != set(expected):
-        raise ValueError("VSTest source observations do not cover discovery.")
+                        raise ValueError("Missing or ambiguous VSTest row.")
+            methods.update(group)
+    if not complete or set(rows) != set(expected) or len(rows) != len(expected):
+        raise ValueError("VSTest messages do not cover discovery.")
+    return VstestDiscovery(methods, rows)
+
+
+def vstest(root: Path, discovery: VstestDiscovery) -> dict[str, dict[str, str]]:
+    """Validate file evidence separately: a missing path cannot hide a test."""
+    locations = {}
+    for name, (method, path) in discovery.rows.items():
+        if not isinstance(path, str):
+            raise ValueError("Missing VSTest source observation.")
+        locations[name] = {
+            "file": relative(root, path),
+            "method": method.split(".")[-1],
+        }
     return locations
 
 

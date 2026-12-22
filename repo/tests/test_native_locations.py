@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import assessment, ci, native_locations
+from repo.scripts import assessment, bootstrap, ci, dotnet_setup, native_locations
 from scopes.eng.tests.test_dotnet_execution import calls, setup
 
 
@@ -66,7 +66,8 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
                 for p in packets
             )
         )
-        return native_locations.vstest(tmp_path, log, assembly, expected)
+        rows = native_locations.discover_vstest(log, assembly, expected)
+        return native_locations.vstest(tmp_path, rows)
 
     valid = read([a, b])
     assert set(valid) == {a, b}
@@ -111,6 +112,120 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
         first["Version"] = 6
     with pytest.raises(ValueError):
         read([a, b])
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "split",
+        "no-witness",
+        "no-source",
+        "one-batch",
+        "frequency",
+        "omitted",
+        "incomplete",
+        "duplicate",
+        "no-proof",
+    ],
+)
+def test_vstest_batch_methods(
+    variant: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assembly = tmp_path / "Prices.dll"
+    assembly.write_bytes(b"target")
+    target: dict = {
+        "assembly": str(assembly),
+        "runner": "vstest",
+        "targetHash": bootstrap.digest(assembly),
+        "payloadHash": assessment.digest(dotnet_setup.payload(assembly)),
+    }
+    read, write = "Prices.Read", "Prices.Write"
+    names = [read + "(1)", read + "(2)", read + "(3)", write + "(4)", write + "(5)"]
+    methods = [read, write if variant == "frequency" else read, write]
+    data = ("\n".join(methods) + "\n").encode("utf-8-sig")
+    source = tmp_path / "Prices.cs"
+    rows = [
+        dict(
+            Source=str(assembly),
+            DisplayName=n,
+            FullyQualifiedName=owner,
+            CodeFilePath=str(source),
+        )
+        for n, owner in zip(names, [read, read, read, write, write], strict=True)
+    ]
+    # Read spans the boundary; Write has two rows in the same event.
+    first, last = rows[:1], rows[1:]
+    if variant == "one-batch":
+        first, last = rows, []
+    if variant == "omitted":
+        last.pop()
+    if variant == "duplicate":
+        last[0] = first[0]
+    if variant == "no-source":
+        del last[0]["CodeFilePath"]
+    events: list[dict] = [
+        dict(Version=7, MessageType="TestDiscovery.TestFound", Payload=first)
+    ]
+    if variant != "incomplete":
+        events.append(
+            dict(
+                Version=7,
+                MessageType="TestDiscovery.Completed",
+                Payload=dict(TotalTests=5, IsAborted=False, LastDiscoveredTests=last),
+            )
+        )
+    calls_seen = []
+
+    def run(args, **kwargs):
+        calls_seen.append(args[3])
+        if args[3] == "--ListFullyQualifiedTests":
+            (tmp_path / "names.txt").write_bytes(data)
+            log = tmp_path / "discovery.log"
+            if variant != "no-proof" and f"--Diag:{log}" in args:
+                log.write_text(
+                    "".join(
+                        native_locations.MESSAGE + json.dumps(e) + "\n" for e in events
+                    )
+                )
+            return subprocess.CompletedProcess(args, 0)
+        header = "VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n"
+        listing = header + "".join(f"    {n}\n" for n in reversed(names))
+        return subprocess.CompletedProcess(args, 0, listing.encode())
+
+    monkeypatch.setattr(subprocess, "run", run)
+    job = ci.Verdict()
+    suite = "native Prices [net11.0]"
+    with job.checking(suite):
+        dotnet_setup.discover(
+            tmp_path,
+            tmp_path,
+            job,
+            suite,
+            assembly,
+            True,
+            target,
+            "dotnet",
+            variant != "no-witness",
+        )
+    assert calls_seen == ["--ListFullyQualifiedTests", "--ListTests"]
+    assert target["methods"]["hash"] == assessment.digest(data)
+    if variant in ("split", "no-witness", "no-source"):
+        assert job.selections == {suite: names[::-1]}
+        assert job.gaps == (
+            {suite + " source locations"} if variant == "no-source" else set()
+        )
+        if variant == "split":
+            assert job.native_locations[suite] == {
+                n: {
+                    "file": "Prices.cs",
+                    "method": ("Read" if n in names[:3] else "Write"),
+                }
+                for n in names
+            }
+        else:
+            assert not job.native_locations
+    else:
+        assert job.gaps == {suite} and not job.selections
 
 
 def test_unavailable_location_preserves_native_failures(
