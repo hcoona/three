@@ -237,9 +237,29 @@ can preserve the total number of notes. Separately, test whether the
 upper note of a shared-stem octave survives. Losing it is not evidence
 that the reader missed a second voice.
 
-Use these contrasts to target practice where the reader makes mistakes.
-Verify the printed evidence for each version and test on other music.
-They do not prescribe a training mix or change the evaluation rules.
+**Challenge the shortcut, not just the error.** A reader could count heads
+at the start of each bar and still pass every version of a single-note
+exercise. Try the [four-bar controls](../README.md#vary-a-second-voice).
+Keep both pitches and durations, but put the heads on one stem instead of
+two. Now a reader looking only for a down-stem could pass. Keep the two
+stem directions and write two successive quarters on one line. This last
+contrast also changes timing. Check both the grouping and the actual notes:
+knowing that two voices occur somewhere in a bar cannot locate their attacks.
+
+For a [matched practice question](models/README.md#voice-windows-what-can-a-shortcut-predict),
+compare two versions per phrase with the same number of two-voice bars
+in each version and the same totals at each position. For diagnosis keep
+all versions: if only two bars out of four can have a second line, reading
+three tells the reader the fourth. Check both sides of each single edit
+in one view, the whole path, and what changed outside it. Report answers
+recovered after abstention separately from corrections where both readers
+returned a complete first reading. Test on other music.
+
+A structural edit can change spacing and the [scan key](../src/sheet_music_omr/synthetic/degrade.py).
+Check the actual breaks and the rest of each image before attributing a
+change to local ink. Do not alter the registered scan, count shared editions
+twice or infer visual attention from a passing panel. These controls do not
+prescribe a training mix or change the evaluation rules.
 
 ### Choose sources by the question
 
@@ -463,6 +483,13 @@ that happened.
 
 For each comparison, fill in this short decision in its existing work carrier.
 Record results and negative findings there, not in a second progress log.
+Before repeating a comparison, link the earlier attempt and say what changed
+or which claim needs independent replication. A stopped preflight is not a
+negative learning result. For example, a planned second arm with no updates
+and no readings has no score, not a score of zero. Preserve the first failed
+check and distinguish planned inputs from actual exposures and skips in
+private run records. State what can be rebuilt: verifying input hashes is
+not replaying inference, resuming an optimizer or retraining from scratch.
 
 1. **Decision and failure.** Name the user, task and concrete failure. Which
    action changes if the hypothesis is true? What would disprove it?
