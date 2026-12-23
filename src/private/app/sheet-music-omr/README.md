@@ -407,6 +407,33 @@ notation), `approve-overlays --overlays-sha256 SHA256 --note NOTE`,
 `run-copista` and `score-s0` (with `--formal` on `align`, `run-copista` and
 `score-s0` for clean-tree formal runs).
 
+### Rehearse a Spot reservation offline
+
+[SpotLedger](src/sheet_music_omr/training/spot_reservations.py) exercises
+[the reservation model](docs/models/SpotReservations.tla) on a private
+local Linux filesystem. It has no cloud client. Run the [synthetic cases](tests/test_spot_reservations.py)
+with the development environment:
+
+```shell
+uv run --package sheet-music-omr --group dev pytest src/private/app/sheet-music-omr/tests/test_spot_reservations.py
+```
+
+A GPU job and a storage operation have different bounds. Both permanently
+consume their full reservation before the fake effect. If the callback
+loses its reply, inspect from the last trusted head. Even a second request
+that would fit exactly must wait for terminal, billing and cleanup evidence.
+Recording smaller charges does not restore the difference. A corrected
+settlement or excess charge blocks further admission.
+
+Use fresh histories only for independent fixtures. Never initialize over
+lost history. Keep the directory outside checkouts and do not reenter the
+controller from the callback: it runs under the exclusive file lock. A
+local lock cannot exclude another host, and the chain cannot detect a
+rollback to a stale trusted head. The caller must establish continuity,
+sole control, stable storage, and the identity, bounds and receipts behind
+the digests. Passing a rehearsal cannot satisfy the other
+[backend checks](docs/training-protocol.md#w9c-development-backends).
+
 ### Prepare paired synthetic systems
 
 For an authorized [W9c fitting run](docs/synthetic-protocol.md#w9c-paired-score-and-image-qualification),
