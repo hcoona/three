@@ -24,6 +24,13 @@ from repo.tests.ruby_case import FIRST, SECOND, SUITE, TEST, collect, prepare
         "install",
         "bad-count",
         "checkout",
+        "renamed",
+        "name",
+        "duplicate-summary",
+        "ambiguous",
+        "changed-bytes",
+        "old-runner",
+        "version",
     ],
 )
 def test_ruby_delivery(
@@ -100,6 +107,64 @@ def test_ruby_delivery(
             )
         if fault == "style":
             assert SUITE + " style inputs" in decision["gaps"]
+        if fault == "duplicate-summary":
+            assert SUITE + " " + FIRST in decision["failures"]
+        if fault in {"ambiguous", "changed-bytes"}:
+            assert (
+                SUITE in decision["failures"]
+                and SUITE + " " + FIRST not in decision["failures"]
+            )
+        if fault in {
+            "ticket",
+            "renamed",
+            "old-runner",
+            "version",
+            "duplicate-summary",
+            "name",
+        }:
+            assert not job.requirements[-1]["checks"]
+            # A collector which blindly reuses the listed name must not be able
+            # to establish an individual witness, even in a rejected job.
+            job.requirements[-1]["checks"] = {SUITE: [SECOND]}
+            job.ledger.sections.pop("requirements")
+            altered = assess(
+                job, eng_assembly, tmp_path, root=git_worktree, request=request
+            )
+            assert any(
+                "GEM-003 test" in g for g in altered["checks"]["bindings"]["gaps"]
+            )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "stale",
+        "symlink-rspec.started",
+        "symlink-session.json",
+        "symlink-examples.json",
+        "list-count",
+        "list-row",
+        "list-version",
+        "major",
+        "wrong-runtime",
+    ],
+)
+def test_refusal(
+    fault: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    request = prepare(git_worktree)
+    peer = tmp_path / "refuse"
+    job = collect(git_worktree, peer, eng_assembly, request, fault, monkeypatch)
+    assert not (peer / "starts").exists()
+    assert SUITE + " " + FIRST not in job.failures and SUITE not in job.outcomes
+    assert not (peer / "sent").exists()
+    if fault == "wrong-runtime":
+        assert not (peer / "installed").exists()
+    assert SUITE not in job.exits and job.gaps
 
 
 def test_ruby_seals(

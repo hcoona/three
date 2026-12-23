@@ -362,7 +362,11 @@ loose spec, an omitted style target, a failed install, a reused slot,
 an ignored output left behind, and an installed consumer removed while
 a sibling still passes. Require a gap for changed descriptions and
 missing, duplicate or late identities. Preserve a failed example
-beside a malformed summary. Compare [actual execution and dry-run](../../../scopes/eng/docs/06-acceptance/ruby.md#eng-016).
+beside a malformed or duplicate summary field. Plant an old marker
+and failing report: no handoff and no borrowed failure. A different
+Ruby or malformed listing must not start the suite. Reject a stale
+ticket and a changed witness name even in the individual bindings.
+Compare [actual execution and dry-run](../../../scopes/eng/docs/06-acceptance/ruby.md#eng-016).
 When adopting a gem, check a real bundle, a filtered subset that still
 covers every file, and the built and installed package against that
 owner's independent acceptance routes.

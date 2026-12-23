@@ -4,6 +4,38 @@ namespace Eng;
 
 internal sealed partial class Assessment
 {
+    private readonly HashSet<string> rubyWitnesses = [];
+
+    private static bool MatchesListing(JsonElement launch, JsonElement report, JsonElement session)
+    {
+        var version = launch.Field("rspec").Text();
+        if (!RubyExecution.Supported(version) || session.Field("rspec").Text() != version
+            || report.Field("version").Text() != version || report.Field("complete").ValueKind != JsonValueKind.True)
+        {
+            return false;
+        }
+        var expected = new Dictionary<string, JsonElement>();
+        foreach (var item in launch.Field("examples").Items())
+        {
+            if (!expected.TryAdd(item.Field("id").Text(), item))
+            {
+                return false;
+            }
+        }
+        if (expected.Count == 0)
+        {
+            return false;
+        }
+        foreach (var item in report.Field("examples").Items())
+        {
+            if (!expected.Remove(item.Field("id").Text(), out var row) || !JsonElement.DeepEquals(row, item))
+            {
+                return false;
+            }
+        }
+        return expected.Count == 0;
+    }
+
     // At closure, compare the submitted native data with the already admitted
     // scope view, selection, and current delivery. Never evaluate the gemspec.
     private void RubySuites()
@@ -32,7 +64,7 @@ internal sealed partial class Assessment
                 || !lint.Names().Contains(project.Name) || !lint.Names().Contains("Gemfile")
                 || launch.Field("examples").Items().Any(row => !targets.Contains(row.Field("file").Text())))
             {
-                check.Add(suite + " style inputs");
+                Check(suite + " style").Gaps.Add(suite + " style inputs");
             }
             if (owners is not [var owner] || owner.Field("owner").Field("kind").Text() != "component"
                 || owner.Field("owner").Field("primaryProject").Text() != project.Name
@@ -41,6 +73,7 @@ internal sealed partial class Assessment
                 || owner.Field("owner").Field("id").Text() != session.Field("name").Text())
             {
                 Unknown(suite + " project");
+                check.Add(suite + " identity");
             }
             if (!Completed(suite, record, true) || !Current(launch)
                 || inputs.Field(suite + " order").Names() is not [var seal] || !launch.Sealed(seal)
@@ -53,7 +86,7 @@ internal sealed partial class Assessment
                 || session.Field("gemfile").Text() != Path.Join(root, member, "Gemfile")
                 || session.Field("ruby").Text() != runtime || session.Field("bundler").Text() != version
                 || session.Field("locked").Text() != version || session.Field("invocation").Text() != token
-                || string.IsNullOrWhiteSpace(session.Field("rspec").Text())
+                || !MatchesListing(launch, record.Field("report"), session)
                 || string.IsNullOrWhiteSpace(session.Field("standard").Text())
                 || session.Field("frozen").ValueKind != JsonValueKind.True
                 || session.Field("unfiltered").ValueKind != JsonValueKind.True
@@ -63,6 +96,10 @@ internal sealed partial class Assessment
                     RubyExecution.Command(root, ruby.Field("path").Text(), bundle.Field("path").Text(), version)))
             {
                 check.Add(suite + " execution");
+            }
+            else if (check.Count == 0)
+            {
+                rubyWitnesses.Add(suite);
             }
         }
     }
@@ -74,17 +111,16 @@ internal sealed partial class Assessment
             return false;
         }
         var suite = links.Keys().Single();
-        if (!suite.StartsWith("ruby ", StringComparison.Ordinal) || !plan.Suites.Contains(suite))
+        if (!rubyWitnesses.Contains(suite) || !plan.Suites.Contains(suite))
         {
             return false;
         }
         var member = new RepoPath(suite[5..]).Parent;
         var record = evidence.Field("rubyExecutions").Field(suite);
-        var matches = record.Field("order").Field("examples").Items().Where(row =>
+        var matches = record.Field("report").Field("examples").Items().Where(row =>
             row.Field("file").Text() is { Length: > 2 } relative && relative.StartsWith("./tests/", StringComparison.Ordinal)
             && member.Join(relative[2..]).Value == file
             && row.Field("description").Text() == witness).Select(row => row.Field("id").Text()).ToArray();
-        return matches is [var item] && links.Field(suite).SameSet(matches) && Observed(suite, item)
-            && Completed(suite, record, true) && record.Field("session").Field("cases").Names().Contains(item);
+        return matches is [var item] && links.Field(suite).SameSet(matches) && Observed(suite, item);
     }
 }

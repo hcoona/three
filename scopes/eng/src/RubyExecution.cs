@@ -9,7 +9,7 @@ internal sealed record RubyTool(string Path, string Version, string Digest);
 internal sealed record RubyExample(string Id, string File, int Line, string Description, string Title);
 internal sealed record RubyOrder(string Checkout, string Candidate, string Attempt, string Invocation,
     string Tool, string AssemblyHash, string Project, string ProjectHash, string LockHash,
-    RubyTool Ruby, RubyTool Bundle, string ListingHash, RubyExample[] Examples);
+    RubyTool Ruby, RubyTool Bundle, string Rspec, string ListingHash, RubyExample[] Examples);
 internal sealed record RubyReceipt(RubyOrder Order, string[] Command, int? NativeExit, bool Drained,
     string? OutputHash);
 
@@ -104,13 +104,24 @@ internal static class RubyExecution
         return work;
     }
 
+    internal static bool Supported(string version) =>
+        version.Split('.') is ["3", { Length: > 0 } minor, { Length: > 0 } patch]
+        && minor.All(char.IsAsciiDigit) && patch.All(char.IsAsciiDigit);
+
     private static void CheckListing(RubyOrder order, string work, Paths files)
     {
         var data = Read(Path.Join(work, "listing.json"));
         Require(EvidenceJson.Digest(data) == order.ListingHash, "listing");
         using var listing = JsonDocument.Parse(data, new JsonDocumentOptions { AllowDuplicateProperties = false });
-        var rows = listing.RootElement.Field("examples").Items().ToArray();
-        Require(rows.Length > 0 && rows.Length == order.Examples.Length, "selection");
+        var result = listing.RootElement;
+        var summary = result.Field("summary");
+        var rows = result.Field("examples").Items().ToArray();
+        Require(rows.Length > 0 && rows.Length == order.Examples.Length
+            && Supported(order.Rspec) && order.Rspec == result.Field("version").Text()
+            && summary.Field("example_count").Number() == rows.Length
+            && summary.Field("failure_count").Number() == 0
+            && summary.Field("pending_count").Number() == 0
+            && summary.Field("errors_outside_of_examples_count").Number() == 0, "selection");
         var ids = new HashSet<string>();
         var member = new RepoPath(order.Project).Parent;
         foreach (var (row, item) in rows.Zip(order.Examples))
@@ -119,6 +130,7 @@ internal static class RubyExecution
             Require(file.StartsWith("./tests/", StringComparison.Ordinal), "example path");
             var path = member.Join(file[2..]);
             Require(item != null && !string.IsNullOrWhiteSpace(item.Id) && ids.Add(item.Id)
+                && row.Field("status").Text() == "passed"
                 && row.Field("id").Text() == item.Id && item.File == file
                 && files.Resolve(path).ForRegistration(path) is { Error: null, Directory: false }
                 && row.Field("line_number").Number() == item.Line && item.Line > 0

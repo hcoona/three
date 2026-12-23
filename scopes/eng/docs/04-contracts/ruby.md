@@ -19,7 +19,9 @@ the project directory in its `checkout-INVOCATION` clone. Require:
 - Root-relative `project`, `projectHash`, adjacent lock's `lockHash`,
   active `ruby` and `bundle` (absolute `path`, `version`, `digest`).
   Digests are lowercase SHA-256 of complete file bytes.
-- `listingHash` for the dry-run `listing.json` and the ordered
+- `rspec` (the actual RSpec 3 version), `listingHash` for the successful
+  dry-run `listing.json` with no failures, pending examples or outside
+  errors, and the ordered
   `examples`: native `id`, `file` relative to the member with leading
   `./tests/`, positive `line`, leaf `description` and full `title`.
   Use the entire nonempty native selection. Do not select individual IDs.
@@ -41,6 +43,8 @@ outputs must be fresh. This receipt identifies bytes, not passing examples.
 delivery, the observed exits and payload, a matching name from RubyGems,
 frozen Bundler and its lock version, actual toolchain, unfiltered session
 for the same invocation, and each selected ID once. Match files and
-representative examples against the plan and trace separately. A hook
+representative examples against the plan and trace separately. Match the reported IDs, files, lines and descriptions to
+selection and use the same RSpec version in both reports and the session.
+No witness from a different session or contradictory execution. A hook
 can attest attendance, not the strength of an assertion. A missing,
 skipped or ambiguous observation cannot supply a passing witness.

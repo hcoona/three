@@ -276,7 +276,7 @@ the same matching rule when querying an installed file directly. See the
 [deployment cases](../06-acceptance/first-version.md#deployment-records).
 
 Keep test inputs such as [`Project.csproj.in`](../../../../repo/tests/fixtures/Project.csproj.in)
-outside the four native filename patterns. A suite can create the
+outside the [supported filename patterns](#discovery). A suite can create the
 native file in a temporary directory. Reviewers check how the suite
 uses its data. A file named `Orders.csproj` in `tests/fixtures/` still
 undergoes ordinary discovery, even if a test

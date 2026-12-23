@@ -64,7 +64,7 @@ def collect(
     patch.setenv("SPEC_OPTS", "--dry-run")
     job = sample(entry, root=root, request=request)
     assert job.plan and job.trace
-    job.tools["ruby"] = "4.0.10"
+    job.tools["ruby"] = "4.0.9" if fault == "wrong-runtime" else "4.0.10"
     inventory = ci.discovery_inputs(root)
     assert inventory["rubyProjects"] == [GEM] and inventory["rubyTests"] == [TEST]
     job.plan["plan"]["inputs"].update(
@@ -85,8 +85,14 @@ def collect(
     run = subprocess.run
 
     def dispatch(job, suite, work, member, env, assembly, order):
-        if fault == "occupied":
-            (work / "session.json").touch()
+        if fault == "stale":
+            (work / "rspec.started").touch()
+            data = json.loads((work / "listing.json").read_bytes())
+            data["examples"][0]["status"] = "failed"
+            data["summary"]["failure_count"] = 1
+            (work / "examples.json").write_text(json.dumps(data))
+        if fault.startswith("symlink-"):
+            (work / fault.removeprefix("symlink-")).symlink_to("absent")
         if fault == "candidate":
             order["candidate"] = "e" * len(request["candidate"])
         if fault == "tool":
@@ -100,8 +106,16 @@ def collect(
         original(job, suite, work, member, env, assembly, order)
 
     def exchange(args, *pos, **kw):
+        if args[-2:] == ["execute", "ruby"]:
+            (tmp / "sent").touch()
+            work = Path(kw["env"]["TMPDIR"])
+            if fault == "occupied":
+                (work / "session.json").touch()
         result = run(args, *pos, **kw)
         if args[-2:] == ["execute", "ruby"]:
+            if fault == "changed-bytes":
+                with (Path(kw["env"]["TMPDIR"]) / "examples.json").open("ab") as f:
+                    f.write(b" ")
             if fault == "lost":
                 result.stdout = b""
             if fault == "stream":

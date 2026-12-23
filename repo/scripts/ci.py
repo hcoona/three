@@ -186,18 +186,7 @@ class Verdict:
     def cases_for(self, file: str, name: str, missing: str) -> dict[str, list[str]]:
         checks: dict[str, list[str]] = {}
         if file.endswith(".rb"):
-            for suite, record in self.ruby_executions.items():
-                order = record["order"]
-                member = Path(order["project"]).parent
-                matches = [
-                    row["id"]
-                    for row in order["examples"]
-                    if (member / row["file"]).as_posix() == file
-                    and row["description"] == name
-                ]
-                if len(matches) == 1 and matches[0] in self.outcomes.get(suite, {}):
-                    checks[suite] = matches
-            return checks
+            return ruby.witnesses(self, file, name)
         if not file.endswith((".py", ".cs")):
             for version in self.node_versions:
                 # A member or a subdirectory of its suite may itself be named tests.

@@ -19,13 +19,18 @@ job performs the [handoff](../../../scopes/eng/docs/04-contracts/ruby.md).
    source and test files, the gemspec, Gemfile and Rakefile when present,
    excluding child scopes. Check the clone for generated files, including
    ignored ones. Leave setup failures visible and continue independent work.
-3. Bind the listing, source locations and example IDs before sending
-   the order once. Check the [receipt](../../scripts/process_receipt.py)
+3. Refuse a different Ruby before installation. Require a complete
+   zero-error RSpec 3 discovery with passing rows before dispatch.
+   Bind the listing, source locations and example IDs before sending
+   the order once. Reject occupied markers and outputs (including links)
+   before sending. Check the [receipt](../../scripts/process_receipt.py)
    against the actual CLI exit, expected command and both original outputs.
    Compare the RSpec rows with discovery by ID, location and description,
    independent of order. A duplicate cannot replace one missing row.
    Preserve the failed IDs, process failures and summary discrepancies
-   separately. Do not include raw stdout, exception content or stack
+   separately. A duplicate summary field invalidates the report, not
+   an identifiable failure in an unambiguous row. Do not include raw
+   stdout, exception content or stack
    traces in the normalized report.
 4. The [RSpec hooks](../../tests/ci_rspec.rb) observe example IDs and
    close the suite with the current ticket, filter state, Ruby, bundle
@@ -36,7 +41,9 @@ job performs the [handoff](../../../scopes/eng/docs/04-contracts/ruby.md).
    source commitments with `rubyExecutions`, pre-dispatch order seals in
    `inputs`, selections, outcomes and process exits. A representative
    witness identifies a single example by owner-local file and exact leaf
-   description. A sibling example cannot cover its removal.
+   description. Compare actual and selected metadata, including the
+   version in both reports and the current session. A sibling example
+   cannot cover removal of a witness.
 
 Treat preparation as discovery of the work for [PlanHandoff](../../specs/PlanHandoff.tla).
 The Git set precedes setup; `Seal` fixes native selection, `Observe`

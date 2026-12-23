@@ -1,10 +1,12 @@
 """PLATFORM-014: native preparation, discovery and delivery for one frozen gem."""
 
+import json
 import os
 import re
 import shutil
 import subprocess
 import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -124,26 +126,63 @@ def style(
             job.gaps.add(label + " summary")
 
 
-def examples(
-    job: Verdict, suite: str, payload: bytes, *, discovery: bool
-) -> list[dict]:
-    report = assessment.document(payload)
-    rows, summary = report.get("examples"), report.get("summary")
-    if not isinstance(rows, list):
-        raise ValueError("No RSpec examples.")
-    selected: list[dict] = []
-    results: list[tuple[str, str]] = []
+@dataclass
+class Report:
+    version: str = ""
+    examples: list[dict] = field(default_factory=list)
+    results: list[tuple[str, str]] = field(default_factory=list)
+    gaps: set[str] = field(default_factory=set)
+    failures: set[str] = field(default_factory=set)
+
+    def observe(self, job: Verdict, suite: str) -> None:
+        job.failures.update(suite + " " + f for f in self.failures)
+        job.gaps.update(suite + " " + g for g in self.gaps)
+
+
+def examples(payload: bytes) -> Report:
+    """A duplicate field loses completeness, not an unrelated native failure."""
+    batch = Report()
+    ambiguous = object()
+
+    def fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        values = {}
+        for key, value in pairs:
+            if key in values:
+                batch.gaps.add("duplicate field")
+                value = ambiguous
+            values[key] = value
+        return values
+
+    try:
+        report = json.loads(payload.decode(), object_pairs_hook=fields)
+    except RecursionError as error:
+        raise ValueError("Invalid nested RSpec report.") from error
+    if not isinstance(report, dict):
+        raise ValueError("Missing RSpec document.")
+    version = report.get("version")
+    if isinstance(version, str) and re.fullmatch(r"3\.[0-9]+\.[0-9]+", version):
+        batch.version = version
+    else:
+        batch.gaps.add("RSpec version")
+    rows = report.get("examples")
+    if not isinstance(rows, list) or not rows:
+        batch.gaps.add("examples")
+        rows = []
     seen = set()
     for row in rows:
         match row:
-            case {"id": str(item), "status": str(state)} if item and item.isprintable():
-                results.append((item, state))
+            case {"id": str(item), "status": str(state)} if (
+                item and item.isprintable() and state in ("passed", "failed", "pending")
+            ):
+                batch.results.append((item, state))
             case _:
-                job.gaps.add(suite + " row")
+                batch.gaps.add("row")
                 continue
         if item in seen:
-            job.gaps.add(suite + " duplicate example")
+            batch.gaps.add("duplicate example")
         seen.add(item)
+        if state == "pending":
+            batch.gaps.add("pending")
         match row:
             case {
                 "file_path": str(file),
@@ -155,14 +194,12 @@ def examples(
                 and line > 0
                 and description.strip()
                 and title.strip()
-                and not any(
-                    "\ud800" <= char <= "\udfff" for char in description + title
-                )
+                and not any("\ud800" <= c <= "\udfff" for c in description + title)
                 and file.startswith("./tests/")
                 and file.endswith("_spec.rb")
-                and re.fullmatch(re.escape(file) + r"\[\d+(?::\d+)*\]", item)
+                and re.fullmatch(re.escape(file) + r"\[[0-9]+(?::[0-9]+)*\]", item)
             ):
-                selected.append(
+                batch.examples.append(
                     dict(
                         id=item,
                         file=file,
@@ -172,31 +209,77 @@ def examples(
                     )
                 )
             case _:
-                job.gaps.add(suite + " source")
-        if discovery and state != "passed":
-            job.gaps.add(suite + " listing")
-    if not discovery:
-        job.coverage(suite, [r["id"] for r in selected], results)
-        for item, state in results:
-            if state != "passed":
-                print(f"{suite}: {item} {state}", flush=True)
+                batch.gaps.add("source")
+    summary = report.get("summary")
     counts = {
         "example_count": len(rows),
-        "failure_count": sum(s == "failed" for _, s in results),
-        "pending_count": sum(s == "pending" for _, s in results),
+        "failure_count": sum(s == "failed" for _, s in batch.results),
+        "pending_count": sum(s == "pending" for _, s in batch.results),
         "errors_outside_of_examples_count": 0,
     }
     if not isinstance(summary, dict) or any(
         type(summary.get(k)) is not int or summary[k] != v for k, v in counts.items()
     ):
-        job.gaps.add(suite + " summary")
+        batch.gaps.add("summary")
     if isinstance(summary, dict):
-        for k in ("failure_count", "errors_outside_of_examples_count"):
-            if type(summary.get(k)) is int and summary[k] > 0:
-                job.failures.add(suite + " " + k)
-    if not selected or len(selected) != len(rows) or len(seen) != len(rows):
-        raise ValueError("Incomplete RSpec identities.")
-    return selected
+        for key in ("failure_count", "errors_outside_of_examples_count"):
+            if type(summary.get(key)) is int and summary[key] > 0:
+                batch.failures.add(key)
+    return batch
+
+
+def witnesses(job: Verdict, file: str, title: str) -> dict[str, list[str]]:
+    """Link an actual, attended example, never the dry-run description alone."""
+    checks = {}
+    if not job.trace:
+        return checks
+    owners = [s["owner"] for s in job.trace["observations"]["scopes"]]
+    for suite, record in job.ruby_executions.items():
+        order = record["order"]
+        actual = record.get("report", {})
+        session = record.get("session", {})
+        project = Path(order["project"])
+        expected = job.selections.get(suite, [])
+        if not (
+            record["admitted"]
+            and actual.get("complete")
+            and expected
+            and any(
+                owner.get("kind") == "component"
+                and owner.get("root") == project.parent.as_posix()
+                and owner.get("primaryProject") == project.name
+                and owner.get("id") == session.get("name")
+                for owner in owners
+            )
+            and session.get("invocation") == order["invocation"]
+            and session.get("project") == str(Path(order["checkout"]) / project)
+            and session.get("gemfile")
+            == str(Path(order["checkout"]) / project.parent / "Gemfile")
+            and session.get("rspec") == actual["version"] == order["rspec"]
+            and session.get("ruby") == order["ruby"]["version"] == job.tools.get("ruby")
+            and session.get("bundler")
+            == session.get("locked")
+            == order["bundle"]["version"]
+            and session.get("frozen") is True
+            and session.get("unfiltered") is True
+            and sorted(session.get("cases", [])) == sorted(expected)
+            and sorted(actual["examples"], key=lambda r: r["id"])
+            == sorted(order["examples"], key=lambda r: r["id"])
+        ):
+            continue
+        matches = [
+            row["id"]
+            for row in actual["examples"]
+            if (project.parent / row["file"]).as_posix() == file
+            and row["description"] == title
+        ]
+        if (
+            len(matches) == 1
+            and matches[0] in expected
+            and matches[0] in job.outcomes.get(suite, {})
+        ):
+            checks[suite] = matches
+    return checks
 
 
 def command(order: dict) -> list[str]:
@@ -228,6 +311,10 @@ def dispatch(
     label = "eng " + suite
     if suite in job.ruby_executions:
         raise ValueError("Repeated RSpec execution.")
+    for name in ("rspec.started", "examples.json", "session.json"):
+        path = work / name
+        if path.exists() or path.is_symlink():
+            raise ValueError("Occupied RSpec execution slot.")
     packet = assessment.encode(order)
     bind(job, suite + " order", [assessment.digest(packet)])
     with (work / "selection.json").open("xb") as file:
@@ -270,6 +357,10 @@ def dispatch(
                 "rspec",
                 "standard",
             }
+            or any(
+                not isinstance(document[key], str) or not document[key].isprintable()
+                for key in document.keys() - {"frozen", "unfiltered", "cases"}
+            )
             or not isinstance(document["cases"], list)
             or not all(
                 isinstance(v, str) and v.isprintable() for v in document["cases"]
@@ -277,6 +368,15 @@ def dispatch(
         ):
             raise ValueError("Invalid RSpec attendance.")
         record["session"] = document
+    observed = None
+    if report is not None:
+        with job.checking(suite + " examples"):
+            observed = examples(report)
+            record["report"] = {
+                "version": observed.version,
+                "examples": observed.examples,
+                "complete": not observed.gaps,
+            }
     with job.checking(label):
         process_receipt.receive(
             job,
@@ -291,10 +391,14 @@ def dispatch(
         )
     if not record["admitted"]:
         job.gaps.add(label)
-    if report is not None and not record.get("rejectedOutput"):
-        actual = examples(job, suite, report, discovery=False)
-        if sorted(actual, key=lambda row: row["id"]) != sorted(
-            order["examples"], key=lambda row: row["id"]
+    if observed is not None and not record.get("rejectedOutput"):
+        observed.observe(job, suite)
+        job.coverage(suite, [r["id"] for r in observed.examples], observed.results)
+        for item, state in observed.results:
+            if state != "passed":
+                print(f"{suite}: {item} {state}", flush=True)
+        if sorted(observed.examples, key=lambda r: r["id"]) != sorted(
+            order["examples"], key=lambda r: r["id"]
         ):
             job.gaps.add(suite + " changed examples")
 
@@ -356,14 +460,16 @@ def verify(
         version = subprocess.check_output(
             [ruby, "--version"], cwd=member, env=env, text=True
         ).split()
-        locked = subprocess.check_output(
-            [ruby, bundle, "--version"], cwd=member, env=env, text=True
-        ).strip()
         if (
             len(version) < 2
             or version[0] != "ruby"
-            or not re.fullmatch(r"4\.\d+\.\d+", locked)
+            or job.tools.get("ruby") != version[1]
         ):
+            raise ValueError("The active Ruby differs from the selected runtime.")
+        locked = subprocess.check_output(
+            [ruby, bundle, "--version"], cwd=member, env=env, text=True
+        ).strip()
+        if not re.fullmatch(r"4\.\d+\.\d+", locked):
             raise ValueError("Unsupported Ruby toolchain.")
         order: dict = dict(
             checkout=str(checkout),
@@ -406,9 +512,16 @@ def verify(
         code = subprocess.run(command_line, cwd=member, env=env).returncode
         job.exit(suite + " list", code)
         payload = read(listing)
-        cases = examples(job, suite, payload, discovery=True)
-        if code:
-            raise ValueError("RSpec discovery failed.")
+        listing_result = examples(payload)
+        listing_result.observe(job, suite + " list")
+        if (
+            code
+            or listing_result.gaps
+            or listing_result.failures
+            or any(state != "passed" for _, state in listing_result.results)
+        ):
+            raise ValueError("Incomplete RSpec discovery.")
+        cases = listing_result.examples
         job.select(suite, [case["id"] for case in cases])
         if not tool:
             raise ValueError("No selected CLI for RSpec.")
@@ -419,6 +532,7 @@ def verify(
         order.update(
             tool=str(entry),
             assemblyHash=bootstrap.digest(entry),
+            rspec=listing_result.version,
             listingHash=assessment.digest(payload),
             examples=cases,
         )

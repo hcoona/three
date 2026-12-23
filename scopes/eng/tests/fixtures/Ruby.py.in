@@ -22,6 +22,7 @@ if args[1:] == ["--version"]:
     sys.exit(0)
 assert args[1] == "_4.0.20_"
 if args[2] == "install":
+    program.with_name("installed").touch()
     sys.exit(1 if fault == "install" else 0)
 
 assert args[2] == "exec"
@@ -71,7 +72,7 @@ if not listing:
         print(os.environ["CI_RSPEC_ID"], file=stream)
     if fault in ("both", "missing"):
         sys.exit(int(fault == "both"))
-    if fault in ("failure", "lost", "bad-count"):
+    if fault in ("failure", "lost", "bad-count", "duplicate-summary", "ambiguous", "changed-bytes"):
         examples[0]["status"] = "failed"
         failed = 1
     if fault == "pending":
@@ -79,8 +80,8 @@ if not listing:
         pending = 1
     if fault == "outside":
         outside = 1
-    if fault == "title":
-        examples[0]["description"] = "changed"
+    if fault in ("title", "renamed"):
+        examples[int(fault == "renamed")]["description"] = "changed"
     if fault == "drop":
         examples.pop()
     if fault == "same-count":
@@ -98,7 +99,7 @@ if not listing:
             frozen=True,
             unfiltered=fault != "filtered",
             ruby="4.0.10",
-            rspec="3.13.7",
+            rspec="3.13.6" if fault == "old-runner" else "3.13.7",
             standard="1.57.0",
             bundler="4.0.20",
             locked="4.0.20",
@@ -113,7 +114,26 @@ summary = dict(
     pending_count=pending,
     errors_outside_of_examples_count=outside,
 )
-target.write_text(json.dumps(dict(examples=examples, summary=summary)))
+report = dict(examples=examples, summary=summary, version="3.13.7")
+if listing:
+    if fault == "list-count":
+        summary["example_count"] = 3
+    if fault == "list-row":
+        examples[0]["status"] = "failed"
+        summary["failure_count"] = 1
+    if fault == "list-version":
+        del report["version"]
+    if fault == "major":
+        report["version"] = "2.99.0"
+elif fault == "version":
+    report["version"] = "3.13.6"
+data = json.dumps(report)
+if not listing:
+    if fault == "duplicate-summary":
+        data = data.replace('"failure_count": 1', '"failure_count": 1, "failure_count": 0')
+    if fault == "ambiguous":
+        data = data.replace('"id": "' + ids[0] + '"', '"id": "other", "id": "' + ids[0] + '"')
+target.write_text(data)
 sys.exit(
     137 if not listing and fault == "interrupted" else int(bool(failed or outside))
 )
