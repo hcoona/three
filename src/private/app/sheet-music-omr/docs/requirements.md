@@ -821,6 +821,25 @@ evaluation, and conditional single frozen-`TEST` evaluation shall:
   ([OMR-REQ-015](#omr-req-015-privacy-and-fixture-provenance)) before any
   public summary is posted.
 
+#### Additional W9c development backends
+
+Only under a separate accepted [Wave](../../../../../docs/delivery-wave.md)
+covering the [development extension](training-protocol.md#w9c-development-backends),
+W9c may also use the owner's local CPU and one Azure Machine Learning
+serverless A100 Spot node. This exception to the workstation and runtime
+binding covers the pinned Qwen3.5-2B and the protocol's no-data check only.
+The CPU path shall remain offline; only the local paths may use read-only,
+fold-isolated `TRAIN_DEV` or real-adapted weights. The cloud path shall
+accept only the approved synthetic workload and its verified dependencies.
+
+Enforce both cumulative Azure limits in the applicable Wave before billable
+work, including staging, unsuccessful attempts and cleanup. A missing or
+uncertain bound, reservation, execution identity, terminal state or isolation
+check shall prevent new work. Preserve existing controls, ledgers, local
+RTX 4090 authority and the original pilot conditions. Neither additional
+backend grants `TEST` access, qualifies a pilot or establishes equivalence
+to a historical run.
+
 ## Evidence and boundaries
 
 ### OMR-REQ-014: Evidence separation

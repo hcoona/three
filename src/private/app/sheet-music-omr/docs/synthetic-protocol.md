@@ -776,6 +776,15 @@ Preserve their ledgers, limits and input bytes. Use the W9 workstation, locks,
 immutable manifests, scratch cleanup and stop conditions. Never open `TEST` scores, images or predictions.
 Only the fresh intake exclusion check below can read exclusion metadata.
 
+The separately authorized [development backends](training-protocol.md#w9c-development-backends)
+may also use the designated local CPU for these steps, with the same
+isolation, tool and input checks. Keep intake, exclusion, rendering,
+qualification and work assignment local. An Azure job may consume only the
+allowlisted synthetic inputs for its role, never the source archives or
+exclusion data. Verify the actual worker's processor and loss against the
+locally qualified example before fitting. A changed image, effective
+supervision or renderer binding invalidates the comparison.
+
 ### Identify works before generating variants
 
 Use two separately named populations. For historical W6 comparisons,

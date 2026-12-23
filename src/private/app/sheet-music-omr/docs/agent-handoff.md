@@ -24,6 +24,13 @@ Any external package/model/corpus download, campaign synthetic rendering,
 campaign GPU training, or private-gold execution outside active Wave bounds
 requires its own accepted `Delivery Wave` entry and protocol on `main`.
 
+For local CPU or serverless Spot development, check the separate Wave and
+[backend protocol](training-protocol.md#w9c-development-backends) on `main`
+before acting. Confirm the target and reconcile the sole controller's
+reservations before any new Azure work. A no-data check still costs money.
+A restored archive or a prior job ID cannot authorize a retry. Keep the
+original local RTX 4090 route separate.
+
 ## Change routing
 
 When resuming OMR, start with the
