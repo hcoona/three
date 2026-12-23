@@ -310,7 +310,9 @@ The [Git reader](../../scripts/review.py) runs without importing the
 suite drivers, so it can report a deleted adapter. It compares the
 working tree (including non-ignored additions) with the
 prior commit, showing deletions, criteria and automation changes.
-A change to `mise.lock` alone can replace hk. Include that file,
+A change to `mise.lock` alone can replace hk. For npm tools installed
+by mise, also inspect the dependency graph in `aube-lock.yaml`: the
+same tool version can resolve different packages. Include both names,
 `uv.lock`, `pnpm-lock.yaml`, `apm.lock.yaml` and NuGet's
 `packages.lock.json` and `packages.<project>.lock.json` at any depth.
 Flag the workspace and resolution inputs `pnpm-workspace.yaml`,

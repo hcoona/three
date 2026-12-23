@@ -83,6 +83,7 @@ def review_scope(
                 "package.json",
                 "pnpm-workspace.yaml",
                 "pnpm-lock.yaml",
+                "aube-lock.yaml",
                 "mise.toml",
                 "mise.lock",
                 "dotnet-tools.json",

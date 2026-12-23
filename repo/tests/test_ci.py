@@ -701,6 +701,7 @@ def test_review_shows_locked_inputs(git_worktree: Path) -> None:
         "NuGet.Config",
         "pnpm-workspace.yaml",
         "scopes/Orders/example/pnpm-lock.yaml",
+        "scopes/Orders/.mise/locks/npm-clock/1.0.0/aube-lock.yaml",
         "scopes/Orders/src/packages.lock.json",
         "scopes/Orders/src/packages.Orders.Data.lock.json",
         "scopes/Orders/tests/uv.lock",
