@@ -32,6 +32,7 @@ For data selection, synthetic examples, training, scoring or a disputed
 reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
 For synthetic annotation choices, [vary marks within an edition](recognition-design.md#vary-marks-within-an-edition).
 For a beat unit or chord member, [compare single edits on the same music](recognition-design.md#compare-single-edits-on-the-same-music).
+For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves).
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),

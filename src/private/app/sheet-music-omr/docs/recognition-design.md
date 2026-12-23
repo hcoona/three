@@ -219,6 +219,28 @@ numbers per tune, repeated images and the order of examples. Judge the
 frozen first reading on other works. These are comparisons to try, not
 default sampling proportions or a change to [qualification](training-protocol.md#w9c-matched-data-comparisons).
 
+### Test where a second voice enters and leaves
+
+**Decision:** Vary the neighboring bars, not just the number of voices at
+one point. Keep the moving upper line on a staff. Add a lower half note
+in the middle of three bars of 2/4. Compare that print with versions
+where the lower note is also struck in the preceding bar, the following
+bar or both. Include a change of pitch, a version with no lower part and
+a genuine repeat without a tie. A [missing line](text-format.md#voice-lines-and-durations)
+is not a printed rest.
+
+Reading the middle bar correctly can hide an early entry or a late exit.
+Deleting repeated notes can fix an extra copy but erase a real attack.
+On the first reading, distinguish added, missing and changed notes in
+each bar. Check the whole passage too: moving an entry one bar earlier
+can preserve the total number of notes. Separately, test whether the
+upper note of a shared-stem octave survives. Losing it is not evidence
+that the reader missed a second voice.
+
+Use these contrasts to target practice where the reader makes mistakes.
+Verify the printed evidence for each version and test on other music.
+They do not prescribe a training mix or change the evaluation rules.
+
 ### Choose sources by the question
 
 Separate three questions:
