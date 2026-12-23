@@ -123,6 +123,32 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
+### Extend W9c development to local CPU and Azure ML A100 Spot
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
+  [#686](#design-and-plan-sheet-music-recognition). Keep the original local
+  RTX 4090 grants and limits unchanged. This separate route grants no pilot.
+- **Accepted inputs and scope:** Extend the [OMR records](../src/private/app/sheet-music-omr/README.md#records-and-authority)
+  for development with the pinned Qwen3.5-2B. Require independently reviewed
+  requirements and protocols on `main` before any extended execution. Allow
+  offline preparation, diagnostics, fitting and evaluation on the owner's
+  local CPU, including fold-isolated read-only `TRAIN_DEV`. Keep private
+  scores, real-adapted weights, source admission and rendering local.
+- **Permitted effects:** Use the owner's existing Entra session for the
+  designated personal OMR Azure ML workspace and its job storage. Allow
+  scoped read-only preflight and cost checks, no-data checks and synthetic-only
+  jobs on one serverless A100 Spot node at a time. Permit upload of minimal
+  rights-cleared, hash-bound inputs, pinned runtime image use, private result
+  retrieval and cancellation and cleanup of this work's jobs and assets.
+  Precharge each billable effect in one durable ledger. Limit this Azure
+  extension to **USD 100 all-in and 24 GPU-hours**, including failures,
+  preemptions and retries. Stop new work on either limit or uncertain cost,
+  balance, identity, provenance, isolation, job status or split integrity.
+- **Exclusions and closure:** No on-demand fallback, infrastructure, quota or
+  access changes, new corpora or models, `TEST`, releases, archive access via
+  Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
+  and reviewed disposition in #2283 or on owner stop; retain all charges.
+
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
