@@ -182,6 +182,31 @@ for when a grant is needed and how it ends.
   owner confirmation of recovery on the new machine. Retire after all four
   snapshots are verified or on owner stop.
 
+### Restore one workstation's OMR archive access
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
+  [#686](#design-and-plan-sheet-music-recognition). Apply the owner's pinned
+  migration and archive operations guides and the [snapshot boundaries](#retain-four-private-omr-reproducibility-snapshots).
+  Require independent review of the operation before live effects.
+- **Permitted effects:** With existing silent sessions, check the designated
+  workstation's public IPv4 egress independently and verify its membership
+  in the owner's designated network inventory, read-only. Keep inventory
+  data in its source domain. Inspect the personal archive's network settings
+  and access. In the owner's private infrastructure repository allow one
+  reviewed change adding only the verified individual address. Use only
+  its archive-specific pipeline on the approved main revision, including
+  the owner's expressly delegated environment approval after an exact
+  preview. Respect required independent approvals. Allow one deployment
+  and one matching rollback through the same gates. Reconcile run IDs
+  before acting; stop on ambiguity, drift or any unrelated effect.
+- **Verification and closure:** Allow one verification-tool update under
+  the existing private Git upload limit and continuous accounting. Verify
+  metadata before one pinned migration package read (at most 32 MiB) and
+  offline integrity check in fresh private storage. No ranges, new roles,
+  keys, bypasses, unpinned reads, training, `TEST`, publication or new
+  snapshots. Preserve originals until owner confirmation. Retire after
+  verified disposition or owner stop.
+
 ### Replace BinaryFormatter in options change deduplication
 
 - **Work carrier:** [#1793](https://github.com/hcoona/three/issues/1793)
