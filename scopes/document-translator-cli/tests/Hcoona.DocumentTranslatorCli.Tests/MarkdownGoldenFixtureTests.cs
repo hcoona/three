@@ -23,9 +23,10 @@ public sealed class MarkdownGoldenFixtureTests
             CreateOptions(inputPath, outputPath),
             TestContext.Current.CancellationToken);
 
+        // Reject an incorrect request even if validation later blocks the write.
+        Assert.Equal(fixture.ExpectedRequests, translator.Requests);
         AssertSucceeded(result.Diagnostics);
         BinaryData output = Assert.Single(outputWriter.Writes).Content;
-        Assert.Equal(fixture.ExpectedRequests, translator.Requests);
         Assert.Equal(outputPath, Assert.Single(outputWriter.Writes).OutputPath);
         Assert.True(Assert.Single(outputWriter.Writes).Overwrite);
         Assert.Equal(fixture.ExpectedOutputBytes, output.ToArray());
@@ -42,7 +43,9 @@ public sealed class MarkdownGoldenFixtureTests
         ListsTasksBlockquotesAndNestedContainers(),
         LinksImagesReferencesAndDefinitions(),
         ShortcutAndCollapsedReferenceLabels(),
+        ReferenceBeforeUnclosedTitle(),
         CodeSpansAndFences(),
+        CodeAfterEscapedBacktick(),
         Tables(),
         FrontMatter(),
         ProtectedHtml(),
@@ -167,6 +170,20 @@ public sealed class MarkdownGoldenFixtureTests
             [img]: image.png
             """,
             []);
+
+    private static GoldenFixture ReferenceBeforeUnclosedTitle() =>
+        GoldenFixture.Utf8(
+            "reference before an unclosed title",
+            "[ref]: /here\n\"text\n\n[Visible][ref]\n",
+            "[ref]: /here\nTRANSLATED[0] \"text\n\n[TRANSLATED[1] Visible][ref]\n",
+            ["\"text", "Visible"]);
+
+    private static GoldenFixture CodeAfterEscapedBacktick() =>
+        GoldenFixture.Utf8(
+            "code span after an escaped backtick",
+            "Prose \\``do not translate` then.\n",
+            "TRANSLATED[0] Prose \\``do not translate`TRANSLATED[1]  then.\n",
+            ["Prose ", " then."]);
 
     private static GoldenFixture CodeSpansAndFences() =>
         GoldenFixture.Utf8(

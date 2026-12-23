@@ -2,9 +2,9 @@
 
 ## DOC-002
 
-Refines [DOC-002](../03-requirements/markdown.md#doc-002) via [Patch](../../src/MarkdownSourcePatcher.cs): apply validated source ranges to the original bytes; publication is a separate DOC-001 step.
+Refines [DOC-002](../03-requirements/markdown.md#doc-002) via [Patch](../../src/MarkdownSourcePatcher.cs): apply validated source ranges to the original bytes; publication is a separate DOC-001 step. The [parser version](../../../../repo/build/dotnet/cli/Directory.Packages.props) and [pipeline](../../src/MarkdownParserFactory.cs) determine which ranges reach the [extractor](../../src/MarkdownSegmentExtractor.cs).
 
-Predicate: Compare complete bytes and diagnostics for a fixed input and deterministic translation. No service ordering is implied.
+Predicate: Compare ordered translation requests, complete bytes and diagnostics for a fixed input and deterministic translation. No service ordering is implied.
 
 Follow the [requirements](../03-requirements/markdown.md) and
 [offline suite](../../tests/Hcoona.DocumentTranslatorCli.Tests/MarkdownGoldenFixtureTests.cs).
@@ -58,9 +58,15 @@ The required fake text translator contract is:
    ASCII space and then the original segment text.
 2. Return exactly one result for each input segment in order.
 
-Successful golden-file tests compare the entire output byte-for-byte against the
-expected file. Negative tests compare stable error categories and must not assert
-full source or translated document content in diagnostics.
+Golden tests check the text sent to the translator as well as the complete
+output bytes. A later validation failure cannot retract an earlier request.
+Keep inline code out of the request even when its opening backtick follows
+an escaped backtick. A line that starts but does not close a quoted title
+must not swallow the preceding reference definition: translate the prose
+and visible link text, not the reference label or destination.
+
+Negative tests compare stable error categories and must not assert full
+source or translated document content in diagnostics.
 
 At minimum, tests must cover:
 
