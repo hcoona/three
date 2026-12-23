@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -177,11 +178,15 @@ local-parser = { workspace = true }""",
 
 
 def test_python_archives_only_include_the_selected_module(tmp_path: Path) -> None:
+    # Use uv's bundled backend without a second version pin or an index.
+    with (ROOT / "mise.lock").open("rb") as stream:
+        (uv,) = tomllib.load(stream)["tools"]["uv"]
+    backend = f"uv_build=={uv['version']}"
     put(
         tmp_path / "pyproject.toml",
         '[tool.uv.workspace]\nmembers = ["Orders", "Orders/Rules"]',
     )
-    for root, name in (("Orders", "orders"), ("Orders/Rules", "rules")):
+    for root, name, price in (("Orders", "orders", 9), ("Orders/Rules", "rules", 17)):
         put(
             tmp_path / root / "pyproject.toml",
             f'''[project]
@@ -189,31 +194,37 @@ name = "{name}"
 version = "1.0.0"
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["{backend}"]
 build-backend = "uv_build"''',
         )
-        put(tmp_path / root / "src" / name / "__init__.py", "price = 9")
+        put(tmp_path / root / "src" / name / "__init__.py", f"price = {price}")
         put(tmp_path / root / "tests/test_price.py", "def test_price(): pass")
     put(tmp_path / "Orders/docs/note.md", "# Private notes")
+    expected = (tmp_path / "Orders/src/orders/__init__.py").read_bytes()
     subprocess.run(
         ["uv", "build", "--offline", "--no-cache", "--package", "orders"],
         cwd=tmp_path,
         check=True,
     )
     dist = tmp_path / "dist"
-    with zipfile.ZipFile(next(dist.glob("*.whl"))) as wheel:
-        payload = {
+    (wheel_path,) = dist.glob("*.whl")
+    with zipfile.ZipFile(wheel_path) as wheel:
+        payload = [
             name
             for name in wheel.namelist()
             if not name.endswith("/") and not name.startswith("orders-1.0.0.dist-info/")
-        }
-        assert payload == {"orders/__init__.py"}
-    with tarfile.open(next(dist.glob("*.tar.gz"))) as archive:
-        files = {
+        ]
+        assert payload == ["orders/__init__.py"]
+        assert wheel.read("orders/__init__.py") == expected
+    (sdist,) = dist.glob("*.tar.gz")
+    with tarfile.open(sdist) as archive:
+        files = [
             item.name.removeprefix("orders-1.0.0/") for item in archive if item.isfile()
-        }
-        assert "src/orders/__init__.py" in files
+        ]
+        assert files.count("src/orders/__init__.py") == 1
         assert not any(name.startswith(("tests/", "Rules/", "docs/")) for name in files)
+        module = archive.extractfile("orders-1.0.0/src/orders/__init__.py")
+        assert module is not None and module.read() == expected
 
 
 def collect_tests(orders: Path, *paths: str) -> subprocess.CompletedProcess[str]:

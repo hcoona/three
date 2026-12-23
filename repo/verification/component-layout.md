@@ -73,9 +73,15 @@ Use a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/)
 with members `Orders` and `Orders/Rules`. Give each a `pyproject.toml`
 and a module under `src/`. The [archive test](../tests/test_component_layout.py)
 uses the [uv build backend](https://docs.astral.sh/uv/concepts/build-backend/)
-to build the parent offline. The wheel and source distribution include
-the parent module and omit its tests, private notes and the child.
-Repeat the archive inspection when using a different backend.
+bundled with the locked CLI. In these temporary manifests only, take
+the exact `uv_build` version from [mise.lock](../../mise.lock). An incompatible
+requirement forces separate resolution and must fail with `--offline --no-cache`.
+
+Give the parent and child different module contents. Check that the
+wheel and source distribution contain the parent's bytes at the
+expected path and omit tests, private notes and the child. Substituting
+the child's bytes under the correct name must fail. Repeat the archive
+inspection when using a different backend.
 
 For the suite experiment, put pytest 9 in the workspace's development
 group. Use [importlib mode](https://docs.pytest.org/en/stable/explanation/goodpractices.html)
