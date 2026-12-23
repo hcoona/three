@@ -1154,6 +1154,9 @@ def collect_suites(
             if node.required(root):
                 node_suites(root, work / "node", verdict, request=request, tool=tool)
         verdict.ledger.checkpoint(verdict, "node")
+        with verdict.checking("Ruby projects"):
+            ruby.collect(root, work / "ruby", verdict, request, tool)
+        verdict.ledger.checkpoint(verdict, "ruby")
 
     # Timing hint only. node.required must still check for loose tests.
     overlap = (root / "pnpm-workspace.yaml").is_file()
@@ -1236,10 +1239,6 @@ def check(
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
         collect_suites(root, work, verdict, selected, request)
-        with verdict.checking("Ruby projects"):
-            tool = (work / ENG_ENTRY, selected) if selected is not None else None
-            ruby.collect(root, work / "ruby", verdict, request, tool)
-        verdict.ledger.checkpoint(verdict, "ruby")
         with verdict.checking("requirement evidence"):
             verdict.bind()
         with verdict.checking("final checkout"):

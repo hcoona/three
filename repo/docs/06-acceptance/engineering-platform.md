@@ -342,12 +342,15 @@ After an unavailable shared launch, check both a missing lock and an
 actual locked isolated session. Require the latter to finish before
 pending native work starts. Neither project receives the callback.
 
-Gate a real shared case on .NET and Node through the public CI command.
-On Linux, bound the wait for entry into each stage. Hold the case until
-that adapter returns without treating the time to build as a deadlock.
-Keep the case failure with missing native coverage and the native failure
-with missing shared delivery. Compare sealed observations and the
-[final assessment](../05-design/assessment.md) separately.
+Gate a real shared case on .NET, Node and Ruby through the public CI
+command. On Linux, bound the wait for entry into each stage. Hold the
+case until that adapter returns without treating the time to build as
+a deadlock. Reject closing after Node. Keep the case failure with missing
+native coverage and the native failure with missing shared delivery.
+Check a failed Ruby example beside a lost shared reply and distinguish
+an unavailable gem inventory from an empty one. Compare sealed
+observations and the [final assessment](../05-design/assessment.md)
+separately.
 
 For the [full job](../05-design/ci.md#native-overlap), compare original
 and new case identities, worker assignments, configuration links,

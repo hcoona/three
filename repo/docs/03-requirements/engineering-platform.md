@@ -224,11 +224,12 @@ or extending the workflow deadline. This schedule is an engineering
 choice under the [worker](#platform-005) and [assessment](#platform-009)
 contracts, not a new coverage rule.
 
-In a full attempt with a root pnpm workspace file, run the .NET stage
-and then the Node check while awaiting the shared pytest batch. The
-batch may finish first. Without that file or if the exchange cannot
-start, finish Python checks first. In both paths attempt the same native
-stages once, including checking for Node tests without a workspace.
+In a full attempt with a root pnpm workspace file, run the .NET,
+Node and [Ruby](#platform-014) stages in that order while awaiting the
+shared pytest batch. The batch may finish first. Without that file or
+if the exchange cannot start, finish Python checks first. In both
+paths attempt the same native stages once, including checking for
+Node tests without a workspace and discovering gems even if the plan fails.
 Never resend a possibly delivered order. Preserve [pytest limits](#platform-010)
 and run each isolated project alone.
 

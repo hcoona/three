@@ -44,9 +44,15 @@ Dotnet ==
     /\ ((MayOverlap /\ wire \in {"running", "returned"}) \/ Fallback)
     /\ native' = "dotnet" /\ Record("dotnet")
     /\ UNCHANGED <<profile, wire, drained, isolated, bound>>
+AfterNode == "node"
 Node ==
-    /\ native = "dotnet" /\ native' = "closed"
+    /\ native = "dotnet" /\ native' = AfterNode
     /\ Record(IF NodeWork THEN "node" ELSE "noNode")
+    /\ UNCHANGED <<profile, wire, drained, isolated, bound>>
+
+\* Include gem discovery even when it establishes an empty set.
+Ruby ==
+    /\ native = "node" /\ native' = "closed" /\ Record("ruby")
     /\ UNCHANGED <<profile, wire, drained, isolated, bound>>
 
 Joinable == wire = "unavailable"
@@ -64,7 +70,7 @@ Bind ==
     /\ ~bound /\ CanBind /\ bound' = TRUE /\ Record("bind")
     /\ UNCHANGED <<profile, wire, drained, native, isolated>>
 
-Next == Start \/ Submit \/ Drain \/ Dotnet \/ Node \/ Join \/ Isolate \/ Bind
+Next == Start \/ Submit \/ Drain \/ Dotnet \/ Node \/ Ruby \/ Join \/ Isolate \/ Bind
         \/ (bound /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 ===========================================================================

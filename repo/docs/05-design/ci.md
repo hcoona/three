@@ -46,7 +46,7 @@ share a filename.
 | Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
 | Repository and models | Collect pytest node IDs before execution. In the shared environment, partition by the `tlc` marker and run both selections. A separately locked test project has its own unfiltered selection. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
 | Native: Node.js | For a root pnpm workspace or conventional Node test files, [check the exact committed tree](../../scripts/node.py) in a fresh clone. Include the locked install, selected member commands and any discovered Vitest cases. |
-| Native: Ruby | After the other suites, check each [gem and its RSpec session](ruby.md) in an independent clone. |
+| Native: Ruby | After the Node check, verify each [gem and its RSpec session](ruby.md) in an independent clone. |
 | Native: .NET | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
 
 Keep the Node version in each result. Select and verify the project's
@@ -191,11 +191,12 @@ at the native stage, even with no valid plan or no workspace file.
   reap the child and retain the gap and observed exit. Do not rerun
   the tests to obtain a receipt.
 - The foreground [caller](../../scripts/ci.py) claims the work before
-  invoking either adapter. `Dotnet` and `Node` record the existing stage
-  checkpoints, including when the workspace check finds no Node work.
-  The same caller owns all mutable observations. The transport has only
-  the process and serialized order. `Drain` ends that exchange, possibly
-  before either checkpoint. A transport error cannot count as a reply.
+  invoking any adapter. `Dotnet`, `Node` and `Ruby` record separate
+  checkpoints in order. A failed Node step cannot cancel gem discovery.
+  Close the native sequence even if a check finds no work. The same
+  caller owns all mutable observations. The transport has only the
+  process and serialized order. `Drain` ends that exchange, possibly
+  before any checkpoint. A transport error cannot count as a reply.
 - `Join` ends shared collection. Wait for the transport and child,
   record the exit, check any answer and project the [worker evidence](./pytest.md#closure).
   Retain the existing diagnostic path only for definite pre-dispatch
@@ -206,9 +207,10 @@ at the native stage, even with no valid plan or no workspace file.
   adapter steps do not advance these stage boundaries.
 
 Use a stable, trusted checkout and one immutable job tool. Keep .NET
-build outputs private and Node installs in their own clones. Review
-shared pytest consumers for conflicting writes and dependencies on
-native side effects. Human log lines can interleave; check each
+build outputs private and Node and Ruby installs in their own
+clones. Keep each gem's home and temporary directory private too.
+Review shared pytest consumers for conflicting writes and dependencies
+on native side effects. Human log lines can interleave; check each
 structured result by identity. Progress assumes eventual scheduling,
 finite commands and pipe closure, not a resource or time guarantee.
 

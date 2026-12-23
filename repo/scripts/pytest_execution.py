@@ -99,7 +99,7 @@ def exchange(
         return process.communicate(packet)[0]
 
     # Only the transport crosses threads. Keep the mutable observations,
-    # their seals and the .NET -> Node sequence on the calling thread.
+    # their seals and the .NET -> Node -> Ruby sequence on the calling thread.
     with ThreadPoolExecutor(max_workers=1) as pump:
         try:
             delivery = pump.submit(process.communicate, packet)

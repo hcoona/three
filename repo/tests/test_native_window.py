@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from repo.scripts import __main__, assessment, ci, node_execution, pytest_execution
+from repo.tests import ruby_case
 from repo.tests.test_node import commit_workspace
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, copy_working_files
@@ -34,6 +35,8 @@ def run_ci(
     git(root, "update-ref", "HEAD", merge)
     env = programs(tmp_path)
     tools = tmp_path / "native programs"
+    if (root / ruby_case.GEM).is_file():
+        ruby_case.install_peer(tools, "failure")
     for name in ("mise", "hk"):
         shutil.copy2(tools / "pnpm", tools / name)
     for key in ("PATH", "VERSION", "CALLS", "FAULT"):
@@ -80,7 +83,7 @@ def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
     result = run_tlc(
         ROOT / "repo", tmp_path, "WindowOracle", "WindowOracle", trace=trace
     )
-    expect_states(result, 91)
+    expect_states(result, 131)
     assert "Checking temporal properties for the complete state space" in result.stdout
     remaining = {
         "ready",
@@ -93,6 +96,8 @@ def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
         "noThread",
         "solo",
         "loose",
+        "rubyFailure",
+        "rubyGap",
     }
     for line in trace.read_text().splitlines():
         profile, calls, *findings = json.loads(
@@ -334,7 +339,7 @@ def pytest_sessionstart():
             started.set()
             answer = send(packet)
             returned.set()
-            if profile == "lost":
+            if profile in ("lost", "rubyFailure"):
                 raise OSError("Lost after dispatch")
             if profile == "both":
                 return b"{}", None
@@ -400,6 +405,19 @@ def pytest_sessionstart():
         calls.append("node")
         job.exit("member", int(profile in ("noThread", "both")))
 
+    collect = ci.ruby.collect
+
+    def gems(root, directory, job, request, tool):
+        assert threading.current_thread() is caller
+        assert "commands" in job.ledger.expansion
+        calls.append("ruby")
+        if profile == "rubyGap":
+            raise OSError("Gem inventory unavailable")
+        if profile == "rubyFailure":
+            job.exit("gem", 1)
+        collect(root, directory, job, request, tool)
+
+    patch.setattr(ci.ruby, "collect", gems)
     patch.setattr(pytest_execution, "start", start)
     if profile == "noThread":
         patch.setattr(threading.Thread, "start", no_thread)
@@ -447,6 +465,8 @@ def pytest_sessionstart():
         "member" in job.failures,
         bool(shared & job.gaps),
         "native" in job.gaps,
+        "gem" in job.failures,
+        "Ruby projects" in job.gaps,
     ]
 
 
@@ -460,6 +480,7 @@ def pytest_sessionstart():
         ("LoseFallback", "Bind"),
         ("ForceWindow", "Dotnet"),
         ("HideLooseNode", "Node"),
+        ("OmitRuby", "Node"),
     ],
 )
 def test_window_fault(tmp_path: Path, fault: str, action: str):
@@ -483,7 +504,7 @@ def test_large_exchange():
         assert exits == [0]
 
 
-@pytest.mark.parametrize("missing", ["native", "pytest"])
+@pytest.mark.parametrize("missing", ["native", "pytest", "pytest-ruby"])
 def test_shared_window(
     missing: str,
     tmp_path: Path,
@@ -491,7 +512,7 @@ def test_shared_window(
     eng_assembly: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A real pytest case cannot finish before the .NET and Node commands."""
+    """A real pytest case cannot finish before all native stages return."""
     import fcntl
 
     root = git_worktree
@@ -519,7 +540,10 @@ def test_shared_window(
         "[pytest]\nmarkers = tlc\naddopts = -p repo.tests.worktrees\n"
     )
     path = root / "repo/tests/test_window.py"
-    path.parent.mkdir(parents=True)
+    if missing == "pytest-ruby":
+        ruby_case.add_gem(root)
+    else:
+        path.parent.mkdir(parents=True)
     path.write_text(
         """import fcntl
 from pathlib import Path
@@ -529,7 +553,7 @@ import pytest
 def test_wait(eng_assembly):
     state = Path.cwd().parent
     (state / "started").touch()
-    for stage in ("dotnet", "node"):
+    for stage in ("dotnet", "node", "ruby"):
         deadline = time.monotonic() + 30
         while not (state / (stage + ".entered")).exists():
             assert time.monotonic() < deadline, f"Missing {stage} entry"
@@ -568,7 +592,7 @@ def test_after(eng_assembly): pass
 
         return enter
 
-    def release(job, request, tool):
+    def close_node(job, request, tool):
         close(job, request, tool)
         assert job.dotnet_executions[target]["admitted"]
         assert job.ledger.sections["dotnetExecutions"] == assessment.digest(
@@ -578,6 +602,20 @@ def test_after(eng_assembly): pass
         assert (tmp_path / "started").is_file()
         assert "pytest execution" not in job.exits
         stages.append("node")
+
+    collect = ci.ruby.collect
+
+    def gems(root, directory, job, request, tool):
+        assert job.ledger.sections["nodeExecutions"] == assessment.digest(
+            assessment.encode(job.node_executions)
+        )
+        collect(root, directory, job, request, tool)
+        assert "pytest execution" not in job.exits
+        if missing == "pytest-ruby":
+            assert job.ruby_executions[ruby_case.SUITE]["admitted"]
+        else:
+            assert not job.ruby_executions
+        stages.append("ruby")
         (tmp_path / "released").touch(exist_ok=False)
 
     def answer(job, work, record, data):
@@ -585,8 +623,12 @@ def test_after(eng_assembly): pass
         assert job.ledger.sections["nodeExecutions"] == assessment.digest(
             assessment.encode(job.node_executions)
         )
+        if missing == "pytest-ruby":
+            assert job.ledger.sections["rubyExecutions"] == assessment.digest(
+                assessment.encode(job.ruby_executions)
+            )
         assert (tmp_path / "continued").exists()
-        receive(job, work, record, b"" if missing == "pytest" else data)
+        receive(job, work, record, data if missing == "native" else b"")
 
     def link(job):
         stages.append("bind")
@@ -597,14 +639,15 @@ def test_after(eng_assembly): pass
 
     monkeypatch.setattr(ci, "native", gated("dotnet", ci.native))
     monkeypatch.setattr(ci, "node_suites", gated("node", ci.node_suites))
-    monkeypatch.setattr(node_execution, "close", release)
+    monkeypatch.setattr(node_execution, "close", close_node)
+    monkeypatch.setattr(ci.ruby, "collect", gated("ruby", gems))
     monkeypatch.setattr(pytest_execution, "receive", answer)
     monkeypatch.setattr(ci.Verdict, "bind", link)
     saved = run_ci(root, tmp_path, eng_assembly, monkeypatch)
     assert "plan" in saved["gaps"] and saved["assessment"]["admitted"]
-    assert stages == ["dotnet", "node", "shared", "bind"]
+    assert stages == ["dotnet", "node", "ruby", "shared", "bind"]
     assert saved["exits"][delivery] == 0
-    assert saved["pytestExecutions"]["."]["admitted"] == (missing != "pytest")
+    assert saved["pytestExecutions"]["."]["admitted"] == (missing == "native")
     item = "repo/tests/test_window.py::test_wait call"
     (case,) = saved["selected"][target]
     if missing == "native":
@@ -617,5 +660,15 @@ def test_after(eng_assembly): pass
         assert "pytest execution" in saved["gaps"]
         assert saved["exits"]["pytest execution"] == 0
         assert saved["outcomes"]["repository"][item] == ["passed"]
-        assert saved["outcomes"][target][case] == ["failed"]
-        assert target + " " + case in saved["failures"]
+        if missing == "pytest":
+            assert saved["outcomes"][target][case] == ["failed"]
+            assert target + " " + case in saved["failures"]
+        else:
+            suite = ruby_case.SUITE
+            assert saved["outcomes"][target][case] == ["passed"]
+            assert saved["exits"][suite] == saved["exits"]["eng " + suite] == 1
+            assert saved["outcomes"][suite][ruby_case.FIRST] == ["failed"]
+            assert suite + " " + ruby_case.FIRST in saved["failures"]
+            record = saved["rubyExecutions"][suite]
+            starts = tmp_path / "native programs/starts"
+            assert starts.read_text().splitlines() == [record["order"]["invocation"]]

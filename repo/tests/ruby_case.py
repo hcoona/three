@@ -19,7 +19,7 @@ FIRST = "./tests/read_spec.rb[1:1]"
 SECOND = "./tests/read_spec.rb[1:2]"
 
 
-def prepare(root: Path):
+def add_gem(root: Path) -> None:
     (root / TEST).parent.mkdir(parents=True)
     gem = root / GEM
     gem.write_text('Gem::Specification.new("price")\n')
@@ -27,6 +27,10 @@ def prepare(root: Path):
         (gem.parent / path).write_text("# controlled input\n")
     (root / "repo/tests").mkdir(parents=True)
     shutil.copy2(ROOT / "repo/tests/ci_rspec.rb", root / "repo/tests")
+
+
+def prepare(root: Path):
+    add_gem(root)
     (root / ".gitignore").write_text("images/\n")
     ci.git(root, "add", ".")
     ci.git(
@@ -42,15 +46,7 @@ def prepare(root: Path):
     return {**REQUEST, "candidate": ci.git(root, "rev-parse", "HEAD").decode().strip()}
 
 
-def collect(
-    root: Path,
-    tmp: Path,
-    entry: Path,
-    request: dict,
-    fault: str,
-    patch: pytest.MonkeyPatch,
-):
-    tmp.mkdir()
+def install_peer(tmp: Path, fault: str) -> None:
     program = tmp / "ruby"
     program.write_bytes(
         b"#!/usr/bin/env python3\n"
@@ -60,6 +56,18 @@ def collect(
     (tmp / "bundle").write_text("# peer")
     (tmp / "bundle").chmod(0o700)
     (tmp / "profile").write_text(fault)
+
+
+def collect(
+    root: Path,
+    tmp: Path,
+    entry: Path,
+    request: dict,
+    fault: str,
+    patch: pytest.MonkeyPatch,
+):
+    tmp.mkdir()
+    install_peer(tmp, fault)
     patch.setenv("PATH", str(tmp) + os.pathsep + os.environ["PATH"])
     patch.setenv("SPEC_OPTS", "--dry-run")
     job = sample(entry, root=root, request=request)

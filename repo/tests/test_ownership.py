@@ -300,6 +300,7 @@ def test_model_inventory() -> None:
             "LoseFallback",
             "ForceWindow",
             "HideLooseNode",
+            "OmitRuby",
         )
     )
     # ENG-016 compares sealed selection with actual example attendance.

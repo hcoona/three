@@ -15,7 +15,10 @@ with log.open("a", encoding="utf-8") as stream:
 
 if name == "mise":
     if args == ["ls", "--project", "--json"]:
-        print(json.dumps({"node":[{"version":version}],"pnpm":[{"version":"12.0.0"}]}))
+        tools = {"node":[{"version":version}],"pnpm":[{"version":"12.0.0"}]}
+        if Path(sys.argv[0]).with_name("ruby").is_file():
+            tools["ruby"] = [{"version": "4.0.10"}]
+        print(json.dumps(tools))
     elif args == ["ls", "--project", "--json", "node"]:
         print(json.dumps([{"version":version}]))
     elif args == ["ls", "--project", "--json", "pnpm"]:

@@ -1,8 +1,8 @@
 # Native Ruby evidence
 
 [PLATFORM-014](../03-requirements/engineering-platform.md#platform-014)
-adds a conditional stage after the [existing suites](ci.md#native-overlap)
-and before witness binding. The project supplies its
+checks gems at the end of the [native sequence](ci.md#native-overlap),
+before witness binding. The project supplies its
 [declaration](../../../scopes/eng/docs/04-contracts/project-inspection.md#ruby-gems),
 test configuration, actual examples and consumer checks. Only the full
 job performs the [handoff](../../../scopes/eng/docs/04-contracts/ruby.md).
