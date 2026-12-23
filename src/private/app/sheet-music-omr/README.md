@@ -461,9 +461,11 @@ roster and links, including earlier sources and decisions. Use private,
 stable IDs and the canonical score digest before generating variants.
 `active` lists candidate work groups, not qualified images. Assign each
 active source to `fit`, `monitor` or `evaluation` by the separately frozen
-recipe. Do not assign held sources. A component that joins previous roles
-is held in full. Keep earlier snapshots: `snapshot.assignments` includes
-historical roles even for a source now in `snapshot.held`.
+recipe. Do not assign held sources. If a component touches one prior role,
+its active works inherit that role. If it joins two or more distinct prior
+roles, hold the entire component. Keep earlier snapshots:
+`snapshot.assignments` includes historical roles even for a source now in
+`snapshot.held`.
 
 The caller authenticates the roster, prior use, screening decisions, links,
 seed and assignment rule. A missing link cannot be inferred from two IDs.
