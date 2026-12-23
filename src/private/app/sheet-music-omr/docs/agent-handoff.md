@@ -32,14 +32,18 @@ For data selection, synthetic examples, training, scoring or a disputed
 reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
 For synthetic annotation choices, [vary marks within an edition](recognition-design.md#vary-marks-within-an-edition).
 For a beat unit or chord member, [compare single edits on the same music](recognition-design.md#compare-single-edits-on-the-same-music).
-For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves).
+For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves)
+and [challenge head and stem shortcuts](../README.md#vary-a-second-voice).
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
 [W9 protocol](training-protocol.md#w9-recognition-and-model-evaluation-protocol)
 and, for paired data, the [W9c qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
 and [comparison](training-protocol.md#w9c-matched-data-comparisons) together.
-The historical handoff below does not authorize another run.
+Follow the [workstation handoff](https://github.com/hcoona/three/issues/686#issuecomment-7979661162)
+to the last applicable result and stop decision in the owning Issue.
+Record successes, regressions and stops there, including what would justify
+another attempt. The historical handoff below does not authorize another run.
 
 Read the union of applicable rows below, and apply
 [shared engineering guidance](../../../../../.github/skills/engineering-guidance/SKILL.md)

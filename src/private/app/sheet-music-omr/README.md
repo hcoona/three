@@ -543,6 +543,49 @@ gives an empty tuple. The helper does not search later measures or change
 the ordinary sampler. Check actual placement and the one-metronome page
 limit above before comparing versions.
 
+#### Vary a second voice
+
+Use [lower_voice_contrasts](src/sheet_music_omr/synthetic/voice_contrasts.py)
+to compare [entries and exits](docs/recognition-design.md#test-where-a-second-voice-enters-and-leaves)
+before annotation. For example, on an eligible piano score with four
+up-stem half notes on staff 2, all C3 or higher:
+
+```python
+from sheet_music_omr.model import Pitch
+from sheet_music_omr.synthetic.voice_contrasts import lower_voice_contrasts
+
+cells = lower_voice_contrasts(
+    score,
+    first_measure=1,
+    staff=2,
+    pitches=(Pitch("G", None, 2),) * 4,
+    control="chord",
+)
+```
+
+Each of the 16 whole editions has four independent choices in bar order
+(`second_voice`, all false first). True adds an untied down-stem half note
+on voice 2. For a C3 above G2, the false cases are:
+
+| `control`    | One line on staff 2   | What it controls for                         |
+| ------------ | --------------------- | -------------------------------------------- |
+| `absent`     | `C3/2[up]`            | No extra head, not a second line with a rest |
+| `chord`      | `G2+C3/2[up]`         | Same pitches, onsets and lengths             |
+| `successive` | `C3/4[up] G2/4[down]` | Same stem directions, different timing       |
+
+Use full 2/4 bars with both staves and no cross-staff events. On the
+selected staff use voice 1 alone, only up-stem notes without graces.
+Keep the unmarked lower pitch at least a diatonic third below every
+head there. `absent` also allows moving lines and chords. The other two
+controls require one plain half note per bar. An invalid request raises
+rather than searching for a different window or returning part of a set.
+
+Keep the source and structural edit parameters with each `cell.score`.
+For an unchanged annotation pass use `inject_annotations` with
+`enabled_categories=()`; its annotation log does not describe the voice
+edit. Check the actual printing, boundaries and supervision separately.
+These are symbolic controls, not another split or a bulk sampling default.
+
 #### Vary fingering coverage
 
 For [mixed markings](docs/recognition-design.md#vary-marks-within-an-edition),

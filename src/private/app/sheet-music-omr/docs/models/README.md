@@ -371,6 +371,42 @@ MusicXML beam states at every level; fixture tests cover repeated `begin`,
 the hidden endpoint, decoded supervision, tie endpoint identity and marker
 rejection separately.
 
+## Voice windows: what can a shortcut predict?
+
+[VoiceWindows](VoiceWindows.tla) treats a reading as the set of bars
+with an independent lower half note. A `1` means a second voice, not
+merely a low pitch. For one to four bars it pairs two versions of the
+same background with equal numbers of ones. Keep the total at each bar
+across the pair fixed. The intersection gives the bars used twice and
+the union gives the bars used at least once. Which other pairs fit?
+
+- With three or fewer bars the pair is fixed up to order. With four,
+  two ones per version and one per position, there are three choices:
+  `1100/0011`, `0110/1001`, `1010/0101`. Each version has respectively
+  one, two or three internal changes. This matches the stated counts,
+  not the graphics, conditional frequencies or training cost.
+- `SingleEdits` hides one bar. Both answers remain possible on the full
+  panel; only one does with the number of ones given. `CountShortcut`
+  compares a single head with two, then a shared stem with separate stems.
+  `Timing` distinguishes overlapping halves from successive quarters with
+  the same directions. The [implementation checks](../../tests/test_voice_contrasts.py)
+  compare the resulting whole texts, MusicXML and timed pitches on original
+  piano fixtures. The model does not read pixels or check the converter.
+
+[The configuration](VoiceWindows.cfg) has 354 initial valuations, counting
+ordered pairs and the hidden position. Reproduce with:
+
+```shell
+mise run tla:tlc -- -workers 1 -config src/private/app/sheet-music-omr/docs/models/VoiceWindows.cfg src/private/app/sheet-music-omr/docs/models/VoiceWindows.tla
+```
+
+In separate temporary copies replace the invariants with `NoOtherPair`,
+`SameEndsSuffice` and `DirectionsSuffice` individually. Each should fail:
+the first misses the alternative four-bar pairs; equal counts and ends
+cannot distinguish `0100` and `0010`; opposite stems alone cannot tell
+which bar has simultaneous notes. This is a check of the exercise design,
+not of a reader or its training schedule.
+
 ## Reproduce the bounded checks
 
 From the repository root, substitute the configuration and **its module**:
