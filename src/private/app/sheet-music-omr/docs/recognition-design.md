@@ -246,6 +246,16 @@ stem directions and write two successive quarters on one line. This last
 contrast also changes timing. Check both the grouping and the actual notes:
 knowing that two voices occur somewhere in a bar cannot locate their attacks.
 
+Even the exact times when two voices attack together can miss a mistake.
+On beat one, print two quarters on opposite stems. On beat two, give one
+line D and the other a rest. Exchange them. Pitch, timing and simultaneous
+attacks agree, but [the owner of D](../README.md#check-who-plays-a-note)
+has changed. Check the rest and stems too. Then try a half-note D and a
+second D starting a beat later. Both end at the barline. Knowing that the
+next D continues does not tell us which note started the tie. Check both
+ends, including the ink at the start of the next system. Hold the pair if
+the incoming stroke cannot be distinguished from a neighboring head.
+
 For a [matched practice question](models/README.md#voice-windows-what-can-a-shortcut-predict),
 compare two versions per phrase with the same number of two-voice bars
 in each version and the same totals at each position. For diagnosis keep

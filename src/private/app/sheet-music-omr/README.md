@@ -586,6 +586,37 @@ For an unchanged annotation pass use `inject_annotations` with
 edit. Check the actual printing, boundaries and supervision separately.
 These are symbolic controls, not another split or a bulk sampling default.
 
+#### Check who plays a note
+
+After freezing the autonomous first reading, use
+[observe_voice_ownership](src/sheet_music_omr/evaluation/voice_ownership.py)
+on a synthetic exercise with independently matched systems and bars:
+
+```python
+from sheet_music_omr.evaluation.voice_ownership import observe_voice_ownership
+
+observation = observe_voice_ownership(
+    reference_systems, first_reading, autonomous=confirmed_first_pass
+)
+```
+
+The caller verifies the reference, correspondence and provenance. Keep
+`unavailable` cases in the roster, not as zero errors. For a complete pair,
+inspect `members` on **both** staves. Each row keeps all owners at a written
+pitch, measure, onset, duration and source and displayed staff. An empty
+side means missing or extra. `attack_owner_changed` compares staff-local
+voice numbers only for unique new attacks with the same chord membership.
+`None` means no such comparison, including a tied continuation on either
+side. Check `continuation` and the named tie's `tie_from` separately. Its
+event and chord-member indices locate the source within that assembled
+score, not across revisions. A later ending's `{tie-in}` has no named start.
+
+An owner difference does not identify the cause. Matching rows do not
+establish a correct score: even an entire printed rest can be missing.
+Keep the [whole reading and its surroundings](docs/recognition-design.md#test-where-a-second-voice-enters-and-leaves)
+as the primary check. The observer does not align, repair or rescore
+predictions. See the [symbolic examples](tests/test_voice_ownership.py).
+
 #### Vary fingering coverage
 
 For [mixed markings](docs/recognition-design.md#vary-marks-within-an-edition),
