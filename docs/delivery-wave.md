@@ -182,33 +182,6 @@ for when a grant is needed and how it ends.
   owner confirmation of recovery on the new machine. Retire after all four
   snapshots are verified or on owner stop.
 
-### Recover the missing OMR development inputs
-
-- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
-  [#686 privacy bounds](#design-and-plan-sheet-music-recognition). The owner
-  accepted the migration increment. Keep its read spent, the standing network
-  policy unchanged and all prior limits and charges intact.
-- **Scope:** On the designated workstation, use the existing silent personal
-  session and the owner's pinned private recovery guides and receipts.
-  Verify both [archive destinations](#retain-four-private-omr-reproducibility-snapshots).
-  Allow read-only metadata checks under the [ordinary retry rule](governance/record-system.md#positive-wave-authorization).
-  Recover only necessary version-bound primary-volume controls and packages
-  for W9 development history, frozen `TRAIN_DEV`, synthetic manifests and
-  the cached base, and required pinned reproduction Git/LFS dependencies.
-- **Effects:** Permit the associated storage reads and transfer charges.
-  Precharge payloads in one durable history before dispatch, including
-  partial and failed attempts. Stay within 25 GiB cumulative for this
-  recovery. Check local copies and reconcile uncertainty before retrying.
-  Require independent operational review, authenticated inventories before
-  package selection, exact lengths and hashes, private storage outside Git
-  and sync roots, offline verification and sanitized private evidence.
-- **Stops and closure:** Stop on uncertain rights, identity, scope, balance,
-  provenance, integrity or isolation. No `TEST` material, executing archived
-  code, installs, remote writes, access changes, external copies, model
-  runs, ledger replacement or publication. Historical ledger bytes are
-  read-only evidence, not new allowances. Retire on verified disposition
-  or reconciled owner stop.
-
 ### Replace BinaryFormatter in options change deduplication
 
 - **Work carrier:** [#1793](https://github.com/hcoona/three/issues/1793)
