@@ -118,6 +118,7 @@ def dispatch(
     record: dict = {"order": order, "admitted": False}
     verdict.node_executions[label] = record
     process = None
+    packet = b""
     if tool:
         entry, selected = tool
         with verdict.checking("eng " + label):
@@ -128,6 +129,7 @@ def dispatch(
                 )
             verdict.inputs["eng " + label] = eng_payload(observed)
             order.update(tool=str(entry), assemblyHash=bootstrap.digest(entry))
+            packet = json.dumps(order).encode()
             process = subprocess.Popen(
                 ["dotnet", entry, "execute", "node"],
                 cwd=owner,
@@ -145,7 +147,7 @@ def dispatch(
     with verdict.checking("eng " + label):
         try:
             with process:
-                reply, _ = process.communicate(json.dumps(order).encode())
+                reply, _ = process.communicate(packet)
         finally:
             if process.returncode is not None:
                 record["exit"] = process.returncode
@@ -155,11 +157,10 @@ def dispatch(
         data = observe(artifact)
     with verdict.checking("eng " + label):
         receive(verdict, label, record, reply, data)
-    # No answer: a fresh, clone-specific output can still diagnose a
-    # failure. Positive evidence of a different output excludes it.
     if not record["admitted"]:
         verdict.gaps.add("eng " + label)
-    return None if record.get("rejectedOutput") else data
+    marker = work / (order["step"] + ".started")
+    return data if process_receipt.attributable(record, marker, packet) else None
 
 
 def close(

@@ -14,7 +14,9 @@ completion and the four faulty variants.
 
 - In [ValidateAsync](../../src/RubyExecution.cs), the input checks and
   reservation implement `Reserve`. A changed executable, candidate, listing,
-  lock or occupied slot cannot start an example.
+  lock or occupied slot cannot start an example. Occupy the slot after
+  the caller's check with a marker and failing rows. Require no native
+  exit or case result when the supervisor refuses the order.
 - The actual launch implements `Start`. Stream and exit observations may
   arrive in any order. File inspection after both drains refines `Close`;
   other reads stutter. Check both interruption and a missing report with

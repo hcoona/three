@@ -27,7 +27,7 @@ internal static class RubyExecution
             var data = buffer.ToArray();
             var order = SnapshotJson.Decode<RubyOrder>(data);
             var directory = await ValidateAsync(order, data);
-            return await RunSuiteAsync(order, directory);
+            return await RunSuiteAsync(order, directory, data);
         }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or InvalidOperationException)
         {
@@ -143,7 +143,7 @@ internal static class RubyExecution
         [ruby, bundle, "_" + version + "_", "exec", "rspec", "--require", Path.Join(root, Hook),
             "--format", "json", "--out", Path.Join(Path.GetDirectoryName(root), "examples.json")];
 
-    private static async Task<Result> RunSuiteAsync(RubyOrder order, string work)
+    private static async Task<Result> RunSuiteAsync(RubyOrder order, string work, byte[] data)
     {
         var command = Command(order.Checkout, order.Ruby.Path, order.Bundle.Path, order.Bundle.Version);
         var start = new ProcessStartInfo(command[0])
@@ -164,7 +164,7 @@ internal static class RubyExecution
         {
             Require(!Path.Exists(path) && new FileInfo(path).LinkTarget == null, "fresh output");
         }
-        using (File.Open(Path.Join(work, "rspec.started"), FileMode.CreateNew)) { }
+        ProcessRunner.Reserve(Path.Join(work, "rspec.started"), data);
         var issues = new List<Diagnostic>();
         void Gap(string error) => issues.Add(new("ruby-incomplete", error, order.Project));
         NativeCompletion? process = null;

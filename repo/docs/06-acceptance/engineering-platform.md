@@ -171,7 +171,9 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   and full job paths. Drop a receipt or the native exit, submit one
   twice, replace the subject, change the sealed bytes or remove
   selection. Reject an extra, stale or incomplete answer even if all
-  reported tests passed. No post-launch retry.
+  reported tests passed. No post-launch retry. Insert failing Vitest
+  output before reservation. Contrast refusal with a current failure
+  whose reply is lost; keep only the latter case and its diagnostic.
 - Preserve the [workspace cases](../../tests/test_node.py): unselected
   files, duplicates, dynamic collection, compiler input and opt-in
   checks, independent steps and versions, and changed clone contents.
@@ -222,7 +224,9 @@ TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verifica
   a partial summary or erase a receipt. Passing rows and exits cannot
   repair the gap. Keep any independently attributable failure. Repeat
   with duplicate envelope status: keep a unique failed receipt and
-  exclude any TRX that contradicts its digest.
+  exclude any TRX that contradicts its digest. Place a matching failed
+  TRX before supervisor reservation. Refusal cannot supply that failure;
+  a lost reply after a real failure must still preserve it.
 - In both supported runners, put a second failed result inside an
   apparently passing one **before** sealing the report. Keep both
   successful process exits, the attributable failure and a coverage
@@ -363,7 +367,10 @@ an ignored output left behind, and an installed consumer removed while
 a sibling still passes. Require a gap for changed descriptions and
 missing, duplicate or late identities. Preserve a failed example
 beside a malformed or duplicate summary field. Plant an old marker
-and failing report: no handoff and no borrowed failure. A different
+and failing report before sending: no handoff. Repeat between the
+caller's check and reservation: the supervisor must refuse. Neither
+may supply a test result, even if the refusal reply is lost and
+the stale marker remains. A different
 Ruby or malformed listing must not start the suite. Reject a stale
 ticket and a changed witness name even in the individual bindings.
 Compare [actual execution and dry-run](../../../scopes/eng/docs/06-acceptance/ruby.md#eng-016).

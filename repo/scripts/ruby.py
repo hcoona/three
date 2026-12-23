@@ -391,7 +391,11 @@ def dispatch(
         )
     if not record["admitted"]:
         job.gaps.add(label)
-    if observed is not None and not record.get("rejectedOutput"):
+    if not process_receipt.attributable(record, marker, packet):
+        record.pop("report", None)
+        record.pop("session", None)
+        return
+    if observed is not None:
         observed.observe(job, suite)
         job.coverage(suite, [r["id"] for r in observed.examples], observed.results)
         for item, state in observed.results:

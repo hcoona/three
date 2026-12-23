@@ -139,6 +139,10 @@ def test_ruby_delivery(
     "fault",
     [
         "stale",
+        "occupied",
+        "occupied-session",
+        "occupied-current",
+        "occupied-lost",
         "symlink-rspec.started",
         "symlink-session.json",
         "symlink-examples.json",
@@ -161,7 +165,12 @@ def test_refusal(
     job = collect(git_worktree, peer, eng_assembly, request, fault, monkeypatch)
     assert not (peer / "starts").exists()
     assert SUITE + " " + FIRST not in job.failures and SUITE not in job.outcomes
-    assert not (peer / "sent").exists()
+    sent = fault.startswith("occupied")
+    assert (peer / "sent").exists() == sent
+    if sent:
+        assert job.exits["eng " + SUITE] == 1 and "eng " + SUITE in job.gaps
+        assert SUITE + " failure_count" not in job.failures
+        assert "report" not in job.ruby_executions[SUITE]
     if fault == "wrong-runtime":
         assert not (peer / "installed").exists()
     assert SUITE not in job.exits and job.gaps

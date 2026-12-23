@@ -26,7 +26,7 @@ internal static class DotnetExecution
             var bytes = buffer.ToArray();
             var order = SnapshotJson.Decode<DotnetOrder>(bytes);
             await ValidateAsync(order, bytes);
-            return await ExecuteAsync(order);
+            return await ExecuteAsync(order, bytes);
         }
         catch (Exception ex) when (ex is InvalidDataException or JsonException)
         {
@@ -90,7 +90,7 @@ internal static class DotnetExecution
         ? ["vstest", assembly, "--Logger:trx;LogFileName=tests.trx", $"--ResultsDirectory:{directory}"]
         : [assembly, "--results-directory", directory, "--report-trx", "--report-trx-filename", "tests.trx"];
 
-    private static async Task<Result> ExecuteAsync(DotnetOrder order)
+    private static async Task<Result> ExecuteAsync(DotnetOrder order, byte[] bytes)
     {
         var start = new ProcessStartInfo(order.Host.Path)
         {
@@ -106,7 +106,7 @@ internal static class DotnetExecution
 
         var output = Path.Join(order.Directory, "tests.trx");
         Require(!Path.Exists(output) && new FileInfo(output).LinkTarget == null, "fresh report");
-        using (File.Open(Path.Join(order.Directory, "test.started"), FileMode.CreateNew)) { }
+        ProcessRunner.Reserve(Path.Join(order.Directory, "test.started"), bytes);
         var problems = new List<Diagnostic>();
         void Gap(string reason) => problems.Add(new("dotnet-incomplete", reason, order.Project));
         NativeCompletion? process = null;

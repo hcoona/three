@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Eng;
 
@@ -83,6 +84,14 @@ internal static class ProcessRunner
             }
         }
         return await output;
+    }
+
+    // Reserve once. If the response is lost, an empty or previous marker
+    // must not associate an old report with this order.
+    internal static void Reserve(string marker, byte[] order)
+    {
+        using var file = File.Open(marker, FileMode.CreateNew);
+        file.Write(Encoding.ASCII.GetBytes(EvidenceJson.Digest(order)));
     }
 
     // Long-running native tests stream logs to the host, not to the JSON

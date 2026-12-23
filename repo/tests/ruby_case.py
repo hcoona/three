@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci, ruby
+from repo.scripts import assessment, ci, ruby
 from repo.tests.attempt import REQUEST, sample
 from repo.tests.worktrees import ROOT
 
@@ -84,13 +84,16 @@ def collect(
     original = ruby.dispatch
     run = subprocess.run
 
+    def stale(work, marker=b""):
+        (work / "rspec.started").write_bytes(marker)
+        data = json.loads((work / "listing.json").read_bytes())
+        data["examples"][0]["status"] = "failed"
+        data["summary"]["failure_count"] = 1
+        (work / "examples.json").write_text(json.dumps(data))
+
     def dispatch(job, suite, work, member, env, assembly, order):
         if fault == "stale":
-            (work / "rspec.started").touch()
-            data = json.loads((work / "listing.json").read_bytes())
-            data["examples"][0]["status"] = "failed"
-            data["summary"]["failure_count"] = 1
-            (work / "examples.json").write_text(json.dumps(data))
+            stale(work)
         if fault.startswith("symlink-"):
             (work / fault.removeprefix("symlink-")).symlink_to("absent")
         if fault == "candidate":
@@ -109,14 +112,23 @@ def collect(
         if args[-2:] == ["execute", "ruby"]:
             (tmp / "sent").touch()
             work = Path(kw["env"]["TMPDIR"])
-            if fault == "occupied":
+            if fault in ("occupied", "occupied-session"):
                 (work / "session.json").touch()
+            if fault == "occupied":
+                stale(work)
+            if fault == "occupied-current":
+                stale(work, assessment.digest(kw["input"]).encode())
+            if fault == "occupied-lost":
+                stale(work, assessment.digest(b"prior").encode())
         result = run(args, *pos, **kw)
         if args[-2:] == ["execute", "ruby"]:
             if fault == "changed-bytes":
                 with (Path(kw["env"]["TMPDIR"]) / "examples.json").open("ab") as f:
                     f.write(b" ")
-            if fault == "lost":
+            if fault.startswith("occupied"):
+                assert result.returncode == 1 and b"fresh output" in result.stdout
+                assert "rubyExecution" not in json.loads(result.stdout)
+            if fault in ("lost", "occupied-lost"):
                 result.stdout = b""
             if fault == "stream":
                 reply = json.loads(result.stdout)

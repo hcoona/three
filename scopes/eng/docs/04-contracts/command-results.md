@@ -151,6 +151,18 @@ gives `dotnet-incomplete`. Preserve both when applicable.
 nonzero RSpec exit alongside `ruby-incomplete` for lost delivery evidence.
 The receipt identifies the two outputs; it is not the assessment.
 
+For Node, .NET and Ruby the supervisor [reserves](../../src/ProcessRunner.cs)
+the step's `*.started` file exclusively before launch. Write the
+lowercase SHA-256 of the exact stdin bytes as ASCII without a newline.
+The [caller](../../../../repo/scripts/process_receipt.py) must distinguish
+a refusal from a lost reply. An explicit pre-dispatch refusal supplies
+no native results, even if a marker and a plausible report are present.
+Without an identifiable receipt, only a matching reservation can tie
+fresh output to this order for diagnostics. It cannot establish launch,
+an exit or a pass. Never retry a sent order. This assumes private,
+stable storage, unique invocations and trusted processes, not protection
+from a writer imitating the supervisor.
+
 ## Assessment
 
 For [assess](assessment.md) use `assessment`, not an execution receipt.

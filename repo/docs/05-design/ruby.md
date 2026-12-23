@@ -23,7 +23,9 @@ job performs the [handoff](../../../scopes/eng/docs/04-contracts/ruby.md).
    zero-error RSpec 3 discovery with passing rows before dispatch.
    Bind the listing, source locations and example IDs before sending
    the order once. Reject occupied markers and outputs (including links)
-   before sending. Check the [receipt](../../scripts/process_receipt.py)
+   before sending. The supervisor can still refuse an occupied slot.
+   Apply the [reservation rule](../../../scopes/eng/docs/04-contracts/command-results.md#execution)
+   before attributing failures. Check the [receipt](../../scripts/process_receipt.py)
    against the actual CLI exit, expected command and both original outputs.
    Compare the RSpec rows with discovery by ID, location and description,
    independent of order. A duplicate cannot replace one missing row.

@@ -2,10 +2,29 @@
 
 import hashlib
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .ci import Verdict
+
+
+def attributable(record: dict, marker: Path, packet: bytes) -> bool:
+    """May this output supply findings? Only admission can qualify a run."""
+    if record.get("rejectedOutput"):
+        return False
+    # Even an incomplete response can identify the exact order. Without
+    # that binding, require independent evidence of this reservation.
+    if "receipt" in record:
+        return True
+    try:
+        return (
+            not marker.is_symlink()
+            and marker.is_file()
+            and marker.read_bytes() == hashlib.sha256(packet).hexdigest().encode()
+        )
+    except OSError:
+        return False
 
 
 def receive(
@@ -46,6 +65,13 @@ def receive(
     # envelope error must neither discard its exit nor hide a conflict
     # between the receipt and the bytes actually supplied.
     key = operation + "Execution"
+    if isinstance(document, dict) and key not in document:
+        match document.get("diagnostics"):
+            case [{"code": "invalid-execution" | "execution-unavailable"}]:
+                # A definite refusal is not a lost response. Nothing in
+                # the output slot belongs to this dispatch.
+                record["rejectedOutput"] = True
+                raise ValueError("Native order refused before dispatch.")
     receipt = document.get(key) if isinstance(document, dict) else None
     if (
         not isinstance(receipt, dict)

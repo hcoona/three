@@ -425,6 +425,53 @@ def test_diagnostic_only_node(
     assert job.exits[BUILD] == 0 and job.finish() == 1
 
 
+@pytest.mark.parametrize("lost", [False, True])
+def test_node_refused_slot(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    lost: bool,
+):
+    communicate = subprocess.Popen.communicate
+
+    def occupy(process, *args, **kwargs):
+        if (
+            process.args[-2:] != ["execute", "node"]
+            or json.loads(args[0])["step"] != "test"
+        ):
+            return communicate(process, *args, **kwargs)
+        checkout = Path(json.loads(args[0])["runtime"]["checkout"])
+        work = checkout.parent / "reports/0"
+        assert work.resolve().is_relative_to(tmp_path)
+        marker = assessment.digest(b"prior" if lost else args[0])
+        (work / "test.started").write_text(marker)
+        row = dict(
+            title="first", ancestorTitles=[], status="failed", failureMessages=["old"]
+        )
+        file = dict(
+            name=str(checkout / "reader" / FILE),
+            assertionResults=[row],
+            status="failed",
+        )
+        (work / "results.json").write_text(
+            json.dumps(dict(success=False, testResults=[file]))
+        )
+        out, err = communicate(process, *args, **kwargs)
+        assert b"fresh report" in out and "nodeExecution" not in json.loads(out)
+        return (b"" if lost else out), err
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", occupy)
+    job, _ = run_workspace(
+        git_worktree, tmp_path, monkeypatch, (eng_assembly, ci.build_info(eng_assembly))
+    )
+    assert not any(cmd[:2] == ["run", "test"] for _, _, _, cmd in calls(tmp_path))
+    assert job.exits["eng " + TEST] == 1 and "eng " + TEST in job.gaps
+    assert TEST not in job.exits and job.exits[BUILD] == 0
+    assert TEST + " " + ITEM not in job.failures and TEST not in job.outcomes
+    assert TEST not in job.node_diagnostics
+
+
 def test_node_lost_reply_and_immutable_projection(
     git_worktree: Path,
     tmp_path: Path,
@@ -451,6 +498,7 @@ def test_node_lost_reply_and_immutable_projection(
         "failed",
     )
     assert "eng " + TEST in job.gaps and TEST + " " + ITEM in job.failures
+    assert job.node_diagnostics[TEST]["items"][0]["message"] == "Error: missing detail"
     assert TEST not in job.exits and job.exits[BUILD] == 0
     assert sum(args[:2] == ["run", "test"] for _, _, _, args in calls(tmp_path)) == 1
 

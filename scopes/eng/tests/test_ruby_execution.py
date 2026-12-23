@@ -54,6 +54,9 @@ def test_ruby_oracle(eng_assembly: Path, tmp_path: Path, git_worktree: Path):
         )
         assert (not decision["gaps"]) == bool(whole), (profile, decision["gaps"])
         assert decision["passed"] == (profile == "good"), profile
+        if profile == "occupied":
+            assert SUITE not in job.outcomes and SUITE not in job.exits
+            assert not any(f.startswith(SUITE + " ") for f in failures)
         if profile == "lost":
             assert SUITE + " " + FIRST in failures and SUITE not in job.exits
     assert not remaining

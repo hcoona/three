@@ -38,15 +38,17 @@ def workspace(root):
 
 def exercise(root, base, entry, kind, patch):
     base.mkdir()
-    env = environment(base, "failed" if kind == "duplicateFailed" else kind)
+    env = environment(
+        base, "failed" if kind in ("duplicateFailed", "lostFailed") else kind
+    )
     for key in ("NET_LOG", "NET_FAULT", "REAL_HOST", "PATH"):
         patch.setenv(key, env[key])
     patch.setenv("NET_MULTIPLE", "1")
     original = process_receipt.receive
 
     def deliver(job, name, record, reply, output, **kwargs):
-        if name == FIRST:
-            if kind == "lost":
+        if name == FIRST and kind != "occupied":
+            if kind in ("lost", "lostFailed"):
                 reply = b""
             else:
                 doc = json.loads(reply)
@@ -310,6 +312,63 @@ def test_target_closure(
             projects,
         )
         assert v.gaps and v.finish() == 1, kind
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_dotnet_refused_slot(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    lost: bool,
+):
+    workspace(git_worktree)
+    communicate = subprocess.Popen.communicate
+
+    def occupy(process, *args, **kwargs):
+        if (
+            process.args[-2:] != ["execute", "dotnet"]
+            or json.loads(args[0])["framework"] != "net10.0"
+        ):
+            return communicate(process, *args, **kwargs)
+        order = json.loads(args[0])
+        work = Path(order["directory"])
+        assert work.resolve().is_relative_to(base)
+        marker = assessment.digest(b"prior" if lost else args[0])
+        (work / "test.started").write_text(marker)
+        (work / "tests.trx").write_text(
+            f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
+            f'<UnitTestResult testName="{CASE}" testId="1" executionId="a" outcome="Failed"/>'
+            f'</Results><TestDefinitions><UnitTest id="1" name="{CASE}"><Execution id="a"/>'
+            f'<TestMethod codeBase="{order["assembly"]}"/></UnitTest></TestDefinitions>'
+            '<ResultSummary outcome="Failed"><Counters total="1" executed="1" passed="0" failed="1"/></ResultSummary></TestRun>'
+        )
+        out, err = communicate(process, *args, **kwargs)
+        assert b"fresh report" in out and "dotnetExecution" not in json.loads(out)
+        return (b"" if lost else out), err
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", occupy)
+    base = tmp_path / "occupied"
+    job = exercise(git_worktree, base, eng_assembly, "occupied", monkeypatch)
+    assert [Path(cmd[2]).parent.name for cmd in launched(base)] == ["net11.0"]
+    assert job.exits["eng " + FIRST] == 1 and "eng " + FIRST in job.gaps
+    assert FIRST not in job.exits and job.outcomes[SECOND] == {CASE: ["passed"]}
+    assert FIRST + " " + CASE not in job.failures and FIRST not in job.outcomes
+
+
+def test_lost_reply_keeps_target_failure(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    base = tmp_path / "lost"
+    job = exercise(git_worktree, base, eng_assembly, "lostFailed", monkeypatch)
+    assert "eng " + FIRST in job.gaps and FIRST not in job.exits
+    assert FIRST + " " + CASE in job.failures
+    assert job.outcomes[FIRST] == {CASE: ["failed"]}
+    assert job.exits[SECOND] == 0 and len(launched(base)) == 2
 
 
 def test_duplicate_status_keeps_target_failure(

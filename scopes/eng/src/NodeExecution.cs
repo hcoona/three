@@ -25,9 +25,10 @@ internal static class NodeExecution
         {
             using var bytes = new MemoryStream();
             await input.CopyToAsync(bytes);
-            var order = SnapshotJson.Decode<NodeOrder>(bytes.ToArray());
+            var packet = bytes.ToArray();
+            var order = SnapshotJson.Decode<NodeOrder>(packet);
             var directory = await ValidateAsync(order);
-            return await ExecuteAsync(order, directory);
+            return await ExecuteAsync(order, directory, packet);
         }
         catch (Exception ex) when (ex is InvalidDataException or JsonException)
         {
@@ -196,14 +197,14 @@ internal static class NodeExecution
         return start;
     }
 
-    private static async Task<Result> ExecuteAsync(NodeOrder order, string directory)
+    private static async Task<Result> ExecuteAsync(NodeOrder order, string directory, byte[] packet)
     {
         var types = order.Files.Length > 0;
         var output = types ? Path.Join(directory, "types.txt")
             : order.Step == "test" ? Path.Join(directory, "results.json") : null;
         Check(output == null || !Path.Exists(output) && new FileInfo(output).LinkTarget == null, "fresh report");
         // A lost reply must never permit a second invocation in this slot.
-        using (File.Open(Path.Join(directory, order.Step + ".started"), FileMode.CreateNew)) { }
+        ProcessRunner.Reserve(Path.Join(directory, order.Step + ".started"), packet);
 
         var problems = new List<Diagnostic>();
         void Gap(string message) => problems.Add(new("node-incomplete", message, order.Member));

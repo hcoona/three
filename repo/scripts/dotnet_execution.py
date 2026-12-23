@@ -147,7 +147,9 @@ def dispatch(
             )
     if not record["admitted"]:
         job.gaps.add(label)
-    if output is not None and not record.get("rejectedOutput"):
+    if output is not None and (
+        process is None or process_receipt.attributable(record, marker, data)
+    ):
         with job.checking(name + " TRX"):
             trx.project(
                 job,
