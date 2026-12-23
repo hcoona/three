@@ -679,6 +679,50 @@ def test_review_shows_an_unavailable_driver(git_worktree: Path, missing: str) ->
     assert failed.returncode and not failed.stdout and missing.encode() in failed.stderr
 
 
+def test_review_shows_locked_inputs(git_worktree: Path) -> None:
+    """PLATFORM-001: a new tool or package graph needs no manifest edit."""
+    root = git_worktree
+    copy_working_files(ROOT, root, "repo/scripts")
+    (root / "mise.lock").write_text('[[tools.hk]]\nversion = "2.16.0"\n')
+    ci.git(root, "add", ".")
+    base = commit(root, ci.git(root, "write-tree").decode().strip(), b"base")
+    ci.git(root, "update-ref", "HEAD", base)
+    (root / "mise.lock").write_text('[[tools.hk]]\nversion = "2.18.0"\n')
+    command = [sys.executable, "-E", "-S", "-B", "-m", "repo.scripts"]
+    args = [*command, "review-scope", "--base", base]
+    review = json.loads(subprocess.check_output(args, cwd=root))
+    assert review["automation"] == ["mise.lock"]
+    assert review["guidance"] == [
+        "repo/docs/02-architecture/engineering-platform.md#where-to-add-behavior"
+    ]
+
+    others = [
+        ".config/dotnet-tools.json",
+        "NuGet.Config",
+        "pnpm-workspace.yaml",
+        "scopes/Orders/example/pnpm-lock.yaml",
+        "scopes/Orders/src/packages.lock.json",
+        "scopes/Orders/src/packages.Orders.Data.lock.json",
+        "scopes/Orders/tests/uv.lock",
+    ]
+    for name in [*others, "order.lock"]:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    local = json.loads(subprocess.check_output(args, cwd=root))
+    assert local["automation"] == sorted(["mise.lock", *others])
+    assert local["criteria"] == ["scopes/Orders/tests/uv.lock"]
+    ci.git(root, "add", ".")
+    head = commit(root, ci.git(root, "write-tree").decode().strip(), b"locks", base)
+    inventory = {}
+    assert ci.review_scope(root, base, head, inventory=inventory) == local
+    assert inventory == {
+        "mise.lock": "M",
+        "order.lock": "A",
+        **dict.fromkeys(others, "A"),
+    }
+
+
 def test_review_recalls_imports_on_a_move(git_worktree: Path) -> None:
     root = git_worktree
     prior = root / "Directory.Packages.props"

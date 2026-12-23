@@ -13,6 +13,8 @@ During transition reject additional top-level commands and aliases in
 the repository script runner. Keep the existing entry points until their
 consumers and failure cases have moved. A change to the reader itself
 must be visible to verification review, even without catalog edits.
+Surface changes to the standard locks used by the checks even when
+no manifest changes. These hints do not select tests or replace review.
 A declared test must be in the owner's suite or a real enclosing
 scope's suite, not just in a directory named `tests`.
 

@@ -73,12 +73,19 @@ def review_scope(
                 "AGENTS.md",
                 "SKILL.md",
                 "pyproject.toml",
+                "uv.lock",
                 "package.json",
+                "pnpm-workspace.yaml",
+                "pnpm-lock.yaml",
                 "mise.toml",
+                "mise.lock",
+                "dotnet-tools.json",
                 "apm.yml",
                 "apm.lock.yaml",
                 "global.json",
             }
+            or file.name.casefold() in {"nuget.config", "packages.lock.json"}
+            or file.match("packages.*.lock.json", case_sensitive=False)
             or file.name.startswith(("tsconfig", "vitest.config"))
             or build
         ):

@@ -306,8 +306,13 @@ For a local change, run `mise exec -- uv run --locked -m repo.scripts review-sco
 The [Git reader](../../scripts/review.py) runs without importing the
 suite drivers, so it can report a deleted adapter. It compares the
 working tree (including non-ignored additions) with the
-prior commit, showing deletions, criteria and automation changes. Also
-inspect [pending paths](../../../scopes/eng/docs/04-contracts/planning.md#reading-the-answer)
+prior commit, showing deletions, criteria and automation changes.
+A change to `mise.lock` alone can replace hk. Include that file,
+`uv.lock`, `pnpm-lock.yaml`, `apm.lock.yaml` and NuGet's
+`packages.lock.json` and `packages.<project>.lock.json` at any depth.
+Flag the workspace and resolution inputs `pnpm-workspace.yaml`,
+`nuget.config` and `dotnet-tools.json` too. Match names without running
+a resolver; review custom paths in the full diff. Also inspect [pending paths](../../../scopes/eng/docs/04-contracts/planning.md#reading-the-answer)
 for staged edits that cancel out in the working tree. For
 C# projects, build inputs and catalog changes, follow the MSBuild
 reminder to check the actual scope of inherited overrides. Reader and
