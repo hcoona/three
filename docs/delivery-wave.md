@@ -182,36 +182,31 @@ for when a grant is needed and how it ends.
   owner confirmation of recovery on the new machine. Retire after all four
   snapshots are verified or on owner stop.
 
-### Restore one workstation's OMR archive access
+### Recover the missing OMR development inputs
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
-  [#686](#design-and-plan-sheet-music-recognition). Apply the owner's pinned
-  migration and archive operations guides and the [snapshot boundaries](#retain-four-private-omr-reproducibility-snapshots).
-  Allow independently reviewed amendments to the designated private
-  infrastructure, validator, archive pipeline and guide for this operation.
-  Require acceptance on private main and independent operational review
-  before deployment. Preserve all prior consumption.
-- **Reads:** Use the existing silent personal session on that workstation.
-  Allow scoped read-only metadata diagnostics on these destinations under
-  the [ordinary retry rule](governance/record-system.md#positive-wave-authorization),
-  including when diagnosing a denied route. Keep only sanitized private
-  evidence. Do not replay the spent exceptional check or renew maintenance.
-- **Network:** Replace the unused temporary window with the owner's
-  standing policy for the designated archive account. Allow one change
-  from default deny to allow for all networks. This persists after recovery;
-  it does not grant data access. Keep the private container, Entra-only
-  authorization and every other setting unchanged. Use only the reviewed
-  private archive pipeline. Bind target, main revision, verified baseline
-  and reconciled run IDs to the exact preview. Respect normal gates and
-  independent approvals. Delegated environment approval covers only this
-  change and one matching reversal through the same gates on regression
-  or owner instruction. Stop on drift, ambiguity or unrelated effects.
-- **Verification and closure:** Confirm the route and both metadata
-  inventories before one pinned migration package read (at most 32 MiB).
-  Verify the exact deployed policy and offline integrity in fresh private
-  storage. No new resources, roles, keys, bypasses, workloads, copies in
-  other services, unpinned reads, training, `TEST` or publication. Preserve
-  originals until owner confirmation. Retire after verified disposition
+  [#686 privacy bounds](#design-and-plan-sheet-music-recognition). The owner
+  accepted the migration increment. Keep its read spent, the standing network
+  policy unchanged and all prior limits and charges intact.
+- **Scope:** On the designated workstation, use the existing silent personal
+  session and the owner's pinned private recovery guides and receipts.
+  Verify both [archive destinations](#retain-four-private-omr-reproducibility-snapshots).
+  Allow read-only metadata checks under the [ordinary retry rule](governance/record-system.md#positive-wave-authorization).
+  Recover only necessary version-bound primary-volume controls and packages
+  for W9 development history, frozen `TRAIN_DEV`, synthetic manifests and
+  the cached base, and required pinned reproduction Git/LFS dependencies.
+- **Effects:** Permit the associated storage reads and transfer charges.
+  Precharge payloads in one durable history before dispatch, including
+  partial and failed attempts. Stay within 25 GiB cumulative for this
+  recovery. Check local copies and reconcile uncertainty before retrying.
+  Require independent operational review, authenticated inventories before
+  package selection, exact lengths and hashes, private storage outside Git
+  and sync roots, offline verification and sanitized private evidence.
+- **Stops and closure:** Stop on uncertain rights, identity, scope, balance,
+  provenance, integrity or isolation. No `TEST` material, executing archived
+  code, installs, remote writes, access changes, external copies, model
+  runs, ledger replacement or publication. Historical ledger bytes are
+  read-only evidence, not new allowances. Retire on verified disposition
   or reconciled owner stop.
 
 ### Replace BinaryFormatter in options change deduplication
