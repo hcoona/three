@@ -194,9 +194,10 @@ def test_monitor_histories(tmp_path, monitor, monkeypatch):
                 continue
             assert frame.count("\033[2J\033[H") == 1, polls
             if event == WAIT:
-                assert "等待菜单..." in frame, polls
+                assert frame.count("等待菜单...") == 1, polls
                 assert "菜单ID:" not in frame, polls
             else:
+                assert frame.count("菜单ID:") == 1, polls
                 hwnd, menu = PAIRS[event]
                 assert f"菜单ID: HWND:{hwnd:08X}-HMENU:{menu:08X}\n" in frame, (
                     polls
@@ -218,8 +219,18 @@ def test_displayed_items(monitor):
     """SM-003: a failed state read is not a mask with every bit set."""
     program, windows = monitor
     api = desktop(program)
-    masks = [None, 0x108B, 0, 0x1008, 8, 0x80]
-    labels = ["Alpha", "Beta", "{Separator}", "{Owner-drawn: ID=5}", "A", "B"]
+    masks = [None, 0x108B, 0, 0x1008, 8, 0x80, 1, 2, 0x1000]
+    labels = [
+        "Alpha",
+        "Beta",
+        "{Separator}",
+        "{Owner-drawn: ID=5}",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+    ]
 
     def state(_menu, index, by_position, pointer):
         info = menu_item(pointer, windows)
@@ -247,6 +258,9 @@ def test_displayed_items(monitor):
         "4: Checked Default",
         "5: Checked",
         "6: Highlight",
+        "7: Grayed",
+        "8: Disabled",
+        "9: Default",
         "=== 菜单文本和ID ===",
         "1: Alpha (ID: 402)",
         "2: Beta (ID: 403)",
@@ -254,6 +268,9 @@ def test_displayed_items(monitor):
         "4: Owner-drawn (ID: 405)",
         "5: A (ID: 406)",
         "6: B (ID: 407)",
+        "7: C (ID: 408)",
+        "8: D (ID: 409)",
+        "9: E (ID: 410)",
     ]
 
 
@@ -324,8 +341,11 @@ def test_other_labels(monitor, kind, expected):
 
     def get_info(_menu, _index, _by_position, pointer):
         info = menu_item(pointer, windows)
-        info.fType = kind or 0
-        info.wID = 55
+        # Use native bit values, not constants from the wrapper.
+        if info.fMask & 0x100:  # MIIM_FTYPE
+            info.fType = kind or 0
+        if info.fMask & 0x02:  # MIIM_ID
+            info.wID = 55
         return kind is not None
 
     def fallback(_menu, _index, buffer, _capacity, _mode):
