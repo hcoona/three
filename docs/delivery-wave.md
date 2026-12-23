@@ -123,14 +123,15 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
-### Retain three private OMR reproducibility snapshots
+### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
   [#686 privacy bounds](#design-and-plan-sheet-music-recognition).
 - **Accepted inputs and scope:** separate from [local qualification](#qualify-local-synthetic-piano-scores-for-w9c),
   keep the W9c data-preparation and matched-comparison snapshots for owner
-  recovery. Add one interim snapshot of the completed metronome experiments.
-  Require a private, rights-checked allowlist manifest for each snapshot.
+  recovery, the completed metronome work (one interim snapshot) and one
+  workstation migration snapshot through OMR-97Q. Require a private,
+  rights-checked allowlist manifest for each snapshot.
   Keep project decisions on GitHub and public records free of private details.
 - **Permitted effects:** use existing owner sessions in the personal domain
   only. Append reproduction instructions, code, sanitized receipts and version
@@ -139,16 +140,20 @@ for when a grant is needed and how it ends.
   data, synthetic-only adapters and reproduction inputs in the designated
   private Azure Blob container using Entra authentication. For the interim
   snapshot, limit Blob content to first-party synthetic fitting inputs and
-  exclude all weights from both stores. Allow metadata checks of both
-  destinations. Keep the existing cumulative ledger and 16 GiB upload limit
-  across all three snapshots and both stores, including prior charges. Log
-  payload before each write, including retries and partial transfers. Check
+  exclude all weights from both stores. For migration, exclude all weights
+  from both stores and limit Blob to first-party synthetic fitting inputs,
+  OMR source changes, recipes and sanitized numerical checks. Carry the upload
+  charges forward in private Git; no reset or parallel spending. Allow metadata
+  checks of both destinations. Keep the existing cumulative ledger and 16 GiB
+  upload limit across both stores and all four snapshots, including prior
+  charges. Log payload before each write, including retries and partial transfers. Check
   destination state before retrying. Stop on uncertain balance, rights,
   privacy, identity, destination or integrity.
 - **Exclusions and closure:** no real scores, predictions, real-trained weights,
   test material, settled ledgers, session logs, secrets, public releases,
   access changes, cloud compute, destructive writes or cross-domain copies.
-  Preserve local evidence until remote verification. Retire after all three
+  Keep local evidence through remote verification and, for migration, until
+  owner confirmation of recovery on the new machine. Retire after all four
   snapshots are verified or on owner stop.
 
 ### Replace BinaryFormatter in options change deduplication
