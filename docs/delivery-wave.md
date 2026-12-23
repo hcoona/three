@@ -187,33 +187,34 @@ for when a grant is needed and how it ends.
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
   [#686](#design-and-plan-sheet-music-recognition). Apply the owner's pinned
   migration and archive operations guides and the [snapshot boundaries](#retain-four-private-omr-reproducibility-snapshots).
-  Require independent review of the operation before live effects.
-- **Access diagnostic:** Before confirming the permitted route, allow one
-  additional authenticated, bodyless `HEAD` from that workstation to the
-  exact pinned migration version with the owner's existing silent personal
-  session. No redirects, retries, fallback, listings, ranges or access
-  changes for this check. Stop there on any outcome. Keep only sanitized
-  private evidence. Other Blob data-plane checks and recovery still require
-  a verified route; this exception renews no prior allowance.
-- **Permitted effects:** With existing silent sessions, check the designated
-  workstation's public IPv4 egress independently and verify coverage in the
-  designated read-only inventory. Keep inventory data in its source domain.
-  Inspect the personal archive's network settings and access. Allow a reviewed
-  private runbook and validation change for public IPv4 CIDRs, and at most
-  one added rule for that egress: one address or a wholly verified subnet
-  of at most 256 addresses. Use only the owner's private infrastructure
-  repository and archive pipeline on the approved main revision, including
-  the owner's expressly delegated environment approval after an exact
-  preview. Respect required independent approvals. Allow one deployment
-  and one matching rollback through the same gates. Reconcile run IDs
-  before acting; stop on ambiguity, drift or any unrelated effect.
-- **Verification and closure:** Allow one verification-tool update under
-  the existing private Git upload limit and continuous accounting. Verify
-  metadata before one pinned migration package read (at most 32 MiB) and
-  offline integrity check in fresh private storage. No broader access, new
-  roles, keys, bypasses, unpinned reads, training, `TEST`, publication or new
-  snapshots. Preserve originals until owner confirmation. Retire after
-  verified disposition or owner stop.
+  Allow independently reviewed amendments to the designated private
+  infrastructure, validator, archive pipeline and guide for this operation.
+  Require acceptance on private main and independent operational review
+  before deployment. Preserve all prior consumption.
+- **Reads:** Use the existing silent personal session on that workstation.
+  Allow scoped read-only metadata diagnostics on these destinations under
+  the [ordinary retry rule](governance/record-system.md#positive-wave-authorization),
+  including when diagnosing a denied route. Keep only sanitized private
+  evidence. Do not replay the spent exceptional check or renew maintenance.
+- **Network:** Replace the unused IPv4 addition. Only if necessary for
+  direct recovery, allow one temporary account-wide change from default
+  deny to allow. Keep the private container, Entra-only access and every
+  other setting unchanged. Use
+  only the reviewed private archive pipeline. Bind target, revision,
+  baseline, deadline and reconciled run IDs to the exact preview and
+  conditional inverse. Respect independent approvals and normal gates;
+  delegated environment approval covers only these reviewed effects.
+  Require a separately armed deny-only backstop before opening. Initiate
+  restoration on every exit or within five minutes of the opening request,
+  whichever comes first. Stop reads on drift, uncertainty or deadline;
+  reconcile and restore even on owner stop. Escalate unverified closure.
+- **Verification and closure:** Confirm the route and both metadata
+  inventories before one pinned migration package read (at most 32 MiB).
+  Verify the exact restored policy and offline integrity in fresh private
+  storage. No new resources, roles, keys, bypasses, workloads, copies in
+  other services, unpinned reads, training, `TEST` or publication. Preserve
+  originals until owner confirmation. Retire after verified disposition
+  or reconciled owner stop.
 
 ### Replace BinaryFormatter in options change deduplication
 
