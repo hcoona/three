@@ -1282,8 +1282,8 @@ Under the active W9 Delivery Wave grant
 ([PR #2298](https://github.com/hcoona/three/pull/2298) in
 [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md)) and
 [OMR-REQ-034](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
-`sheet_music_omr` executes the local W9 (`#2281`–`#2284`, `#1499`) experiments
-on the repository owner's WSL2 RTX 4090 (`24 GiB`, `local_gpu_only`)
+`sheet_music_omr` executes the original W9 (`#2281`–`#2284`, `#1499`)
+experiments on the repository owner's WSL2 RTX 4090 (`24 GiB`, `local_gpu_only`)
 workstation.
 
 The campaign prioritizes correct transcriptions and additional true errors
@@ -1533,9 +1533,10 @@ For [#2283](https://github.com/hcoona/three/issues/2283), apply the
 [paired qualification protocol](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
 and all W9 development safeguards. The extension permits no pilot,
 `TEST` access, deployment or automatic release. Use the cached local
-`Qwen3.5-2B` and read-only, fold-isolated `TRAIN_DEV`. Retain existing
-baselines unchanged. Keep subsequent owner corrections in a separately
-versioned review queue outside the frozen comparisons.
+`Qwen3.5-2B` and read-only, fold-isolated `TRAIN_DEV`. For an additional
+backend apply the [separate scope and checks](#w9c-development-backends).
+Retain existing baselines unchanged. Keep subsequent owner corrections in a
+separately versioned review queue outside the frozen comparisons.
 
 ### Fresh PDMX controls
 
@@ -1660,3 +1661,162 @@ before freezing the order. Stop on any discrepancy during replay.
    alongside reviewer and task type. Separate targeted checks and model
    estimates from timed human sessions. Do not extrapolate from a queue
    selected for difficult cases.
+
+## W9c development backends
+
+For [#2283](https://github.com/hcoona/three/issues/2283), require the
+[additional backend requirement](requirements.md#additional-w9c-development-backends),
+this protocol, the [paired qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
+and an active [Wave](../../../../../docs/delivery-wave.md) expressly covering
+this extension, independently reviewed and accepted on `main` before use.
+This is not a launch instruction. It does not extend the pilot, reopen
+[stopped comparisons](https://github.com/hcoona/three/issues/686#issuecomment-7979661162)
+or authorize restoration, installation or acquisition. Keep the original
+local RTX 4090 route available on its existing terms.
+
+### What may run where
+
+- **Local CPU.** The owner-designated local development host may run
+  preparation, diagnostics, fitting and evaluation offline. Require the
+  existing W9 input, ledger, tool, timeout, isolation and cleanup checks.
+  Keep private inputs read-only and `TRAIN_DEV` fold-isolated. Verify the
+  actual CPU environment instead of requiring the original GPU environment
+  or CUDA dispatch. Do not install missing dependencies under this grant.
+  This does not authorize paid cloud CPU jobs or a different local GPU.
+- **Azure Machine Learning.** Only synthetic diagnostics, fitting and
+  synthetic evaluation with the pinned `Qwen3.5-2B`, plus the no-data
+  check below. Keep source admission, rendering, all private repertoire,
+  real-adapted weights, historical ledgers, mappings, drafts, real-page
+  evaluation and calibration local. No `TEST` data or derived material,
+  archive mounts or transfers between account domains. Use the existing
+  designated personal OMR workspace and its job storage, not a team
+  workspace or the owner's recovery container. No workspace, network,
+  quota, identity, permission or persistent compute changes.
+
+The following rules replace the original workstation, environment and
+network assumptions **only for the specified steps**. Enforce W9 controls
+locally before issuing any job; for a workload send a digest-bound input
+manifest, not private paths or the control ledgers. Retain the W9
+development limits, including the shorter of the applicable worker deadline
+and the reserved window. A result from a new backend is not a replacement W8 anchor.
+
+### Before any Azure job
+
+1. Bind the exact tenant, subscription, workspace, region, storage target,
+   Entra user and client versions privately against the owner's current
+   infrastructure records. Use the existing silent user session and job
+   user identity. Check service access, SKU and quota, storage and egress
+   controls, pricing, other active jobs and prior liabilities. No secrets,
+   account keys, signed URLs or login state in command arguments, bundles,
+   reports or logs. Keep identifiers and service receipts private. Stop
+   rather than change access or accept a different destination.
+2. Use one durable private append-only reservation history outside worktrees
+   for this extension across machines and sessions. Confirm exclusive
+   controller ownership and continuity, including any earlier attempts;
+   never initialize from a stale copy. Before the first billable effect
+   (including any staging), atomically check and durably reserve the entire
+   attempt against **both** Wave ceilings. Count allocated GPU time, not
+   utilization or successful steps. Round bounds up to integer microdollars
+   and GPU-seconds. Include queue-related charges, startup, image pulls,
+   storage through confirmed expiry, transfers, logging, preemption, all
+   provider attempts, cancellation latency and cleanup. Keep a finite queue
+   deadline and independently enforced job timeout. Verify a conservative upper
+   bound for the whole lifecycle, including service-side behavior. If any
+   cost, rate ceiling, duration, retention or enforcement is unknown, do
+   not stage or submit. [Budget alerts](https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets)
+   and a worker timer alone do not establish such a bound.
+3. Charge each reservation permanently, including failed and partial
+   attempts. Track actuals separately. Refuse a reservation exceeding
+   either remaining balance, or new work after reaching either ceiling.
+   For example, enough money but only 600 GPU-seconds left cannot admit
+   even a 900-second allocation. Do not spend pending refunds. Bind an
+   immutable attempt ID, input and job digests, reservation, operation
+   deadlines and cleanup owner before external mutation. A restart must
+   recover that state, not allocate a fresh ID to an ambiguous submission.
+4. Before a live attempt require offline application-boundary checks of the
+   actual controller against the [reservation model](models/SpotReservations.tla):
+   exact fit, each ceiling alone exceeded, duplicate or competing requests,
+   a lost reply, crash after reservation, cancellation, partial output and
+   late billing. Require no submission on a failed guard. Check that a
+   mutated admission decision is detected. A missing or incomplete trace is
+   unresolved, not a pass. The model assumes atomic reservations, accurate
+   bounds and trustworthy settlement. It cannot prove those premises or
+   guarantee service availability. It models at most three attempts in
+   abstract units. In separate temporary configurations change `Policy` to
+   `costOnly`, `timeOnly` or `retryUnknown`; each must break an invariant.
+   `NoExactFit` under `both` must also fail.
+
+    ```shell
+    mise run tla:tlc -- -workers 1 -config src/private/app/sheet-music-omr/docs/models/SpotReservations.cfg src/private/app/sheet-music-omr/docs/models/SpotReservations.tla
+    ```
+
+### Dispatch and recovery
+
+1. Pin and inspect the resolved [serverless command job](https://learn.microsoft.com/azure/machine-learning/how-to-use-serverless-compute?view=azureml-api-2#configure-properties-for-command-jobs).
+   Specify one [Standard_NC24ads_A100_v4](https://learn.microsoft.com/azure/virtual-machines/sizes/gpu-accelerated/nca100v4-series)
+   node with one A100, `queue_settings.job_tier: spot`, no compute cluster,
+   no on-demand fallback, sweep or parallel submission. Bind
+   [limits.timeout](https://learn.microsoft.com/azure/machine-learning/reference-yaml-job-command?view=azureml-api-2#yaml-syntax)
+   in seconds. Verify the current client/service contract against these
+   references and the pinned job specification. Stop for independent
+   re-review on relevant drift, unbounded requeue or unverifiable tier.
+2. First use a separately reserved **no-data** job: reviewed digest-pinned
+   image, at most 900 seconds of job runtime, GPU model, memory and driver
+   check only. No source bundle, score, model or archive. Reconcile service
+   identity, applied specification, actual device, terminal state and cost.
+   A pass establishes neither numerical parity nor safe data handling.
+3. For a workload, require a per-job allowlist binding each input hash,
+   expected output role, size bounds, rights, retention and destination.
+   Record output hashes at creation and check them on retrieval. Use only
+   minimal reviewed code, a licensed pinned runtime and dependencies,
+   verified cached weights with no real adaptation and eligible synthetic
+   derivatives. Verify cloud-use rights separately: a local-only exception
+   for a runtime library or a permissive underlying work is insufficient.
+   Do not copy a worktree, raw corpus or virtual environment.
+   Check the effective uploaded inventory, not just ignore lists. Enforce
+   private access, read-only inputs and bounded output paths. Verify
+   isolation before staging: limit service traffic to approved job control,
+   image and data paths, and deny external access from the learning worker.
+   An authenticated workspace is not proof of network isolation. Keep
+   fitting, monitoring and held-out inputs separate. Check for unexpected
+   files, outputs, telemetry or case content in logs. Reject on uncertainty.
+4. Keep at most one outstanding attempt, including queued, interrupted,
+   unknown, canceling and unreconciled states. Verify target and device again
+   on entry, before model loading. Disable automatic application retries.
+   On timeout, eviction, owner stop or drift, stop new work, request
+   cancellation of this job if necessary and reconcile by its original ID.
+   No new attempt until termination, costs and cleanup are verified. Never
+   blindly repeat an upload or submit. Record a retry separately and reserve
+   it in full. Quarantine partial outputs; resume only from a verified
+   atomic checkpoint binding model, optimizer, scheduler, random state,
+   consumed slots and next cursor. Otherwise a restart is a new run.
+5. Retrieve only declared outputs to a new private directory. Verify
+   provenance and integrity before use. Keep sanitized evidence, failures,
+   actual charges and residual liabilities in private receipts. Clean only
+   this attempt's assets under its reserved cleanup plan; confirm removal
+   or bounded expiry, including service-retained copies. If reconciliation
+   fails or actuals exceed a bound, block new work and escalate to the
+   owner. No automatic promotion, publishing or snapshot writes.
+
+### What a comparison establishes
+
+For model work verify the pinned base, code, fonts where relevant, runtime,
+processor, precision, kernels and device on each path. Use a fresh
+synthetic fixture for native forward and decoding checks. Before fitting check target and
+mask parity, the actual processor input, gradient controls and checkpoint
+replay. Record drift and stop on failed controls. No pretraining exposure
+claim follows from a new device. Keep both arms of a data contrast on the
+same backend with identical settings; log realized exposure and skips.
+Compare backends separately. Unavailable results are not zero scores.
+
+Before comparing training paths on an added backend, first run a separate
+same-path gradient diagnostic. Lock one eligible synthetic fitting input,
+starting tensors, buffers, RNG state and implementation. Make two reset
+observations on that same path, no optimizer or updates. Require identical
+raw logits and incoming derivatives and complete matching named, finite,
+unclipped adapter gradients. Compare the norm of the concatenated difference
+to the nonzero first training-path norm **per input**, maximum 3%. Bind
+reduction precision and order; report bitwise equality separately. Never
+pool examples to pass, subtract noise or relax other numerical checks.
+End the diagnostic even on success. It does not verify another path,
+identify a faulty layer, establish learning or restart a stopped study.
