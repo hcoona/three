@@ -9,6 +9,9 @@ For tools declared in [mise.toml](../../../mise.toml), use the major
 version for a stable SemVer release and the major and minor for a 0.x
 release. Keep resolved versions and available checksums in [mise.lock](../../../mise.lock).
 Use `mise lock --bump` to refresh the lock within the declared ranges.
+Keep Three's [three-day minimum release age](https://github.com/hcoona/three/blob/c774fbd3a271549699f430e167425b2f26213ca2/docs/engineering/workspaces.md#minimum-release-age).
+The mise setting filters range resolution, not exact pins. Check release
+times separately for those pins and for NuGet updates.
 
 To upgrade the .NET SDK, change `sdk.version` in [global.json](../../../global.json)
 and run `mise lock`. Review both files together.

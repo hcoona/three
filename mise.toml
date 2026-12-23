@@ -2,10 +2,11 @@
 # The .NET SDK version comes from global.json.
 idiomatic_version_file_enable_tools = ["dotnet"]
 lockfile = true
+minimum_release_age = "3d"
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "windows-x64"]
 
 [tools]
-apm = "0.42"
+apm = "1"
 hk = "2"
 java = "temurin-25"
 node = ["26", "24", "22"]
@@ -13,7 +14,7 @@ pkl = "0.33"
 pnpm = "12"
 python = "3.15"
 shfmt = "3"
-uv = "0.13"
+uv = "0.14"
 "github:tlaplus/tlaplus" = { version = "1", asset_pattern = "tla2tools.jar" }
 
 [tasks.protect-inputs]

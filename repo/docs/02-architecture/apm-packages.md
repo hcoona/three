@@ -36,8 +36,9 @@ timeout before trusting it. The package does not run verification jobs
 or replace the original-input guard.
 
 Distinct package directory names avoid a [local dependency collision](https://github.com/microsoft/apm/issues/6544).
-APM 0.42.0 can deploy just one of two dependencies with the same final
-directory name when neither has an alias.
+APM 1.0.0 rejects two local dependencies that would install to the
+same directory. If both paths must end in the same name, set an
+`alias` on one and verify both skills after a frozen install.
 
 | Input | Owner | What to change |
 | --- | --- | --- |
@@ -114,10 +115,11 @@ such as `../producer/scopes/review-adr/src/review-adr` in the consumer. APM
 locks the package contents. Replaying that lock still needs the checkout
 at the declared path.
 
-APM 0.42.0 failed to resolve a Git subdirectory dependency from a SHA-256
-repository in a local mirror test. The same test passed with SHA-1.
-On upgrade, rerun the [upstream reproducer](https://github.com/microsoft/apm/issues/6503)
-before relying on direct Git installation from this repository.
+Use `path` for a producer with SHA-256 Git object IDs. APM 1.0.0
+explicitly rejects a Git subdirectory dependency from such a repository,
+for either a branch or a full commit ID. The [local mirror probe](https://github.com/microsoft/apm/issues/6503)
+passed with SHA-1. Repeat it before relying on direct Git installation
+after an upgrade.
 
 ## Sources
 

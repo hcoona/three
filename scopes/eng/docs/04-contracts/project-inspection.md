@@ -69,11 +69,11 @@ Leave target availability and dependency resolution to APM.
 For APM bundles, check the sibling `SKILL.md`, [skill collections](https://microsoft.github.io/apm/reference/package-types/)
 and authored [primitives](https://microsoft.github.io/apm/producer/write-primitives/).
 Check the package root for `*.agent.md`, `*.instructions.md` and `*.prompt.md`,
-and both [hook directories](https://github.com/microsoft/apm/blob/v0.42.0/src/apm_cli/integration/hook_integrator.py)
+and both [hook directories](https://github.com/microsoft/apm/blob/v1.0.0/src/apm_cli/integration/hook_integrator.py)
 for direct JSON files. Under `.apm/`, check direct prompts and descend
 through `instructions/` and `agents/` only. Local compilation can use
 nested instructions even when installation deploys no copy.
-Apply APM's [agent declaration rules](https://github.com/microsoft/apm/blob/v0.42.0/src/apm_cli/install/primitive_classification.py)
+Apply APM's [agent declaration rules](https://github.com/microsoft/apm/blob/v1.0.0/src/apm_cli/install/primitive_classification.py)
 to Markdown in the agent tree and root agent files. Empty directories,
 regular files named like optional directories, document-only front matter
 and verified deployments supply no bundle evidence. Check relevant copies

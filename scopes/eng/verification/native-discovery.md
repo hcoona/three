@@ -123,11 +123,11 @@ same private flag despite different uses.
 ## APM
 
 The [workspace test](../../../repo/tests/test_apm.py) installs the local
-packages from the [frozen lock](../../../apm.lock.yaml). The two deployed
-skill manifests match the authored files byte for byte. The hook
-package deploys configuration without an additional project manifest.
+packages from the [frozen lock](../../../apm.lock.yaml). Each standalone
+skill manifest matches its source byte for byte. The hook packages
+deploy configuration without additional project manifests.
 
-With APM 0.42.0 in a disposable installation, run
+With APM 1.0.0 in a disposable installation, run
 `apm view --file .agents/skills/review-adr/SKILL.md`. Append a line to
 that deployed file and repeat. The text changed from a matching digest
 to a modified file. Both calls exited 0. The command rejected
@@ -137,9 +137,8 @@ For [a local query](../docs/02-architecture/ownership.md#where-the-commands-dive
 that can run without an installation, compare the queried bytes with
 the digest at their exact path in the lockfile.
 
-The following probes used APM 0.40.3. Repeat in a disposable copy of
-the workspace with no Git remote.
-Run `apm audit --ci` after each change.
+In a disposable workspace with no Git remote, run
+`apm audit --ci --format json` after each change.
 
 | Change | Observation |
 | --- | --- |
@@ -154,13 +153,14 @@ even when their directory normally holds ignored deployments.
 For a separate control, start with a fresh frozen install. In the
 [deployment record](https://microsoft.github.io/apm/reference/lockfile-spec/)
 for `.agents/skills/review-adr/apm.yml`, keep `active_owner` set to
-`./review-adr/src/review-adr`. Change only the list of claims on that
-path. Leave the installed file and its digest unchanged.
+`./scopes/review-adr/src/review-adr`. Change only the list of claims on
+that path. Leave the file, its digest and the dependencies' copies of
+the hashes unchanged.
 
 | Change to `owners` | Result of `apm audit --ci` |
 | --- | --- |
-| Prepend `./review-docs/src/review-docs` to the existing list | All 15 checks passed. Two claims can coexist with one current source. |
-| Remove `./review-adr/src/review-adr` from that list | APM rejected the record as having invalid owners. |
+| Prepend `./scopes/review-docs/src/review-docs` to the existing list | The owner check passed but `lockfile-mirror-consistent` failed: the added owner's `deployed_file_hashes` lacked the file. |
+| Then remove `./scopes/review-adr/src/review-adr` from that list | APM rejected the record as having invalid owners. |
 
 For a dual-use case, put copies of the two [HYBRID bundles](https://microsoft.github.io/apm/reference/package-types/)
 in sibling directories named `review-adr` and `review-docs`. Add

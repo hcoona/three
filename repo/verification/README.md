@@ -231,7 +231,7 @@ inputs. Stage one addition, then leave a second unstaged. Observe the
 working file from another process during `mise exec -- hk run pre-commit`.
 Repeat with the fixture entirely unstaged and only a different file staged.
 
-With [Git stashing](../../hk.pkl) and hk 2.16.0 on WSL, both runs exposed
+With [Git stashing](../../hk.pkl) and hk 2.18.0 on WSL, both runs exposed
 the index version in the working file during checks. Both restored the
 working contents and preserved the index. This behavior can affect a
 file outside the commit. Checking only the final diff misses the write.

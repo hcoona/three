@@ -1,7 +1,7 @@
 {
   "name": "@hcoona/three-monorepo",
   "private": true,
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=22"
   },
