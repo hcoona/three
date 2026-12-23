@@ -182,6 +182,30 @@ for when a grant is needed and how it ends.
   owner confirmation of recovery on the new machine. Retire after all four
   snapshots are verified or on owner stop.
 
+### Authenticate the historical OMR build record
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
+  [#686 privacy bounds](#design-and-plan-sheet-music-recognition). Check only
+  the missing historical build manifest named by the [W9 input protocol](../src/private/app/sheet-music-omr/docs/training-protocol.md#w9-recognition-and-model-evaluation-protocol).
+- **Scope:** Use the owner's pinned recovery guides, receipts and existing
+  silent personal session on the same workstation. Verify both private
+  [archive destinations](#retain-four-private-omr-reproducibility-snapshots).
+  Allow scoped read-only metadata checks and the version-pinned extension
+  inventory. Only if it binds the required record, permit the necessary
+  verified read of its container. Release only the manifest as inert data.
+- **Effects:** Allow associated storage reads and transfer charges. Require
+  independent operational review, private storage outside Git and sync roots,
+  offline verification, full authenticated lengths and digests and sanitized
+  private evidence. Precharge payloads including failures and partial reads
+  in the existing durable history. Keep the 25 GiB ceiling **including all
+  [prior recovery](https://github.com/hcoona/three/pull/2658) charges**.
+  Reconcile existing state first. Do not renew any previous permission.
+- **Stops and closure:** Stop on uncertain rights, identity, scope, balance,
+  integrity, provenance or isolation. No installation, environment activation,
+  archived code execution, training, evaluation, `TEST`, remote write, access
+  change, other copy or publication. Retire on verified disposition, including
+  verified absence from this inventory, or reconciled owner stop.
+
 ### Replace BinaryFormatter in options change deduplication
 
 - **Work carrier:** [#1793](https://github.com/hcoona/three/issues/1793)
