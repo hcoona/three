@@ -63,6 +63,13 @@ components {
         primaryProject = "pyproject.toml"
         contracts { ["app"] = "private" }
     }
+    ["scopes/supermemo-mcp"] {
+        primaryProject = "pyproject.toml"
+        contracts {
+            ["lib"] = "private"
+            ["app"] = "private"
+        }
+    }
     ["scopes/enterprise-translation-team"] {
         primaryProject = "src/enterprise-translation-team/apm.yml"
         contracts { ["apm"] = "private" }

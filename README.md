@@ -34,6 +34,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 - [PhiFailureDetector](scopes/PhiFailureDetector/README.md) — public .NET library.
 - [CircularList](scopes/CircularList/README.md) — public .NET library.
 - [HTML for SuperMemo](scopes/html-sm-processor/README.md) — private Python application.
+- [SuperMemo MCP](scopes/supermemo-mcp/README.md) — private Python helpers and a [Windows menu diagnostic](scopes/supermemo-mcp/diagnostics/README.md), not a server.
 
 ## Overview
 

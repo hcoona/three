@@ -13,6 +13,7 @@ members = [
     "scopes/html-sm-processor",
     "scopes/nbgv-python/library",
     "scopes/nbgv-python/samples/nbgv-hatch-demo",
+    "scopes/supermemo-mcp",
 ]
 
 [tool.uv.sources]
@@ -24,9 +25,11 @@ dev = [
     "hatchling>=1.33,<2",
     "html-sm-processor",
     "nbgv-python",
+    "psutil>=7,<8",
     "pyrefly>=1,<2",
     "pytest>=9,<10",
     "ruff>=0.17,<0.18",
+    "types-psutil>=7,<8",
     "z3-solver>=5,<6",
 ]
 
@@ -40,6 +43,7 @@ include = [
     "scopes/enterprise-translation-team/**/*.py",
     "scopes/**/specs/**/*.py",
     "scopes/html-sm-processor/**/*.py",
+    "scopes/supermemo-mcp/**/*.py",
     "repo/scripts/**/*.py",
     "repo/tests/**/*.py",
 ]
@@ -55,6 +59,7 @@ search-path = [
     "scopes/lite-agensh",
     "scopes/nbgv-python/library/src",
     "scopes/nbgv-python/samples/nbgv-hatch-demo/src",
+    "scopes/supermemo-mcp/src",
 ]
 disable-search-path-heuristics = true
 project-includes = [
@@ -77,6 +82,7 @@ project-includes = [
     "scopes/qidian-novel-downloader/tests/**/*.py",
     "scopes/review-adr/tests/**/*.py",
     "scopes/steam-account-history-to-csv/tests/**/*.py",
+    "scopes/supermemo-mcp/**/*.py",
     "scopes/nbgv-python/**/*.py",
     "scopes/nbgv-python/**/*.pyi",
     "scopes/enterprise-translation-team/**/*.py",
@@ -143,6 +149,7 @@ testpaths = [
     "scopes/qidian-novel-downloader/tests",
     "scopes/review-adr/tests",
     "scopes/steam-account-history-to-csv/tests",
+    "scopes/supermemo-mcp/tests",
 ]
 addopts = [
     "-p",
