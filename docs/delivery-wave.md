@@ -196,21 +196,19 @@ for when a grant is needed and how it ends.
   the [ordinary retry rule](governance/record-system.md#positive-wave-authorization),
   including when diagnosing a denied route. Keep only sanitized private
   evidence. Do not replay the spent exceptional check or renew maintenance.
-- **Network:** Replace the unused IPv4 addition. Only if necessary for
-  direct recovery, allow one temporary account-wide change from default
-  deny to allow. Keep the private container, Entra-only access and every
-  other setting unchanged. Use
-  only the reviewed private archive pipeline. Bind target, revision,
-  baseline, deadline and reconciled run IDs to the exact preview and
-  conditional inverse. Respect independent approvals and normal gates;
-  delegated environment approval covers only these reviewed effects.
-  Require a separately armed deny-only backstop before opening. Initiate
-  restoration on every exit or within five minutes of the opening request,
-  whichever comes first. Stop reads on drift, uncertainty or deadline;
-  reconcile and restore even on owner stop. Escalate unverified closure.
+- **Network:** Replace the unused temporary window with the owner's
+  standing policy for the designated archive account. Allow one change
+  from default deny to allow for all networks. This persists after recovery;
+  it does not grant data access. Keep the private container, Entra-only
+  authorization and every other setting unchanged. Use only the reviewed
+  private archive pipeline. Bind target, main revision, verified baseline
+  and reconciled run IDs to the exact preview. Respect normal gates and
+  independent approvals. Delegated environment approval covers only this
+  change and one matching reversal through the same gates on regression
+  or owner instruction. Stop on drift, ambiguity or unrelated effects.
 - **Verification and closure:** Confirm the route and both metadata
   inventories before one pinned migration package read (at most 32 MiB).
-  Verify the exact restored policy and offline integrity in fresh private
+  Verify the exact deployed policy and offline integrity in fresh private
   storage. No new resources, roles, keys, bypasses, workloads, copies in
   other services, unpinned reads, training, `TEST` or publication. Preserve
   originals until owner confirmation. Retire after verified disposition
