@@ -434,6 +434,45 @@ sole control, stable storage, and the identity, bounds and receipts behind
 the digests. Passing a rehearsal cannot satisfy the other
 [backend checks](docs/training-protocol.md#w9c-development-backends).
 
+### Check fresh work groups before rendering
+
+For [fresh W9c intake](docs/synthetic-protocol.md#identify-works-before-generating-variants),
+check the **work** separately from the **partition**. Two editions of one
+composition count once. Another work by the same composer counts separately,
+but it cannot go into a different partition. A credit change on a duplicate
+can connect two otherwise separate composer groups.
+
+An unnumbered title might match both No. 8 and No. 9. Attaching it to the
+first match makes the answer depend on input order. Sorting the rows would
+make that guess repeatable, not correct. Supply both uncertain links and
+the conflicting numbers to the [work checker](src/sheet_music_omr/training/work_partitions.py).
+It holds the entire unresolved group. Do not use it to regroup historical W6.
+
+```python
+from sheet_music_omr.training.work_partitions import work_constraints
+
+plan = work_constraints(screened_sources, work_links, previous=prior_snapshot)
+snapshot = plan.freeze(proposed_roles)
+candidate_works = sum(len(group.active) for group in plan.components)
+```
+
+Use `previous=None` only for the first intake. Supply the complete rescreened
+roster and links, including earlier sources and decisions. Use private,
+stable IDs and the canonical score digest before generating variants.
+`active` lists candidate work groups, not qualified images. Assign each
+active source to `fit`, `monitor` or `evaluation` by the separately frozen
+recipe. Do not assign held sources. If a component touches one prior role,
+its active works inherit that role. If it joins two or more distinct prior
+roles, hold the entire component. Keep earlier snapshots:
+`snapshot.assignments` includes historical roles even for a source now in
+`snapshot.held`.
+
+The caller authenticates the roster, prior use, screening decisions, links,
+seed and assignment rule. A missing link cannot be inferred from two IDs.
+This check does not replace rights, exclusion, transposition and similarity
+checks, final manifest review or the minimum support decision. See the
+[self-authored examples](tests/test_work_partitions.py).
+
 ### Prepare paired synthetic systems
 
 For an authorized [W9c fitting run](docs/synthetic-protocol.md#w9c-paired-score-and-image-qualification),
