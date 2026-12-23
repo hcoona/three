@@ -289,6 +289,16 @@ def test_hook_from_subdirectory() -> None:
     cwd = ROOT / "docs"
     for tool, args, denied in (
         ("edit", {"path": "00-human-input/note.md"}, True),
+        (
+            "str_replace_editor",
+            {"command": "insert", "path": "00-human-input/note.md"},
+            True,
+        ),
+        (
+            "str_replace_editor",
+            {"command": "view", "path": "00-human-input/note.md"},
+            False,
+        ),
         ("view", {"path": "00-human-input/note.md"}, False),
         ("bash", {"command": "echo note > 00-human-input/note.md"}, True),
         ("bash", {"command": 'cp 00-human-input/note.md "$destination"'}, False),

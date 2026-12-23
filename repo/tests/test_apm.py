@@ -78,13 +78,27 @@ def test_missing_plugin_resource(git_worktree: Path, tmp_path: Path) -> None:
 def check_hooks(workspace: Path) -> None:
     def deployed(path: str) -> dict:
         subprocess.run(["git", "check-ignore", "-q", path], cwd=workspace, check=True)
-        return json.loads((workspace / path).read_text(encoding="utf-8"))
+        target = workspace / path
+        assert target.is_file() and not target.is_symlink()
+        return json.loads(target.read_text(encoding="utf-8"))
 
     copilot = deployed(".github/hooks/protect-inputs-originals.json")
     codex = deployed(".codex/hooks.json")
     agy = deployed(".agents/hooks.json")
     (entry,) = copilot["hooks"]["preToolUse"]
-    assert {"edit", "create", "apply_patch", "bash"} <= set(entry["matcher"].split("|"))
+    # A frozen lock can reproduce a broken declaration. Check the native
+    # command shapes independently of the package and its recorded hashes.
+    command = {"type": "command", "command": "mise run --quiet --raw protect-inputs"}
+    assert type(copilot["version"]) is int and copilot["version"] == 1
+    assert set(entry["matcher"].split("|")) == {
+        "edit",
+        "str_replace_editor",
+        "apply_patch",
+        "create",
+        "bash",
+        "powershell",
+    }
+    assert entry == command | {"matcher": entry["matcher"], "timeoutSec": 5}
     (patch,) = codex["hooks"]["PreToolUse"]
     assert set(patch["matcher"].split("|")) == {"Edit", "Write", "Bash"}
     (tools,) = agy["apm"]["PreToolUse"]
@@ -93,10 +107,11 @@ def check_hooks(workspace: Path) -> None:
         "write_file",
         "run_command",
     }
-    (codex_hook,) = patch["hooks"]
-    (agy_hook,) = tools["hooks"]
-    for hook in (entry, codex_hook, agy_hook):
-        assert hook["command"] == "mise run --quiet --raw protect-inputs"
+    for group in (patch, tools):
+        assert group == {
+            "matcher": group["matcher"],
+            "hooks": [command | {"timeout": 5}],
+        }
 
 
 @pytest.mark.apm
