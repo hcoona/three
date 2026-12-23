@@ -1,0 +1,63 @@
+@startuml
+title Asciidoctor Latexmath: request and publication boundaries
+hide empty members
+package "Asciidoctor::Latexmath" {
+  class "Processors::BlockProcessor" as Block
+  class "Processors::InlineMacroProcessor" as Inline
+  class "Processors::StatisticsPostprocessor" as Stats
+  class "Converters::Html5" as Html5 <<module>>
+  class HtmlBuilder <<module>>
+  class RendererService {
+    render_block_content()
+    render_inline_content()
+    -render_common()
+    -copy_to_target()
+  }
+  class MathExpression
+  class AttributeResolver
+  class RenderRequest
+  class "Support::ConflictRegistry" as Claims
+  class "Statistics::Collector" as Collector
+  class "Cache::CacheKey" as Key
+  class "Cache::DiskCache" as Disk
+  class "Cache::CacheEntry" as Entry
+  class "Rendering::EngineCommand" as Engine
+  class "Rendering::ToolDetector" as Tools
+  class "Rendering::Pipeline" as Plan
+  class "Rendering::Renderer" as Stage
+  class "Rendering::PdflatexRenderer" as Compile
+  class "Rendering::PdfToSvgRenderer" as Svg
+  class "Rendering::PdfToPngRenderer" as Png
+  class CommandRunner
+  class "CommandRunner::TimeoutBudget" as Budget
+  class "CommandRunner::SystemRunner" as Runner
+  class "ErrorHandling::Placeholder" as ErrorNote <<module>>
+  Block --> RendererService
+  Inline --> RendererService
+  Html5 --> RendererService
+  Html5 --> HtmlBuilder
+  Stats --> RendererService : flush
+  RendererService --> Collector
+  RendererService --> MathExpression
+  RendererService --> AttributeResolver
+  AttributeResolver --> RenderRequest
+  RenderRequest --> MathExpression
+  RenderRequest --> Engine
+  RendererService --> Claims
+  RendererService --> Key
+  RendererService --> Disk
+  Disk --> Entry
+  RendererService --> ErrorNote
+  RendererService --> Plan : miss
+  Plan --> Stage : fixed order
+  Stage <|-- Compile
+  Stage <|-- Svg
+  Stage <|-- Png
+  Compile --> Engine
+  Svg --> Tools
+  Png --> Tools
+  Stage --> Budget
+  Stage --> CommandRunner
+  CommandRunner --> Runner : default
+}
+@enduml

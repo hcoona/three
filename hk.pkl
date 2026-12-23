@@ -36,7 +36,8 @@ local fileChecks = new Mapping<String, Step> {
     ["lite-agensh-inputs"] {
         glob = List("scopes/lite-agensh/**", "repo/build/dotnet/cli/**",
             ".editorconfig", "global.json", "version.json", "nuget.config",
-            "mise.toml", "mise.lock", "pyproject.toml", "uv.lock", "repo/tests/tlc.py", "hk.pkl")
+            "mise.toml", "mise.lock", "pyproject.toml", "uv.lock", "repo/tests/tlc.py",
+            "repo/tests/TlaSanyCheck.java", "repo/tests/sany.py", "hk.pkl")
         check = new Command {
             argv = List("uv", "run", "--locked", "pytest", "-q",
                 "scopes/lite-agensh/tests/test_inputs.py")

@@ -14,6 +14,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 ## Projects
 
 - [APT Repository Publisher](scopes/apt-repository-publisher/README.md) — private .NET application.
+- [Asciidoctor Latexmath](scopes/asciidoctor-latexmath/README.md) — public Ruby library for rendering trusted math sources.
 - [Cloudflare DDNS Updater](scopes/cf-ddns-updater/README.md) — public, single-run NativeAOT command.
 - [Coding Agent Notifier](scopes/coding-agent-notifier/README.md) — public Copilot extension installer and Telegram delivery worker.
 - [Steam Account History to CSV](scopes/steam-account-history-to-csv/README.md) — browser extension.
@@ -73,7 +74,7 @@ supplies .NET 10 for the xUnit minimum-dependency suite.
 
 ```sh
 mise trust mise.toml
-mise install --locked apm dotnet hk node pkl pnpm python shfmt uv
+mise install --locked apm dotnet hk node pkl pnpm python ruby shfmt uv
 mise -C repo/verification/dotnet-frameworks trust mise.toml
 mise -C repo/verification/dotnet-frameworks install --locked dotnet
 mise exec -- dotnet --list-runtimes
@@ -126,6 +127,13 @@ For the [Node checks](repo/tests/README.md#nodejs-workspaces) use
 This installs the frozen workspace in temporary clones for all three
 Node lines. Run `mise exec -- pnpm install --frozen-lockfile` in your
 working directory only for direct package development.
+
+The [Ruby suite](scopes/asciidoctor-latexmath/tests/README.md) uses
+Bundler 4, StandardRB and RSpec. The full job builds and installs the
+gem in temporary state. It needs native build tools, the .NET tool
+manifest for NBGV, and real `pdflatex` and `dvisvgm` with PDF support.
+See [runner packages](.github/workflows/ci.yml). The installed consumer
+uses synthetic trusted formulas, not a user's document or global bundle.
 
 ## Agent setup
 

@@ -1,11 +1,11 @@
 """The same local inputs are checked by hk and by the Linux suite."""
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
-from repo.tests.tlc import tla_jar
+from repo.tests.sany import modules as owner_modules
+from repo.tests.sany import sany as sany
 
 from .lite_workspace.evidence import OWNER
 
@@ -20,36 +20,7 @@ PROJECTS = (
 
 
 def modules(work: Path) -> list[Path]:
-    work.mkdir()
-    files = []
-    for folder in [OWNER / "specs", OWNER / "verification"]:
-        for file in sorted(folder.glob("*.tla")):
-            target = work / file.name
-            assert not target.exists()
-            shutil.copyfile(file, target)
-            files.append(target)
-    assert files
-    return files
-
-
-def sany(work: Path, files: list[Path]) -> subprocess.CompletedProcess[str]:
-    # Use the API driver: SANY's own main returns zero on some semantic errors.
-    return subprocess.run(
-        [
-            "java",
-            f"-Djava.io.tmpdir={work}",
-            "-cp",
-            tla_jar(),
-            TESTS / "TlaSanyCheck.java",
-            "--",
-            *files,
-        ],
-        cwd=work,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        check=False,
-    )
+    return owner_modules(OWNER, work)
 
 
 def test_sany(tmp_path: Path) -> None:

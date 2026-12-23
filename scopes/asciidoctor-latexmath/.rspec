@@ -1,0 +1,3 @@
+--color
+--default-path tests
+--require spec_helper

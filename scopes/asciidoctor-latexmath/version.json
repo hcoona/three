@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "3.0.0",
+  "release": {
+    "tagName": "release/asciidoctor-latexmath/v{version}"
+  },
+  "pathFilters": [
+    "version.json",
+    "build/package.rb",
+    "Gemfile",
+    "Gemfile.lock",
+    "Rakefile",
+    "asciidoctor-latexmath.gemspec",
+    "lib",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    ":/.config/dotnet-tools.json",
+    ":/global.json",
+    ":/mise.toml",
+    ":/mise.lock",
+    "tests/support/gem_build.rb",
+    "tests/fixtures/consumer.rb"
+  ],
+  "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/tags/release/asciidoctor-latexmath/v.+$"],
+  "inherit": false
+}

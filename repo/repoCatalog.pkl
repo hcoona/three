@@ -41,6 +41,10 @@ components {
         additionalProjects { "tests/Hcoona.DocumentTranslatorCli.Tests/Hcoona.DocumentTranslatorCli.Tests.csproj" }
         contracts { ["app"] = "private" }
     }
+    ["scopes/asciidoctor-latexmath"] {
+        primaryProject = "asciidoctor-latexmath.gemspec"
+        contracts { ["lib"] = "public" }
+    }
     ["scopes/hexo-renderer-asciidoc"] {
         primaryProject = "package.json"
         additionalProjects { "examples/hexo-site/package.json" }

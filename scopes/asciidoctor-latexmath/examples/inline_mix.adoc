@@ -1,0 +1,29 @@
+= Inline & Block Mix
+:stem: latexmath
+:latexmath-format: svg
+:latexmath-timeout: 90
+
+This document demonstrates how inline macros and display blocks coexist. Inline
+formulas inherit the document attributes. Use a block for local overrides.
+
+In classical mechanics the kinetic energy is given by latexmath:[T = \tfrac{1}{2} m v^2], while the
+potential energy of a mass-spring system is latexmath:[V = \tfrac{1}{2} k x^2].
+
+[latexmath, lagrangian-density, svg, preamble="\\usepackage{bm}"]
+++++
+\mathcal{L}(\phi, \partial_\mu \phi) = \frac{1}{2} \partial_\mu \phi \, \partial^\mu \phi - V(\phi)
+++++
+
+The dispersion relation latexmath:[\omega(k) = c |k|] uses SVG.
+For an individual PNG with artifacts, use:
+
+[latexmath,format=png,ppi=300,keep-artifacts=true]
+++++
+\omega(k) = c |k|
+++++
+
+Render with:
+
+```
+bundle exec asciidoctor -r ./lib/asciidoctor-latexmath.rb examples/inline_mix.adoc
+```

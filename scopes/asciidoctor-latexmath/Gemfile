@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+# SPDX-FileCopyrightText: 2025 Shuai Zhang
+#
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+source "https://rubygems.org"
+
+gem "asciidoctor", ">= 2.0", "< 3.0"
+
+# Asciidoctor 2.0.26 requires logger in an isolated Ruby 4 runtime too.
+gem "logger"
+
+group :development do
+  gem "rake", "~> 13.3"
+  gem "rspec", "~> 3.13"
+  gem "standard", "~> 1.54"
+end

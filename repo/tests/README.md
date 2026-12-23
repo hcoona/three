@@ -94,6 +94,14 @@ is not an OS boundary. Never count a skipped case as covered.
 
 ## Component models
 
+LiteAgensh and Latexmath use [the same SANY API driver](TlaSanyCheck.java)
+through [pytest support](sany.py). The SANY main in the locked jar can
+return zero on a semantic error. Copy the owner's modules to one fresh
+directory, reject duplicate names and check the API result. Keep each
+suite's inventory and TLC expectations with its owner. The
+[LiteAgensh input checks](../../scopes/lite-agensh/tests/test_inputs.py)
+also run when this shared test support changes.
+
 To overlap a reviewed parameterized TLC family with regular tests,
 follow [model enrollment](../docs/05-design/pytest.md#model-enrollment).
 Check the original inputs and assertions and keep all configurations.

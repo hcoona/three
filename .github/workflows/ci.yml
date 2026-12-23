@@ -30,6 +30,15 @@ jobs:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
           MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/repo/verification/dotnet-frameworks
         run: mise -C repo/verification/dotnet-frameworks install --locked dotnet
+      - name: Refresh the runner package index
+        run: sudo apt-get update
+      - name: Install the Latexmath render toolchain
+        run: >-
+          sudo apt-get install -y --no-install-recommends
+          texlive-latex-base texlive-latex-recommended
+          texlive-fonts-recommended texlive-latex-extra
+          dvisvgm mupdf-tools pdf2svg poppler-utils
+          imagemagick ghostscript fd-find
       - name: Verify the merge
         env:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
