@@ -296,7 +296,7 @@ manual obligations and independent review duties survive.
 
 ## PLATFORM-012
 
-Refines [PLATFORM-012](../03-requirements/engineering-platform.md#platform-012) via [run_tlc](../../tests/tlc.py): the owner supplies the configuration, never the temporary input directory or a participant.
+Refines [PLATFORM-012](../03-requirements/engineering-platform.md#platform-012) via [run_tlc](../../tests/tlc.py): the owner supplies the configuration, never the temporary input directory or a participant. The [finite cases](../../tests/test_ownership.py) distinguish exhaustive checks from expected violations.
 Predicate: for a fixed checkout, request and native result, match the launch directory, names, module search path and configuration use. Other calls cannot change this relation. [CI-002](ci.md#ci-002) covers the attempt and [worker closure](../05-design/pytest.md#closure) separately.
 
 Exercise the [real checker](../../tests/test_tlc_inputs.py). A passing
@@ -310,6 +310,16 @@ invariant witness from an exhausted search, a different violation and
 a deadlock. Check a temporal counterexample with four TLC workers.
 Keep [participant lookup and output traces](../../tests/test_ownership.py)
 and compare the full selection and configuration links on acceptance.
+
+For each case in `PARALLEL_SEARCHES`, compare one and four
+[TLC workers](../05-design/pytest.md#tlc-inputs) on the same inputs.
+Require the same number of distinct states and an empty queue.
+For the [CI](../../verification/CheckCIProtocol.cfg) and
+[command](../../../scopes/eng/verification/CheckProtocol.cfg) protocols,
+require a completed temporal check over the full state space. Remove only
+`Completion` in a disposable copy: the counts still match but the case
+must fail. In `test_tlc`, keep the deliberate stalls and other faults
+single-threaded.
 
 ## PLATFORM-013
 

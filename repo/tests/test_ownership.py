@@ -9,6 +9,8 @@ from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = {".": ROOT / "repo", "eng": ROOT / "scopes/eng"}
+PROTOCOLS = {(".", "CheckCIProtocol"), ("eng", "CheckProtocol")}
+PARALLEL_SEARCHES = PROTOCOLS | {("eng", "CheckDiscovery"), ("eng", "CheckExecution")}
 
 
 def tlc_cases() -> list[tuple[str, str, str, int | str]]:
@@ -512,9 +514,20 @@ def test_tlc(
     expected: int | str,
     tmp_path: Path,
 ) -> None:
-    result = run_tlc(ASSETS[scope], tmp_path, model, config)
+    # Only ordinary searches opt in. Keep each counterexample single-threaded.
+    ordinary = isinstance(expected, int) and config == model
+    workers = 4 if ordinary and (scope, model) in PARALLEL_SEARCHES else 1
+    result = run_tlc(ASSETS[scope], tmp_path, model, config, workers=workers)
     if isinstance(expected, int):
         expect_states(result, expected)
+        if ordinary and (scope, model) in PROTOCOLS:
+            # Dropping Completion leaves the same reachable states.
+            complete = (
+                "Checking temporal properties for the complete state space "
+                f"with {expected} total distinct states"
+            )
+            tail = result.stdout.partition(complete)[2]
+            assert "Finished checking temporal properties" in tail, result.stdout
     elif expected == "Refines":
         assert result.returncode == 13, result.stdout
         assert f"Action property {expected} is violated." in result.stdout
