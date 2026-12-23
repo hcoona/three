@@ -28,12 +28,18 @@ module SpecSupport
       @path = File.join(directory, "original.gem")
       run(Gem.ruby, File.join(BIN, "gem"), "build", "--norc", SPEC, "--output", path, env: {"SOURCE_DATE_EPOCH" => @epoch})
       File.chmod(0o400, path)
+      # Retain the inode as well as measuring it, even across unlink.
+      @original = File.open(path, "rb")
       @seal = measure.freeze
       record("build", {"commit" => facts.fetch("GitCommitId"), "epoch" => @epoch, "version" => version})
     end
 
     def verify
-      raise "Original gem changed" unless measure == seal
+      raise "Original gem changed" unless File.identical?(@original, path) && measure == seal
+    end
+
+    def close
+      @original.close
     end
 
     def record(name, body)

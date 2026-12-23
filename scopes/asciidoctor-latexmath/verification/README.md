@@ -18,7 +18,7 @@ Additional checks use one worker and fingerprint 0:
 | StageOracle | 104 | StageRenew, StageContinue, StageLeak, StageDiscard |
 | AssetOracle | 120 | UseSourceDirectory, DiscardMissing, DebugInPlace, PublishMissing |
 | LogOracle | 135 | CountError, CarryStats, RepeatTools |
-| GemDelivery | 56 | FromObserved, AllowSource, AcceptCopy |
+| GemDelivery | 106 | FromObserved, AllowSource, AcceptCopy, GroupOnly, SuiteOnly, ExitOnly |
 
 Trace files come from fresh TLC runs. The committed JSON tables contain
 only the specified terminal tuples, not evidence of a run. Review the

@@ -183,6 +183,11 @@ The extension replaces both expressions with rendered images that match the form
 | `latexmath-pdftoppm` | `-a latexmath-pdftoppm=/opt/bin/pdftoppm` | Explicit PNG converter executable. Set `latexmath-png-tool` to its family. | Path | _(not set)_ |
 | `latexmath-on-error`              | `-a latexmath-on-error=abort`                          | Rendering failure policy. `log` inserts an HTML placeholder, `abort` stops the build.                                                                | `log`, `abort`                                                  | `log`                                    |
 
+The cache and retention switches accept `true`, `yes`, `on`, `1` or
+an empty value for enabled, and `false`, `no`, `off` or `0` for disabled.
+Case and surrounding spaces do not matter. A typo in the effective
+switch is a validation error, even with `on-error=log`.
+
 > Deprecated alias: `latexmath-cache-dir` / `cache-dir` is still accepted (emits one INFO notice per document) but you should prefer `latexmath-cachedir` / `cachedir`.
 
 #### Font size control
@@ -249,6 +254,12 @@ Within a document, a new automatic stem lengthens its hash prefix when its outpu
 ## Caching
 
 The renderer caches successful compilations by extension version, formula, format, preamble, font size, PNG resolution, entry type, and engine configuration. Switching from `pdflatex` to `xelatex` or changing the effective compiler arguments selects a different cache entry. Equivalent normalized commands share an entry. A valid hit starts no LaTeX tools and restores the selected artifact if the referenced file is missing or has different bytes. The [cache key contract](https://github.com/hcoona/three/blob/23ee22d977de3c68c480122554e3a9450292c8b4/src/public/lib/asciidoctor-latexmath/specs/001-asciidoctor-latexmath-asciidoctor/contracts/cache_key.md) defines the field order and serialization. This extension writes physical files; it does not implement a separate data URI mode.
+
+Only an initial Unicode byte order mark is ignored in a formula or
+preamble. An interior U+FEFF, even at the beginning of another line,
+now distinguishes both the cache entry and the automatic filename.
+When upgrading from 3.0.0, regenerate the HTML and images together.
+Use a fresh cache if comparing builds that report the same version.
 
 The engine-aware key format regenerates legacy shared-cache entries on demand. Regenerate the HTML and images together when upgrading, because automatic filenames also incorporate the render configuration. Existing files stay on disk until removed explicitly.
 

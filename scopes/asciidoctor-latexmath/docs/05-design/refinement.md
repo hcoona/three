@@ -53,7 +53,19 @@ cleanup. A finite trace match is not a proof for arbitrary scripts.
 | [StageRun](../../specs/StageRun.tla) | Three formats; success or exit/expiry at each required command. A three-unit budget loses one per completed command. Failure ends the prefix. | [43 rows](../../verification/stages.json) compared with [actual stage selection](../../tests/integration/stage_result_spec.rb) using controlled commands and clock. Check argv, remaining time, policy, retained log, escaped full streams and nonpublication. The native process tests cover signals and pipes. |
 | [AssetDelivery](../../specs/AssetDelivery.tla) | Relative, output-root or redirected image; SVG/PNG, retention and missing converter. Compile, choose, commit; on success replace stale bytes on a later hit. | [24 histories](../../verification/assets.json) exercise [real convert_file](../../tests/integration/asset_delivery_spec.rb) with controlled bytes. The old debug handle must not change. An absent converter keeps the old target and can retain source/log only. Debug and final files commit separately. |
 | [ConversionLog](../../specs/ConversionLog.tla) | Two serial documents, each empty, failed, one large expression, two equal expressions or mixed. Observe per request, flush per document, retain process census. | [25 histories](../../verification/logs.json) compare [commands and actual logger records](../../tests/integration/conversion_log_spec.rb). Count nine lookups once, not per node. Failure does not publish, increment renders or create a success line. |
-| [GemDelivery](../../specs/GemDelivery.tla) | Six profiles, any order of the three checks after Build. Close requires the independently stated set, not the observed examples. | [GemBuild](../../tests/support/gem_build.rb) binds a single original by path, length, device, inode, link count and digest. Each [example](../../tests/integration/package_spec.rb) verifies it before and after. The [three witnesses](../06-acceptance/package.md) are required separately by the repository assessor. |
+| [GemDelivery](../../specs/GemDelivery.tla) | Ten profiles, any order of three checks after Build. FinishSuite observes the file after all examples. Close also requires unchanged bytes at exit and the independently stated check set. | [GemBuild](../../tests/support/gem_build.rb) binds a single original by path, length, device, inode, link count and digest. Each [example](../../tests/integration/package_spec.rb) verifies it before and after. The [three witnesses](../06-acceptance/package.md) are required separately by the repository assessor. |
+
+Build runs once in the RSpec suite setup, not during dry discovery.
+The open original prevents inode reuse. Group completion is **not**
+qualification. A suite hook checks the file after all ordinary examples.
+A guard registered at setup measures it again on normal Ruby exit, after
+reporting and any exit callbacks registered by examples. Only the owning
+process does this. Both records name the original and CI invocation.
+A changed or missing original can invalidate a green example report;
+the native exit and errors outside examples count independently. This
+assumes normal Ruby shutdown, no external writer and no post-guard
+mutation. Review the [late controls](../../verification/regressions.md)
+before relying on the result.
 
 The build reproduces the original with fixed commit time. It checks
 the version against the candidate Git identity, compares RubyGems payload

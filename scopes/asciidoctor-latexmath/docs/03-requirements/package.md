@@ -9,6 +9,9 @@ These are inherited development checks, not permission to publish.
 Build the versioned Ruby gem from the checked-out revision. Reproduce
 its bytes at the commit epoch. Keep the original path, size and digest.
 A second build is a comparator, never the subject of a later check.
+The original must still match after **all** native examples, including
+groups that run later than the three package checks. Substitution or
+loss before normal process exit fails qualification.
 
 ## GEM-002
 

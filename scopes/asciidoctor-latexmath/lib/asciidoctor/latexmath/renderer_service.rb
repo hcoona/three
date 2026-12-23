@@ -441,7 +441,8 @@ module Asciidoctor
       end
 
       def wrap_math_expression(expression)
-        content = expression.content.to_s.strip
+        # Match the cache's initial-BOM rule without altering accessible source.
+        content = expression.content.to_s.delete_prefix("\uFEFF").strip
         return content if content.empty?
 
         if expression.entry_type == :block

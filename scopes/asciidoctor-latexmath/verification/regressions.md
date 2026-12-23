@@ -35,6 +35,30 @@ also distinguish successive repairs. These are not release records.
   path to the cache contract can exist in the checkout without being
   part of the gem. Do not expand the package to repair a reference.
 
+- [#2648](https://github.com/hcoona/three/issues/2648): with the shared
+  temporary path masked by a disposable directory, hold digest.lock and
+  run both [DiskCache examples](../tests/cache/cache_key_contract_spec.rb).
+  They must pass without touching the held file or leaving a cache.
+- [#2649](https://github.com/hcoona/three/issues/2649) and
+  [#2650](https://github.com/hcoona/three/issues/2650):
+  [effective inputs](../tests/integration/effective_values_spec.rb).
+  Exercise both orders of a later line with and without U+FEFF, including
+  a warm read. Invalid effective booleans must not behave like missing
+  values. Shadowed settings must not prevent a valid override.
+
+## Late package changes
+
+Use only an isolated test clone and fresh private temporary directory.
+After the [package group](../tests/integration/package_spec.rb), add
+a passing example that replaces the retained original with a byte-for-byte
+copy or removes it. The suite must report an outside-example error and
+exit nonzero even with all examples green. Moving the replacement into an
+exit callback registered in that example can leave the JSON summary green
+as well: the final guard must still fail the process. Without substitution,
+the build, contents, reproduction, consumer, suite and final records must
+name the same original. Neither the package group nor the suite hook alone
+can stand in for process completion.
+
 Keep [the cache-default and inline-syntax discrepancies](../04-contracts/rendering.md#limits)
 visible. In particular, do not reinterpret arbitrary formula text as
 command configuration. Revisit those boundaries before declaring

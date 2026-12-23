@@ -16,7 +16,13 @@ which configured command to look up. The element command wins; a prefixed
 document value precedes the corresponding unprefixed value. For a nondefault
 family, try the two pdflatex settings before the default executable.
 An element preamble replaces the document preamble. A nocache option
-overrides even local cache=true. Retention is independent of cache use.
+overrides even local cache=true. Otherwise cache precedes a nocache
+setting, then the document default. For retention, a local value takes
+precedence over the option, then the document setting. Validate only the
+winning value. Empty means enabled. Accept true/yes/on/1 and false/no/off/0
+case-insensitively after trimming. Invalid effective switches raise
+UnsupportedValueError before any command, file creation or log placeholder.
+Retention is independent of cache use.
 
 HTML5 returns an accessible image reference, an error note, or an exception.
 Resolve relative imagesdir under the output directory. An explicit
@@ -29,7 +35,16 @@ must coordinate their own shared output names.
 
 Use SHA-256 hex over compact Ruby JSON arrays in the following order.
 Hash content, effective preamble and font size separately after leading
-BOM removal. Do not fold distinct Unicode sequences together.
+BOM removal. Remove one U+FEFF at the start of the entire value,
+never one after a newline. Apply the same rule before writing the
+expression and preamble to TeX. Keep the original expression for
+accessible metadata. Do not fold distinct Unicode sequences together.
+
+An old entry for marked multiline input can appear valid even for a
+subsequent plain expression. The 3.0.1 development version and matching
+source fallback separate that cache from 3.0.0 via the existing disk-key
+version field. Regenerate images with the document. This does not change
+the field list or authorize a release.
 
 - Render: content hash, format, preamble hash, font-size hash, integer
   PNG PPI (otherwise `-`), entry type, engine family, engine argument array.

@@ -72,7 +72,7 @@ module Asciidoctor
           format: format,
           engine: engine,
           engine_family: engine_family,
-          preamble: preamble,
+          preamble: normalized_preamble,
           fontsize: fontsize,
           ppi: ppi,
           timeout: timeout,
@@ -304,16 +304,16 @@ module Asciidoctor
         return true if options.include?("nocache")
 
         if attrs.key?("cache")
-          parsed = parse_boolean(attrs["cache"])
+          parsed = parse_boolean(attrs["cache"], "cache")
           return !parsed unless parsed.nil?
         end
 
         if attrs.key?("nocache")
-          parsed = parse_boolean(attrs["nocache"])
+          parsed = parse_boolean(attrs["nocache"], "nocache")
           return parsed unless parsed.nil?
         end
 
-        doc_value = document && parse_boolean(document.attr("latexmath-cache"))
+        doc_value = document && parse_boolean(document.attr("latexmath-cache"), "latexmath-cache")
         return !doc_value unless doc_value.nil?
 
         false
@@ -321,13 +321,13 @@ module Asciidoctor
 
       def infer_keep_artifacts(attrs, options)
         if attrs.key?("keep-artifacts")
-          parsed = parse_boolean(attrs["keep-artifacts"])
+          parsed = parse_boolean(attrs["keep-artifacts"], "keep-artifacts")
           return parsed unless parsed.nil?
         end
 
         return true if options.include?("keep-artifacts")
 
-        doc_value = document && parse_boolean(document.attr("latexmath-keep-artifacts"))
+        doc_value = document && parse_boolean(document.attr("latexmath-keep-artifacts"), "latexmath-keep-artifacts")
         doc_value || false
       end
 
@@ -393,10 +393,10 @@ module Asciidoctor
       end
 
       def normalize_text(text)
-        text.to_s.sub(/^\uFEFF/, "")
+        text.to_s.delete_prefix("\uFEFF")
       end
 
-      def parse_boolean(value)
+      def parse_boolean(value, subject = nil)
         return value if value == true || value == false
         return nil if value.nil?
 
@@ -405,8 +405,10 @@ module Asciidoctor
         return true if string.empty?
         return true if %w[true yes on 1].include?(normalized)
         return false if %w[false no off 0].include?(normalized)
+        return nil unless subject
 
-        nil
+        raise_unsupported_attribute(subject, value, supported: %w[true false yes no on off 1 0],
+          hint: "set #{subject} to true or false")
       end
 
       def fetch_attribute_value(attrs, element_key, document_key)

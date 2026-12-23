@@ -39,6 +39,8 @@ jobs:
           texlive-fonts-recommended texlive-latex-extra
           dvisvgm mupdf-tools pdf2svg poppler-utils
           imagemagick ghostscript fd-find
+      - name: Verify the Ubuntu fd executable
+        run: fdfind --version
       - name: Verify the merge
         env:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet

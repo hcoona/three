@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preserve interior U+FEFF in multiline formula and preamble identity.
+  Only the initial BOM is ignored. Rebuild affected documents and
+  images together; the old key could select the wrong formula.
+- Reject invalid effective cache or retention booleans with an
+  actionable message instead of silently using the default.
 - Respect positional block formats and report invalid values before
   rendering. Warn when changing a target's existing extension.
 - Keep the intermediate PDF on successful debug renders, including
@@ -23,9 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On nonzero exit, keep the command and distinct, escaped streams in
   the error placeholder and identify retained logs when available.
 
-These repairs implement existing interfaces (P2, P3 and P5). The stage
-order and cache key have not changed. They are patch-level fixes under
-P4, not a release or a claim of version continuity.
+These are patch-level repairs to existing interfaces (P2–P5). The stage
+order and key fields have not changed. The 3.0.1 development version
+keeps ambiguous 3.0.0 entries cold without deleting them. This is not
+a release or a claim of version continuity.
 
 ## [3.0.0]
 

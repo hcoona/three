@@ -2,10 +2,35 @@
 
 require_relative "../support/gem_build"
 
+# The package group can run anywhere in the suite. Keep the original
+# through later groups, the suite hooks and normal reporter shutdown.
+suite_build = nil
+RSpec.configure do |config|
+  config.before(:suite) do
+    directory = Dir.mktmpdir("latexmath-package-")
+    owner = Process.pid
+    at_exit do
+      next unless Process.pid == owner
+
+      begin
+        suite_build&.record("final", {"invocation" => ENV["CI_RSPEC_ID"]})
+      ensure
+        suite_build&.close
+        FileUtils.remove_entry_secure(directory) unless ENV["CI_RSPEC_SESSION"]
+      end
+    end
+    suite_build = SpecSupport::GemBuild.new(directory)
+  end
+
+  config.append_after(:suite) do
+    suite_build&.record("suite", {"invocation" => ENV["CI_RSPEC_ID"]})
+  end
+end
+
 RSpec.describe "Original Ruby package" do
   before(:context) do
-    @directory = Dir.mktmpdir("latexmath-package-")
-    @build = SpecSupport::GemBuild.new(@directory)
+    @build = suite_build
+    @build.verify
   end
 
   around do |example|
@@ -19,8 +44,6 @@ RSpec.describe "Original Ruby package" do
 
   after(:context) do
     @build&.verify
-  ensure
-    FileUtils.remove_entry_secure(@directory) if @directory && !ENV["CI_RSPEC_SESSION"]
   end
 
   it "reproduces the original gem at the committed epoch" do

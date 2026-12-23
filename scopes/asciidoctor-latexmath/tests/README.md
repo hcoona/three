@@ -6,6 +6,10 @@ and the [runner packages](../../../.github/workflows/ci.yml). Use the
 locked Ruby 4 toolchain, native extension build tools, the .NET SDK and
 NBGV, and real pdflatex, standalone, fonts, dvisvgm with PDF support and
 mutool. The runtime bundle includes logger for Asciidoctor 2.0.26.
+Runner preparation also checks Ubuntu's fd-find executable with
+`fdfind --version`. The old host step created a shell-local `fd`
+alias on some machines; the migrated suite and consumer do not invoke
+that alias. No user-home symlink is required.
 Do not change the shared Git configuration to accommodate
 [NBGV and linked worktrees](https://github.com/hcoona/three/issues/2548).
 
@@ -31,7 +35,8 @@ mise exec -- bundle exec rspec
 The default [spec helper](spec_helper.rb) uses a fake command runner.
 Do not treat the performance smoke or those renderings as evidence
 of real installed tool support. The [original-gem examples](integration/package_spec.rb)
-build without publishing, isolate each working directory and run the
+share one sealed build through suite completion and normal Ruby exit,
+without publishing. They isolate each working directory and run the
 [installed consumer](fixtures/consumer.rb) in a separate Ruby process.
 Also keep [compiler launch](integration/compiler_launch_spec.rb),
 [timeout](integration/security_and_timeout_spec.rb) and checkout isolation

@@ -2,7 +2,7 @@
 
 ## GEM-001
 
-Refines [GEM-001](../03-requirements/package.md#gem-001) via [GemBuild](../../tests/support/gem_build.rb): compare the version to Git via NBGV, seal the build and compare its bytes with the separate [fixed-epoch reproduction](../../Rakefile).
+Refines [GEM-001](../03-requirements/package.md#gem-001) via [GemBuild](../../tests/support/gem_build.rb): compare the version to Git via NBGV, seal the build and compare its bytes with the separate [fixed-epoch reproduction](../../Rakefile). Recheck the original at [suite completion and normal process exit](../../tests/integration/package_spec.rb) even if the package group has already passed.
 TLA+: [Build](../../specs/GemDelivery.tla) → [Exact](../../verification/GemDelivery.cfg)
 
 ## GEM-002

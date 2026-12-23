@@ -63,7 +63,14 @@ FAULTS = {
         "LastWord",
     ],
     "StageOracle": ["StageRenew", "StageContinue", "StageLeak", "StageDiscard"],
-    "GemDelivery": ["FromObserved", "AllowSource", "AcceptCopy"],
+    "GemDelivery": [
+        "FromObserved",
+        "AllowSource",
+        "AcceptCopy",
+        "GroupOnly",
+        "SuiteOnly",
+        "ExitOnly",
+    ],
     "LogOracle": ["CountError", "CarryStats", "RepeatTools"],
     "AssetOracle": [
         "UseSourceDirectory",
@@ -122,7 +129,7 @@ def test_render_model(
         ("StageOracle", 104, "stages", 43),
         ("AssetOracle", 120, "assets", 24),
         ("LogOracle", 135, "logs", 25),
-        ("GemDelivery", 56, "", 0),
+        ("GemDelivery", 106, "", 0),
     ],
 )
 def test_product_oracle(

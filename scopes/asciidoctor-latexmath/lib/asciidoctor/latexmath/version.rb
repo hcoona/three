@@ -11,7 +11,7 @@ module Asciidoctor
     # Resolves the installed or source-tree gem version and normalizes SemVer2 strings.
     module Version
       GEM_NAME = "asciidoctor-latexmath"
-      STATIC_VERSION = "3.0.0"
+      STATIC_VERSION = "3.0.1"
 
       module_function
 

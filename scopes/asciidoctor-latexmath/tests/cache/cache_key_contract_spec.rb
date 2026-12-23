@@ -63,17 +63,22 @@ end
 
 RSpec.describe Asciidoctor::Latexmath::Cache::DiskCache do
   it "responds to fetch, store, and with_lock" do
-    disk_cache = described_class.new("/tmp/cache")
+    within_tmpdir do |dir|
+      disk_cache = described_class.new(dir.join("cache"))
 
-    expect(disk_cache).to respond_to(:fetch)
-    expect(disk_cache).to respond_to(:store)
-    expect(disk_cache).to respond_to(:with_lock)
+      expect(disk_cache).to respond_to(:fetch)
+      expect(disk_cache).to respond_to(:store)
+      expect(disk_cache).to respond_to(:with_lock)
+    end
   end
 
   it "performs operations atomically via with_lock" do
-    disk_cache = described_class.new("/tmp/cache")
+    within_tmpdir do |dir|
+      disk_cache = described_class.new(dir.join("cache"))
 
-    expect { |blk| disk_cache.with_lock("digest", &blk) }
-      .to yield_control
+      expect { |blk| disk_cache.with_lock("digest", &blk) }
+        .to yield_control
+      expect(dir.join("cache/digest.lock")).to be_file
+    end
   end
 end

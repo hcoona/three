@@ -32,7 +32,7 @@ Predicate: Given a fixed attribute map, the effective request must match precede
 
 ## FR-007
 
-Refines [FR-007](../03-requirements/rendering.md#fr-007) via [infer_nocache](../../lib/asciidoctor/latexmath/attribute_resolver.rb): A nocache option must suppress lookup and storage despite cache=true. Check [debug delivery on bypass](../../tests/integration/render_input_spec.rb) independently.
+Refines [FR-007](../03-requirements/rendering.md#fr-007) via [infer_nocache](../../lib/asciidoctor/latexmath/attribute_resolver.rb): A nocache option must suppress lookup and storage despite cache=true. Check [switch precedence](../../tests/integration/effective_values_spec.rb) and [debug delivery on bypass](../../tests/integration/render_input_spec.rb) independently.
 TLA+: [StartBypass](../../specs/CacheProtocol.tla) → [CacheSafety](../../verification/CacheProtocolBypass.cfg)
 
 ## FR-008
@@ -52,7 +52,7 @@ TLA+: [TargetStem](../../specs/RenderDecisions.tla) → [TargetStemCompatibility
 
 ## FR-011
 
-Refines [FR-011](../03-requirements/rendering.md#fr-011) via [digest](../../lib/asciidoctor/latexmath/cache/cache_key.rb): Compare equivalent tokens, distinct families and [argument boundaries](../../tests/cache/cache_key_contract_spec.rb). Check the independently computed disk key in [the consumer](../../tests/support/recovery.rb).
+Refines [FR-011](../03-requirements/rendering.md#fr-011) via [digest](../../lib/asciidoctor/latexmath/cache/cache_key.rb): Compare equivalent tokens, distinct families and [argument boundaries](../../tests/cache/cache_key_contract_spec.rb). Check the independently computed disk key in [the consumer](../../tests/support/recovery.rb) and separation from an ambiguous [3.0.0 cache entry](../../tests/integration/effective_values_spec.rb).
 TLA+: [CacheKey](../../specs/RenderDecisions.tla) → [KeyMatchesCompatibility](../../verification/RenderDecisionsCheck.cfg)
 
 ## FR-013
@@ -82,7 +82,7 @@ Predicate: Density is a per-request integer range for PNG, not a parameter of ot
 
 ## FR-019
 
-Refines [FR-019](../03-requirements/rendering.md#fr-019) via [infer_format](../../lib/asciidoctor/latexmath/attribute_resolver.rb): Exercise invalid engine and format before execution. Check [invalid attribute values](../../tests/integration/unsupported_attribute_values_spec.rb), their remedies and absence of output.
+Refines [FR-019](../03-requirements/rendering.md#fr-019) via [infer_format](../../lib/asciidoctor/latexmath/attribute_resolver.rb): Exercise invalid engine and format before execution. Check [invalid attribute values](../../tests/integration/unsupported_attribute_values_spec.rb), [effective booleans](../../tests/integration/effective_values_spec.rb), their remedies and absence of output.
 Predicate: The precondition for creating a request is local. Expect a typed error, not a later failure with a nil request.
 
 ## FR-020
@@ -132,7 +132,7 @@ TLA+: [CacheKey](../../specs/RenderDecisions.tla) → [KeyMatchesCompatibility](
 
 ## FR-029
 
-Refines [FR-029](../03-requirements/rendering.md#fr-029) via [normalize_text](../../lib/asciidoctor/latexmath/attribute_resolver.rb): Compare distinct code-point sequences on first render and reuse.
+Refines [FR-029](../03-requirements/rendering.md#fr-029) via [normalize_text](../../lib/asciidoctor/latexmath/attribute_resolver.rb): Compare distinct code-point sequences on first render and reuse. Check [multiline content and preamble](../../tests/integration/effective_values_spec.rb) in both orders and compare generated source to the prefix rule.
 Predicate: After leading BOM removal, identity preserves the supplied code points. The mapping must not depend on which sequence appeared first.
 
 ## FR-030
@@ -182,7 +182,7 @@ TLA+: [CompleteRequest](../../specs/OutputProjection.tla) → [MixedTargetsFollo
 
 ## FR-041
 
-Refines [FR-041](../03-requirements/rendering.md#fr-041) via [within_tmpdir](../../tests/spec_helper.rb): Render both forms within a block-scoped directory. Check that a seeded checkout image survives and that the [native clone](../../../../repo/scripts/ruby.py) stays clean, including ignored paths.
+Refines [FR-041](../03-requirements/rendering.md#fr-041) via [within_tmpdir](../../tests/spec_helper.rb): Run the [disk cache examples](../../tests/cache/cache_key_contract_spec.rb) in separate private roots. Render both forms within a block-scoped directory. Check that a seeded checkout image survives and that the [native clone](../../../../repo/scripts/ruby.py) stays clean, including ignored paths.
 Predicate: The before and after checkout inventories must agree for every example run, independent of example order. Review scoped restoration as well as the final inventory.
 
 ## FR-042

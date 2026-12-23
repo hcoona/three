@@ -59,7 +59,8 @@ separately from the host's parsing limitation in
 ## FR-007
 
 A nocache option wins over element cache settings, then document cache
-settings. Disabled means neither read nor write reusable entries.
+settings. Validate the winning setting, not shadowed values.
+Disabled means neither read nor write reusable entries.
 Keep-artifacts controls diagnostic files independently.
 
 ## FR-008
@@ -183,7 +184,8 @@ reuse of cache entries or overwriting an earlier live reference.
 
 ## FR-029
 
-Retain distinct Unicode sequences. Do not normalize equivalent-looking
+Remove only one initial BOM for identity. Preserve an interior U+FEFF
+even at a later line start. Do not normalize equivalent-looking
 code points together. Warm lookup must reproduce their selected assets.
 
 ## FR-030
@@ -246,6 +248,7 @@ Repeated equivalent claims are not conflicts.
 Give integration examples isolated temporary paths, restore scoped
 environment and runner changes, and require no personal home or cache.
 Do not overwrite the checkout's images or leave test results there.
+Cache and lock examples must not use a shared absolute directory.
 
 ## FR-042
 
