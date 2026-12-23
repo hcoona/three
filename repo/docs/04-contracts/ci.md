@@ -36,6 +36,7 @@ establish a failure and leave the tests it prevented uncovered.
 | [Plan](../../../scopes/eng/docs/04-contracts/planning.md) | Match the exact request, selected executable, admitted trace, change paths and full discovery inputs. Keep the [actual native expansions](../05-design/planning.md) with the report. |
 | Message | The source commit ID, its complete message and the candidate's [`commit-msg` result](../01-governance/repository-checks.md#commit-messages). A hook exemption requires the hook to have evaluated that message. |
 | Repository tests and models | The full pytest selection for each suite and its completed cases, qualified by project and interpreter environment. Include [physical assignments and session closure](../05-design/pytest.md), as well as parameter identities, especially the [TLC configurations](../../tests/test_ownership.py). |
+| Ruby gems | [Native suite](../05-design/ruby.md) for each project, including the evaluated name, toolchain, frozen dependencies, style coverage, preselected examples, actual attendance and outcomes. |
 | Native tests | [Locked .NET builds](../../tests/README.md#native-net-suites) with [target receipts](../05-design/dotnet.md#transfer-and-closure) and any [pnpm workspace](../../tests/README.md#nodejs-workspaces), including each project, its selected cases, outcomes, process exits and [Node failure evidence](../05-design/node.md#diagnostic-projection). |
 
 A whole-suite runner can establish coverage directly when its evidence

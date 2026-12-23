@@ -15,6 +15,7 @@ STEPS = {
     "isolated",
     "dotnet",
     "node",
+    "ruby",
     "review",
 }
 

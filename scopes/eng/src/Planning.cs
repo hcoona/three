@@ -41,7 +41,8 @@ internal sealed record BaseSnapshot(JsonElement Data, string Sha256)
 }
 
 internal sealed record Discovery(string[] PytestModules, string[] PytestManifests, string[] Configurations,
-    string[] DotnetProjects, string[] DotnetSources, string[] NodeTests, bool NodeWorkspace);
+    string[] DotnetProjects, string[] DotnetSources, string[] NodeTests, bool NodeWorkspace,
+    string[] RubyProjects, string[] RubyTests);
 
 internal sealed partial record VerificationPlan(string Coverage, Dictionary<string, string> Steps, Discovery Inputs)
 {
@@ -63,7 +64,9 @@ internal sealed partial record VerificationPlan(string Coverage, Dictionary<stri
             Select(p => p.Name == "pyproject.toml" && p.Parent.Name == "tests"),
             Select(p => p.Name.EndsWith(".cfg", StringComparison.Ordinal) && p.Parent.Name == "verification"),
             Select(p => Native(p, ".csproj")), Select(p => Native(p, ".cs")),
-            Select(p => NodeTest().IsMatch(p.Name)), files.Contains("pnpm-workspace.yaml"));
+            Select(p => NodeTest().IsMatch(p.Name)), files.Contains("pnpm-workspace.yaml"),
+            Select(p => p.Name.EndsWith(".gemspec", StringComparison.OrdinalIgnoreCase)),
+            Select(p => p.Name.EndsWith("_spec.rb", StringComparison.OrdinalIgnoreCase)));
         return new("full", FullSteps(), inputs);
     }
 
@@ -77,6 +80,7 @@ internal sealed partial record VerificationPlan(string Coverage, Dictionary<stri
         ["isolated"] = "Resolve test projects and run every isolated pytest environment with its own lock.",
         ["dotnet"] = "Restore all test-tree projects; build every framework and discover cases on test targets.",
         ["node"] = "When present, resolve every runtime, workspace member, declared step and Vitest case.",
+        ["ruby"] = "For each gem, require its frozen bundle, StandardRB inputs and executed RSpec examples.",
         ["review"] = "Inspect the full diff, earlier obligations and consumer evidence; retain manual work.",
     };
 }

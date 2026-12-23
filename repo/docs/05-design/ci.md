@@ -46,6 +46,7 @@ share a filename.
 | Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
 | Repository and models | Collect pytest node IDs before execution. In the shared environment, partition by the `tlc` marker and run both selections. A separately locked test project has its own unfiltered selection. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
 | Native: Node.js | For a root pnpm workspace or conventional Node test files, [check the exact committed tree](../../scripts/node.py) in a fresh clone. Include the locked install, selected member commands and any discovered Vitest cases. |
+| Native: Ruby | After the other suites, check each [gem and its RSpec session](ruby.md) in an independent clone. |
 | Native: .NET | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
 
 Keep the Node version in each result. Select and verify the project's
@@ -292,6 +293,8 @@ Compare `request` with the live parents, candidate and attempt. Check
 suite key. Python case IDs include the phase. Do not count phases or
 runtime subtests as additional selected cases. `subtests` records counts
 of child reports by suite, parent phase and outcome, not parameter values.
+For a gem inspect [rubyExecutions](ruby.md), the RSpec IDs and the
+style, discovery, installation, supervisor and native exits.
 For .NET inspect [dotnetSetup and dotnetExecutions](dotnet.md#transfer-and-closure).
 For a Node workspace inspect [nodeSetup, nodeExecutions and
 nodeDiagnostics](node.md#reading-a-report). Both the native command
@@ -311,7 +314,9 @@ A change to `mise.lock` alone can replace hk. Include that file,
 `uv.lock`, `pnpm-lock.yaml`, `apm.lock.yaml` and NuGet's
 `packages.lock.json` and `packages.<project>.lock.json` at any depth.
 Flag the workspace and resolution inputs `pnpm-workspace.yaml`,
-`nuget.config` and `dotnet-tools.json` too. Match names without running
+`nuget.config` and `dotnet-tools.json` too. Include Ruby gemspecs, Gemfile
+and lock, Rakefile, `.bundle/config`, `.standard.yml`, `.rspec` and
+`.rspec-local`. Match names without running
 a resolver; review custom paths in the full diff. Also inspect [pending paths](../../../scopes/eng/docs/04-contracts/planning.md#reading-the-answer)
 for staged edits that cancel out in the working tree. For
 C# projects, build inputs and catalog changes, follow the MSBuild

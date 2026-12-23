@@ -26,6 +26,7 @@
 | Register a project with its owner | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
 | Check a pytest worker's completion | [Execution and evidence](05-design/pytest.md) and [attempt records](05-design/ci.md#case-evidence) |
 | Inspect a pnpm step or failed Vitest assertion | [Node execution and diagnostics](05-design/node.md) |
+| Check actual RSpec execution, not just discovery | [Ruby evidence](05-design/ruby.md) and [native prerequisites](../tests/README.md#ruby-gems) |
 | Match a .NET test result to its inner build | [Target selection and handoff](05-design/dotnet.md) |
 | Check outstanding work before an agent stops | [Local status](../../scopes/eng/docs/04-contracts/completion.md) and [lifecycle events](04-contracts/agent-feedback.md) |
 | Decide whether one full job passed | [Automated assessment](05-design/assessment.md) and [the evidence order](../../scopes/eng/docs/04-contracts/assessment.md) |
@@ -64,4 +65,5 @@
 - repository: [PLATFORM-011](06-acceptance/engineering-platform.md#platform-011) — [test_feedback_oracle](../tests/test_agent_feedback.py)
 - repository: [PLATFORM-012](06-acceptance/engineering-platform.md#platform-012) — [test_configuration_binding](../tests/test_tlc_inputs.py)
 - repository: [PLATFORM-013](06-acceptance/engineering-platform.md#platform-013) — [test_window_oracle](../tests/test_native_window.py)
+- repository: [PLATFORM-014](06-acceptance/engineering-platform.md#platform-014) — [test_ruby_delivery](../tests/test_ruby.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

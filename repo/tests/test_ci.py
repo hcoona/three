@@ -704,6 +704,13 @@ def test_review_shows_locked_inputs(git_worktree: Path) -> None:
         "scopes/Orders/src/packages.lock.json",
         "scopes/Orders/src/packages.Orders.Data.lock.json",
         "scopes/Orders/tests/uv.lock",
+        "scopes/Clock/Gemfile",
+        "scopes/Clock/Gemfile.lock",
+        "scopes/Clock/Rakefile",
+        "scopes/Clock/clock.gemspec",
+        "scopes/Clock/.bundle/config",
+        "scopes/Clock/.rspec",
+        "scopes/Clock/.standard.yml",
     ]
     for name in [*others, "order.lock"]:
         path = root / name

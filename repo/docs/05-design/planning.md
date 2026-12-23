@@ -42,6 +42,9 @@ selections determine execution.
   Discover case IDs before execution. Never let a union of compiled
   inputs stand in for one framework's work. Match [both exits and
   the TRX](dotnet.md#transfer-and-closure) to that target.
+- For [Ruby](ruby.md), start from all gemspecs and conventional spec files.
+  Keep the whole native listing and one order per gem; a dry run may
+  select examples but cannot supply their execution evidence.
 - For Node, compare the selected runtime list with the job tool inventory.
   Each version needs a frozen workspace and pnpm's own member list.
   Record every member's applicable command set before dispatch, including

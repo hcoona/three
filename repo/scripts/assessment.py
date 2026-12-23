@@ -92,6 +92,7 @@ class Ledger:
                 ("nodeSetup", "nodeExecutions", "nodeDiagnostics", "nodeTitles"),
                 ("members", "commands", "nodeVersions"),
             ),
+            "ruby": (("rubyExecutions",), ()),
             "links": (("requirements",), ()),
         }[stage]
         current = job.observations({})

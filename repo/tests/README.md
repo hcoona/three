@@ -179,6 +179,26 @@ For a local record add `--report /fresh/external/path.json` to
 establish a full merge verdict. The [process doubles](../../scopes/eng/tests/test_node_execution.py)
 need no installed Node. Only adopting a workspace requires those tools.
 
+## Ruby gems
+
+When adopting a gem, select and lock Ruby with mise. Use a single
+[primary gemspec](../../scopes/eng/docs/04-contracts/project-inspection.md#ruby-gems)
+in the component root with `Gemfile`, `Gemfile.lock` and Bundler 4,
+RSpec 3 and StandardRB. Put examples under `tests/` in `*_spec.rb` files.
+For example, use `--default-path tests` and `--require spec_helper` in
+`.rspec`. Keep all examples enabled and put outputs in temporary storage,
+not even ignored checkout paths. Do not rely on a global bundle or user
+options. Provide any external tools needed by the actual delivery tests.
+
+In a disposable, trusted checkout use the project's frozen bundle and
+`bundle exec standardrb` and `bundle exec rspec` from the component.
+The [full job](../docs/05-design/ruby.md) additionally checks actual
+file and example coverage, with native [RSpec hooks](ci_rspec.rb).
+Use a unique leaf description for each indexed witness in its file.
+Require package build, content and isolated consumer observations
+separately when applicable; a loaded source module cannot establish
+that a gem was delivered.
+
 ## Whole-attempt coverage
 
 [Assessment](../docs/05-design/assessment.md) joins the original

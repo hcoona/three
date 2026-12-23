@@ -32,6 +32,7 @@ internal sealed partial class Assessment
         PythonBatches();
         TestTargets();
         MemberCommands();
+        RubySuites();
         foreach (var extra in order.Deliveries.Keys.Except(plan.Processes))
         {
             Check("delivery").Gaps.Add(extra + " unexpected receipt");

@@ -33,6 +33,7 @@ still carry useful findings.
 - app: [ENG-013](06-acceptance/assessment.md#eng-013) — [test_assessment_oracle](../tests/test_assessment.py)
 - app: [ENG-014](06-acceptance/pytest.md#eng-014) — [test_enrollment_oracle](../tests/test_enrollment.py)
 - app: [ENG-015](06-acceptance/completion.md#eng-015) — [test_completion_oracle](../tests/test_completion.py)
+- app: [ENG-016](06-acceptance/ruby.md#eng-016) — [test_ruby_oracle](../tests/test_ruby_execution.py)
 
 For a [verified scope view](04-contracts/scopes.md) use
 `eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
@@ -54,6 +55,10 @@ That operation does not evaluate the catalog or decide the whole job.
 
 For a committed pnpm workspace the [Node driver](../../../repo/docs/05-design/node.md)
 uses [execute node](04-contracts/node.md) for each selected member command.
+
+For a registered [Ruby gem](../../../repo/tests/README.md#ruby-gems)
+the [job](../../../repo/docs/05-design/ruby.md) uses [execute ruby](04-contracts/ruby.md)
+for the preselected RSpec suite.
 
 The [.NET driver](../../../repo/docs/05-design/dotnet.md) uses
 [execute dotnet](04-contracts/dotnet.md) for a discovered test assembly.
@@ -154,3 +159,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-013 · Assessment](03-requirements/assessment.md#eng-013) | [Attempt verdict](../verification/README.md#assessment) | [Decision](05-design/assessment.md) → [case and process probes](../tests/test_assessment.py) | [Complete evidence](06-acceptance/assessment.md#eng-013) |
 | [ENG-014 · Model enrollment](03-requirements/pytest.md#eng-014) | [Gate](../verification/README.md#model-enrollment) | [Admission](05-design/pytest.md#admission-refinement) → [orders](../tests/test_enrollment.py) | [Authorization](06-acceptance/pytest.md#eng-014) |
 | [ENG-015 · Agent status](03-requirements/completion.md#eng-015) | [Current evidence](../verification/README.md#completion-feedback) | [Correlation](05-design/completion.md) → [CLI probes](../tests/test_completion.py) | [Completion feedback](06-acceptance/completion.md#eng-015) |
+| [ENG-016 · Ruby](03-requirements/ruby.md#eng-016) | [Suite](../specs/RubySuite.tla) | [Execution](../src/RubyExecution.cs) → [native observations](../tests/test_ruby_execution.py) | [Attendance and closure](06-acceptance/ruby.md#eng-016) |

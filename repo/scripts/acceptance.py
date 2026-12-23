@@ -32,6 +32,7 @@ REFINES = re.compile(
 MODEL = re.compile(r"TLA\+: \[(\w+)\]\(([^)]+\.tla)\) → \[(\w+)\]\(([^)]+\.cfg)\)")
 TEST_SUFFIXES = {
     ".py",
+    ".rb",
     ".cs",
     ".ts",
     ".js",

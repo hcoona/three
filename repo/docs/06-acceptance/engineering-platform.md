@@ -351,3 +351,18 @@ commands, exits and retained artifacts. Measure elapsed time, actual
 overlap, CPU and memory on matched resources. Separate new tests from
 a schedule-only comparison. Local timing cannot establish the hosted
 budget.
+
+## PLATFORM-014
+
+Refines [PLATFORM-014](../03-requirements/engineering-platform.md#platform-014) via [verify](../../scripts/ruby.py): bind the listing before the [RSpec launch](../../../scopes/eng/src/RubyExecution.cs), then reconcile the native files, linked witnesses, attendance, outcomes and exits at [assessment](../../../scopes/eng/src/RubyEvidence.cs).
+TLA+: [Seal](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verification/PlanOracle.cfg)
+
+[Exercise the handoff](../../tests/test_ruby.py) with no Ruby work, a
+loose spec, an omitted style target, a failed install, a reused slot,
+an ignored output left behind, and an installed consumer removed while
+a sibling still passes. Require a gap for changed descriptions and
+missing, duplicate or late identities. Preserve a failed example
+beside a malformed summary. Compare [actual execution and dry-run](../../../scopes/eng/docs/06-acceptance/ruby.md#eng-016).
+When adopting a gem, check a real bundle, a filtered subset that still
+covers every file, and the built and installed package against that
+owner's independent acceptance routes.

@@ -1,0 +1,119 @@
+"""Controlled Ruby/Bundler peer. This file only executes in a disposable Git fixture."""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+program = Path(__file__)
+fault = program.with_name("profile").read_text()
+args = sys.argv[1:]
+assert os.environ["GEM_HOME"] == os.environ["GEM_PATH"]
+assert os.environ["BUNDLE_FROZEN"] == "1" and "SPEC_OPTS" not in os.environ
+assert os.environ["BUNDLE_GEMFILE"] == str(Path.cwd() / "Gemfile")
+if args == ["--version"]:
+    print("ruby 4.0.10 (fixture)")
+    sys.exit(0)
+assert args[0] == str(program.with_name("bundle"))
+if args[1:] == ["--version"]:
+    if fault == "launch" and (Path(os.environ["TMPDIR"]) / "selection.json").exists():
+        program.chmod(0o600)
+    print("4.0.20")
+    sys.exit(0)
+assert args[1] == "_4.0.20_"
+if args[2] == "install":
+    sys.exit(1 if fault == "install" else 0)
+
+assert args[2] == "exec"
+target = Path(args[-1])
+assert args[-4:-1] == ["--format", "json", "--out"]
+if args[3] == "standardrb":
+    sources = ["Gemfile", "price.gemspec", "tests/read_spec.rb", "lib.rb"]
+    if fault == "style":
+        sources.remove("lib.rb")
+    output = {
+        "metadata": {"ruby_version": "4.0.10"},
+        "files": [{"path": src, "offenses": []} for src in sources],
+        "summary": {
+            "offense_count": 0,
+            "inspected_file_count": len(sources),
+            "target_file_count": len(sources),
+        },
+    }
+    target.write_text(json.dumps(output))
+    sys.exit(0)
+assert args[3] == "rspec"
+listing = args[4] == "--dry-run"
+file = "./tests/read_spec.rb"
+ids = [file + "[1:1]", file + "[1:2]"]
+examples = [
+    dict(
+        id=item,
+        file_path=file,
+        line_number=n + 1,
+        description=title,
+        full_description="Price " + title,
+        status="passed",
+    )
+    for n, (item, title) in enumerate(zip(ids, ["reads", "uses the installed gem"], strict=True))
+]
+failed = pending = outside = 0
+if fault == "remove":
+    examples.pop()
+    ids.pop()
+if not listing:
+    assert (
+        args[4] == "--require"
+        and Path(args[5]).name == "ci_rspec.rb"
+        and Path(args[5]).is_file()
+    )
+    with program.with_name("starts").open("a") as stream:
+        print(os.environ["CI_RSPEC_ID"], file=stream)
+    if fault in ("both", "missing"):
+        sys.exit(int(fault == "both"))
+    if fault in ("failure", "lost", "bad-count"):
+        examples[0]["status"] = "failed"
+        failed = 1
+    if fault == "pending":
+        examples[1]["status"] = "pending"
+        pending = 1
+    if fault == "outside":
+        outside = 1
+    if fault == "title":
+        examples[0]["description"] = "changed"
+    if fault == "drop":
+        examples.pop()
+    if fault == "same-count":
+        examples[1] = examples[0]
+    if fault != "dry":
+        attendance = list(reversed(ids))
+        if fault == "partial":
+            attendance.pop()
+        if fault == "repeat":
+            attendance.append(ids[0])
+        record = dict(
+            invocation=os.environ["CI_RSPEC_ID"] if fault != "ticket" else "old",
+            name="different" if fault == "name" else "price",
+            project=os.environ["CI_RSPEC_PROJECT"],
+            frozen=True,
+            unfiltered=fault != "filtered",
+            ruby="4.0.10",
+            rspec="3.13.7",
+            standard="1.57.0",
+            bundler="4.0.20",
+            locked="4.0.20",
+            gemfile=os.environ["BUNDLE_GEMFILE"],
+            cases=attendance,
+        )
+        Path(os.environ["CI_RSPEC_SESSION"]).write_text(json.dumps(record))
+    examples.reverse()
+summary = dict(
+    example_count=0 if fault == "bad-count" and not listing else len(examples),
+    failure_count=failed,
+    pending_count=pending,
+    errors_outside_of_examples_count=outside,
+)
+target.write_text(json.dumps(dict(examples=examples, summary=summary)))
+sys.exit(
+    137 if not listing and fault == "interrupted" else int(bool(failed or outside))
+)

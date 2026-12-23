@@ -50,6 +50,7 @@ run may supply evidence for several checks.
 | Behavioral models | The [TLC suite](../../verification/README.md#run-from-the-repository-root), including the expected violations in deliberately faulty variants. |
 | Isolated Python tests | Each [owner-local pytest project](../../tests/README.md#isolated-python-projects) needs a separate locked run. A result from the shared environment cannot fill a missing case. |
 | Native Node.js checks (when applicable) | Verify the [pnpm workspace](../../tests/README.md#nodejs-workspaces), its member checks and every selected Vitest case. Unselected test files leave a gap even when no workspace remains. |
+| Native Ruby checks (when applicable) | [Frozen bundle, StandardRB and RSpec](../../tests/README.md#ruby-gems) for each gem. Require actual example attendance. |
 | Native .NET tests | The [locked builds and selected native suites](../../tests/README.md#native-net-suites), including the [CLI suite](../../../scopes/eng/tests/README.md). Account for every selected test target separately. |
 
 For a PR, check the messages of commits reachable from the proposed head

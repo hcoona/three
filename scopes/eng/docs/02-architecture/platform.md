@@ -54,7 +54,8 @@ logic to a shell, a workflow environment or a test framework.
 The job uses [full assessment](../05-design/assessment.md) after collection.
 [Native expansion](../../../../repo/docs/05-design/planning.md),
 execution outside [pytest batches](../05-design/pytest.md),
-[Node member steps](../05-design/node.md) and [.NET test targets](../05-design/dotnet.md), and publication
+[Node member steps](../05-design/node.md), [.NET test targets](../05-design/dotnet.md)
+and [RSpec suites](../04-contracts/ruby.md), and publication
 remain with the existing job. These responsibilities
 are not new packages or projects. Use existing Git, Pkl and native
 interfaces. Split a component only for an independent consumer contract.

@@ -237,3 +237,19 @@ beside a lost reply. Finish collecting all stages before linking
 evidence for the one automated decision. Compare [actual coverage
 and cost](../06-acceptance/engineering-platform.md#platform-013)
 before attributing savings to a schedule.
+
+## PLATFORM-014
+
+For a checkout adopting Ruby gems, a reviewer needs the actual
+[unfiltered suite and toolchain](../../../scopes/eng/docs/03-requirements/ruby.md#eng-016)
+for each gem. This applies [full CI evidence](ci.md#ci-001) and
+[project registration](groups.md#group-005) to a new native profile.
+The constructor convention, StandardRB and RSpec handoff are engineering
+choices, not broader support or publishing commitments.
+
+Require a frozen bundle, complete style check and preselected examples
+in fresh state. A passing native list cannot prove execution. Keep
+each project's real consumer obligations distinct from file coverage.
+Reject a lost witness even when every remaining example passes. Do not
+require Ruby to inspect a declaration or to verify a checkout without
+Ruby work. See [the controls](../06-acceptance/engineering-platform.md#platform-014).

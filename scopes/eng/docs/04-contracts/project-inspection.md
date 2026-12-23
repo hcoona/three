@@ -80,6 +80,34 @@ and verified deployments supply no bundle evidence. Check relevant copies
 even when an authored primitive is already known. An unreadable directory
 or disputed copy leaves the evidence unresolved regardless of file order.
 
+## Ruby gems
+
+[Loading a gemspec](https://github.com/ruby/rubygems/blob/v4.0.20/lib/rubygems/specification.rb)
+evaluates Ruby code. Do not load it during discovery. Accept the following
+bounded declaration, not a search for a name assignment in arbitrary Ruby:
+
+```ruby
+require_relative "build/package"
+
+Gem::Specification.new("Clock-Tools", &Package.method(:configure))
+```
+
+Use a lowercase `.gemspec` suffix, double quotes, column-one statements
+and the spelling shown. Either the local import or the configurator
+argument can be absent. Use simple relative import segments (ASCII
+letters, digits, underscore and hyphen), a single constant receiver and
+a lowercase method identifier. Empty lines and column-one comments are
+not statements. Require a literal constructor name using ASCII letters,
+digits, periods, underscores or hyphens, with at least one letter and no
+leading punctuation. Preserve case. No interpolation, extra statements
+or implicit ID from the path. Outside the profile, report uncertainty
+rather than executing code or clearing a possible competing claim.
+
+The constructor supplies the declared ID. The [native run](ruby.md)
+must confirm the final RubyGems name, including any effect of a loaded
+configurator. This is not validation of arbitrary Ruby syntax, packaging
+or loadability. Use fixtures with an inert suffix such as `.gemspec.in`.
+
 ## Registration and diagnostics
 
 Match the registration by its exact file and typed owner. A component

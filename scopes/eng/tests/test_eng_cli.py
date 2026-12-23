@@ -369,6 +369,58 @@ def test_asset_root_cannot_claim_repository_suite(
     assert invoke(assembly, checkout, *SOURCE)["context"]["owner"]["id"] == "Orders"
 
 
+def test_gemspec_is_never_evaluated(assembly: Path, checkout: Path) -> None:
+    root = checkout
+    folder = root / "Author"
+    folder.mkdir()
+    manifest = folder / "client.gemspec"
+    declaration = (
+        '# frozen_string_literal: true\n\nrequire_relative "build/package"\n'
+        'Gem::Specification.new("Clock.Tools-3", &Package.method(:configure))\n'
+    )
+    manifest.write_text(declaration)
+    marker = folder / "build/package.rb"
+    marker.parent.mkdir()
+    marker.write_text('File.write("executed", "wrong")\n')
+    missing = run_eng(assembly, root, *VERIFY, status="failed")
+    assert [(d["code"], d["path"]) for d in missing["diagnostics"]] == [
+        ("unregistered-project", "Author/client.gemspec")
+    ]
+    catalog = root / "repo/repoCatalog.pkl"
+    catalog.write_text(
+        CATALOG.replace(
+            "components {",
+            'components {\n    ["Author"] { primaryProject = "client.gemspec" }',
+        )
+    )
+    result = run_eng(assembly, root, "context", str(manifest))["context"]
+    assert result["owner"]["id"] == "Clock.Tools-3"
+    assert result["project"] == {"path": "client.gemspec", "primary": True}
+    run_eng(assembly, root, *VERIFY)
+    assert not (root / "executed").exists() and not (folder / "executed").exists()
+
+    manifest.write_text('Gem::Specification.new("orders")\n')
+    duplicates = run_eng(assembly, root, *VERIFY, status="failed")
+    assert any(f["code"] == "identity-conflict" for f in duplicates["diagnostics"])
+    for body in (
+        'Gem::Specification.new("clock") if enabled\n',
+        'Gem::Specification.new("clock")\nGem::Specification.new("other")',
+        'Gem::Specification.new("#{name}")',
+        'Gem::Specification.new("02-2")',
+        'Gem::Specification.new("-unusable")',
+        "# " + declaration.splitlines()[-1],
+        "x = <<~END\n" + declaration + "END\n",
+    ):
+        manifest.write_text(body)
+        unresolved = run_eng(assembly, root, *VERIFY, status="incomplete")
+        assert any(
+            d.get("path") == "Author/client.gemspec" for d in unresolved["diagnostics"]
+        )
+    # A primary of unknown name may hide a conflict with an unrelated owner.
+    reply = run_eng(assembly, root, "context", "Orders/src/data", status="incomplete")
+    assert not reply.get("context", {}).get("owner")
+
+
 def test_repository_catalog(assembly: Path) -> None:
     assert run_eng(assembly, ROOT, *VERIFY) == {"status": "ok", "diagnostics": []}
     for test in Path(__file__).parent.glob("test_*.py"):

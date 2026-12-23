@@ -42,7 +42,8 @@ internal static partial class ProjectInspector
     {
         var name = path.Name;
         return name.Equals("pyproject.toml", comparison) || name.Equals("package.json", comparison)
-            || name.Equals("apm.yml", comparison) || name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
+            || name.Equals("apm.yml", comparison) || name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".gemspec", StringComparison.OrdinalIgnoreCase);
     }
 
     public static Inspection Inspect(RepoPath path, byte[] bytes, bool bundle = false,
@@ -55,6 +56,7 @@ internal static partial class ProjectInspector
                 "apm.yml" => Apm(path, Yaml(bytes), bundle),
                 "pyproject.toml" => Python(path, Decode(bytes)),
                 "package.json" => Node(path, bytes, readSupportingFile),
+                _ when path.Name.EndsWith(".gemspec", StringComparison.OrdinalIgnoreCase) => Ruby(path, Decode(bytes)),
                 _ when Candidate(path) => CSharp(path, bytes),
                 _ => Inspection.Failed(new("unsupported-format", $"No inspector for '{path.Value}'.", path.Value)),
             };
@@ -76,6 +78,34 @@ internal static partial class ProjectInspector
 
     private static Inspection Project(string? name, bool isTest = false) =>
         new(FileRole.Project, string.IsNullOrWhiteSpace(name) ? null : name, isTest);
+
+    // RubyGems evaluates gemspecs. Recognize the entire small declaration
+    // instead, never a fragment found in a string, a conditional or a comment.
+    [GeneratedRegex("""\Arequire_relative "(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+"\z""")]
+    private static partial Regex RubyImport();
+
+    [GeneratedRegex("""
+        \A Gem::Specification\.new\( "([A-Za-z0-9][A-Za-z0-9._-]*)"
+        (?: ,[ ]+ &[A-Z][A-Za-z0-9_]*\.method\(:[a-z_][a-z_0-9]*\) )? \) \z
+        """, RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex RubyConstructor();
+
+    private static Inspection Ruby(RepoPath path, string text)
+    {
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+            .Where(line => line != "" && !line.StartsWith('#')).ToArray();
+        if (path.Name.EndsWith(".gemspec", StringComparison.Ordinal)
+            && !text.Contains('\0') && (lines.Length == 1 || (lines.Length == 2 && RubyImport().IsMatch(lines[0]))))
+        {
+            var name = RubyConstructor().Match(lines[^1]).Groups[1].Value;
+            if (name.Any(char.IsAsciiLetter))
+            {
+                return Project(name);
+            }
+        }
+        return Inspection.Failed(new("unresolved-evidence",
+            $"Expected a literal Gem::Specification constructor in '{path.Value}'.", path.Value));
+    }
 
     private static Inspection CSharp(RepoPath path, byte[] bytes)
     {

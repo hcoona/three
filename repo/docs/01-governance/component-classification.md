@@ -34,6 +34,7 @@ at the revision under review.
 | C# / .NET | [`MSBuildProjectName`](https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-reserved-and-well-known-properties) of the primary project, derived from the project filename without its extension | `Clock.Core.csproj` → `Clock.Core` |
 | Python | [`[project].name`](https://packaging.python.org/en/latest/specifications/pyproject-toml/) in `pyproject.toml`, using the [normalized distribution name](https://packaging.python.org/en/latest/specifications/name-normalization/) | `Clock_Parser` → `clock-parser` |
 | Node.js | [`name`](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#name) in `package.json`, including the scope | `@example/clock` |
+| Ruby gem | Literal name in the [supported gemspec constructor](../../../scopes/eng/docs/04-contracts/project-inspection.md#ruby-gems); confirm with RubyGems in the native run | `Clock-Tools` |
 | Microsoft APM | Top-level [`name`](https://microsoft.github.io/apm/specs/openapm-v01/) in the authored package's `apm.yml` | `contract-review` |
 
 ### Reviewing an identity

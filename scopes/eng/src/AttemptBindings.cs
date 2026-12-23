@@ -344,6 +344,10 @@ internal sealed partial class Assessment
         {
             return NativeChecks(links, file, witness);
         }
+        if (file.EndsWith(".rb", StringComparison.Ordinal))
+        {
+            return RubyCheck(links, file, witness);
+        }
         if (!file.EndsWith(".py", StringComparison.Ordinal))
         {
             return NodeChecks(links, file, witness);

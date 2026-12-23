@@ -147,6 +147,10 @@ or unavailable prerequisite cannot supply a receipt. A failed native
 test process gives `dotnet-failed`; missing process or output evidence
 gives `dotnet-incomplete`. Preserve both when applicable.
 
+[Ruby suites](ruby.md) use `rubyExecution`. Keep `ruby-failed` for a
+nonzero RSpec exit alongside `ruby-incomplete` for lost delivery evidence.
+The receipt identifies the two outputs; it is not the assessment.
+
 ## Assessment
 
 For [assess](assessment.md) use `assessment`, not an execution receipt.

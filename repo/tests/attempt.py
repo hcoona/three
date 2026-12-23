@@ -23,7 +23,7 @@ CASE = "repo/tests/test_example.py::test_one"
 OTHER = "repo/tests/test_example.py::test_two"
 CONFIG = "repo/verification/Example.cfg"
 MODEL = "repo/tests/test_example.py::test_model"
-STAGES = ("scope", "python", "dotnet", "node", "links")
+STAGES = ("scope", "python", "dotnet", "node", "ruby", "links")
 DIGEST = "d" * 64
 
 
@@ -92,6 +92,8 @@ def sample(
         "pytestManifests": [PROJECT + "/pyproject.toml"],
         "nodeTests": [node_member + "/" + path for path in tests],
         "nodeWorkspace": True,
+        "rubyProjects": [],
+        "rubyTests": [],
     }
     tools = dict.fromkeys(
         ["python", "uv", "hk", "apm", "shfmt", "pkl", "github:tlaplus/tlaplus", "java"],

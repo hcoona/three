@@ -24,6 +24,7 @@ from . import (
     node,
     node_execution,
     pytest_execution,
+    ruby,
 )
 from .review import git, review_scope
 from .selection import Expansion, admit
@@ -57,6 +58,7 @@ class Verdict:
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     dotnet_setup: dict[str, dict] = field(default_factory=dict)
     dotnet_executions: dict[str, dict] = field(default_factory=dict)
+    ruby_executions: dict[str, dict] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     node_setup: dict[str, dict] = field(default_factory=dict)
     node_executions: dict[str, dict] = field(default_factory=dict)
@@ -183,6 +185,19 @@ class Verdict:
 
     def cases_for(self, file: str, name: str, missing: str) -> dict[str, list[str]]:
         checks: dict[str, list[str]] = {}
+        if file.endswith(".rb"):
+            for suite, record in self.ruby_executions.items():
+                order = record["order"]
+                member = Path(order["project"]).parent
+                matches = [
+                    row["id"]
+                    for row in order["examples"]
+                    if (member / row["file"]).as_posix() == file
+                    and row["description"] == name
+                ]
+                if len(matches) == 1 and matches[0] in self.outcomes.get(suite, {}):
+                    checks[suite] = matches
+            return checks
         if not file.endswith((".py", ".cs")):
             for version in self.node_versions:
                 # A member or a subdirectory of its suite may itself be named tests.
@@ -318,6 +333,8 @@ class Verdict:
                 nodeDiagnostics=self.node_diagnostics,
                 nodeTitles=self.node_titles,
             )
+        if self.ruby_executions:
+            result["rubyExecutions"] = self.ruby_executions
         if self.pytest_executions:
             result["pytestExecutions"] = self.pytest_executions
         if self.dotnet_setup or self.dotnet_executions:
@@ -617,6 +634,8 @@ def discovery_inputs(root: Path) -> dict:
             set(names(":(glob)**/tests/**/test_*.py"))
             | set(names(":(glob)**/tests/**/*_test.py"))
         ),
+        "rubyProjects": names(":(glob,icase)**/*.gemspec"),
+        "rubyTests": names(":(glob,icase)**/*_spec.rb"),
         "nodeWorkspace": (root / "pnpm-workspace.yaml").is_file(),
         "nodeTests": sorted(
             p.relative_to(root).as_posix() for p in node.test_files(root)
@@ -1228,6 +1247,10 @@ def check(
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
         collect_suites(root, work, verdict, selected, request)
+        with verdict.checking("Ruby projects"):
+            tool = (work / ENG_ENTRY, selected) if selected is not None else None
+            ruby.collect(root, work / "ruby", verdict, request, tool)
+        verdict.ledger.checkpoint(verdict, "ruby")
         with verdict.checking("requirement evidence"):
             verdict.bind()
         with verdict.checking("final checkout"):

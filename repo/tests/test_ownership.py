@@ -302,6 +302,17 @@ def test_model_inventory() -> None:
             "HideLooseNode",
         )
     )
+    # ENG-016 compares sealed selection with actual example attendance.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "RubyOracle",
+            "TrustRSpecRows",
+            "RepeatRSpecCase",
+            "ReopenRubySlot",
+            "LoseRubyFailure",
+        )
+    )
     # The completion checks replay the CLI and host observations separately.
     selected.extend(
         ("eng", name)

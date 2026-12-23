@@ -57,6 +57,7 @@ internal sealed class AttemptPlan
         result.Python(inputs, expansion, evidence.Field("pytestExecutions"), observed, order.Checkout);
         result.Dotnet(inputs, expansion);
         result.Node(inputs, expansion, evidence);
+        result.Ruby(inputs, evidence);
         result.Processes.UnionWith(result.Suites);
         var exits = evidence.Field("exits").Keys();
         foreach (var missing in result.Processes.Except(exits))
@@ -134,6 +135,52 @@ internal sealed class AttemptPlan
             {
                 Processes.Add("independent");
             }
+        }
+    }
+
+    private void Ruby(JsonElement inputs, JsonElement evidence)
+    {
+        var projects = inputs.Field("rubyProjects");
+        var tests = inputs.Field("rubyTests");
+        var records = evidence.Field("rubyExecutions");
+        if (inputs.IsObject() && (!projects.UniqueNames() || !tests.UniqueNames()))
+        {
+            Unknown("Ruby inventory");
+        }
+        var required = new HashSet<string>();
+        var assigned = new List<string>();
+        foreach (var path in projects.Names())
+        {
+            var name = "ruby " + path;
+            required.Add(name);
+            Suites.Add(name);
+            Processes.UnionWith(["eng " + name, name + " install", name + " style", name + " list"]);
+            var project = new RepoPath(path);
+            var member = project.Parent;
+            var selection = records.Field(name).Field("order").Field("examples");
+            var files = new HashSet<string>();
+            foreach (var row in selection.Items())
+            {
+                var file = row.Field("file").Text();
+                if (!file.StartsWith("./tests/", StringComparison.Ordinal)
+                    || !file.EndsWith("_spec.rb", StringComparison.Ordinal)
+                    || !row.Field("id").Text().StartsWith(file + "[", StringComparison.Ordinal))
+                {
+                    Unknown(name + " file");
+                    continue;
+                }
+                files.Add(member.Join(file[2..]).Value);
+            }
+            if (files.Count == 0 || !evidence.Field("selected").Field(name)
+                .SameSet(selection.Items().Select(r => r.Field("id").Text())))
+            {
+                Unknown(name + " selection");
+            }
+            assigned.AddRange(files);
+        }
+        if (inputs.IsObject() && (!required.SetEquals(records.Keys()) || !tests.SameSet(assigned)))
+        {
+            Unknown("Ruby projects or test files");
         }
     }
 

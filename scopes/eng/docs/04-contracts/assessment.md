@@ -34,6 +34,10 @@ order separate from the projected observations. Bindings include:
   `nodeRuntimes` binds the runtime
   by version before install. `nodeListings` binds each test label to
   the SHA-256 of its dynamic Vitest list before dispatch.
+- [Ruby](ruby.md) binds each order before launch through its digest in
+  `inputs`. Include the example locations and descriptions as well as
+  IDs. Seal the complete admitted record, including attendance, in
+  `deliveries` and the closed `rubyExecutions` in `sections`.
 - `sections`: seals of admitted plan, trace and declaration fields,
   closed adapter deliveries and projected requirements. `expansion`,
   `inputs` and `tools`: seals of individual fields at their acquisition

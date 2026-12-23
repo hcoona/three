@@ -181,7 +181,7 @@ decide ownership. See the [placement scenarios](../06-acceptance/first-version.m
 
 Compare the [registered projects](../../../../repo/docs/03-requirements/groups.md#discovery)
 with projects observed independently in the checkout. Inspect
-authored `*.csproj`, `pyproject.toml`, `package.json` and `apm.yml`
+authored `*.csproj`, `*.gemspec`, `pyproject.toml`, `package.json` and `apm.yml`
 files, including nested declarations, tracked files and non-ignored local
 additions. Check the whole snapshot so an omission stays visible after
 the introducing change.
@@ -211,14 +211,15 @@ other paths.
 ### Project declarations
 
 Apply these criteria to authored files after accounting for
-[copies and fixtures](#copies-and-fixtures). Discovery covers these four
-formats. A successful check makes no claim about projects declared by
+[copies and fixtures](#copies-and-fixtures). Discovery covers the
+formats below. A successful check makes no claim about projects declared by
 other means. The [native tool probes](../../verification/native-discovery.md)
 show why a name, a private flag or a dependency reference alone cannot
 settle ownership.
 
 | File | Evidence for a project | Cases to distinguish |
 | --- | --- | --- |
+| `*.gemspec` | A [literal specification constructor](../04-contracts/project-inspection.md#ruby-gems). | A dynamic or unsupported declaration remains unresolved. An adjacent Gemfile configures the bundle, not a second component. |
 | `*.csproj` | An MSBuild `Project` document, even without an SDK attribute or an incoming reference. | A malformed document or unexpected root is unresolved. |
 | `pyproject.toml` | A `[project]` table unless it describes only a shared tool environment. An application or build target counts even when uv skips installation. | Tool settings or dependency groups alone are configuration. A build backend alone leaves the project's purpose unresolved. |
 | `package.json` | A named package, including a private one, unless it only manages workspace members. An entry point such as `exports`, `main` or `bin` also identifies a package. | A `type` setting alone is configuration. A workspace root can also ship its own package. |

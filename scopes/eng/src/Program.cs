@@ -12,7 +12,7 @@ internal static class Program
         }
 
         var status = args is ["agent", "status", "--base", _] or ["agent", "status", "--base", _, "--handoff", _];
-        var execute = args is ["execute", "pytest" or "node" or "dotnet"] or ["assess"];
+        var execute = args is ["execute", "pytest" or "node" or "dotnet" or "ruby"] or ["assess"];
         var planning = PlanRequest.Parse(args);
         var trace = planning != null || args is ["verify", "trace"] or ["trace", _];
         var layout = args is ["verify", "layout"];
@@ -23,7 +23,7 @@ internal static class Program
                 + " | eng verify trace | eng trace <path> | eng impact --snapshot"
                 + " | eng impact --base REV [--prior-stdin] | eng plan --base REV [--prior-stdin]"
                 + " | eng plan --base BASE --head HEAD --candidate MERGE --attempt LABEL"
-                + " | eng execute pytest | eng execute node | eng execute dotnet | eng assess"
+                + " | eng execute pytest | eng execute node | eng execute dotnet | eng execute ruby | eng assess"
                 + " | eng agent status --base REV [--handoff DIR] | eng agent hook start | eng agent hook stop";
             if (args is ["--help"] or ["-h"])
             {
@@ -42,6 +42,7 @@ internal static class Program
             ["assess"] => await AssessmentCommand.RunAsync(Console.OpenStandardInput()),
             ["execute", "pytest"] => await PytestExecution.RunAsync(Console.OpenStandardInput()),
             ["execute", "node"] => await NodeExecution.RunAsync(Console.OpenStandardInput()),
+            ["execute", "ruby"] => await RubyExecution.RunAsync(Console.OpenStandardInput()),
             ["execute", "dotnet"] => await DotnetExecution.RunAsync(Console.OpenStandardInput()),
             _ => await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
                 ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null, planning),
