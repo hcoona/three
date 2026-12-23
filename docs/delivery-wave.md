@@ -188,6 +188,13 @@ for when a grant is needed and how it ends.
   [#686](#design-and-plan-sheet-music-recognition). Apply the owner's pinned
   migration and archive operations guides and the [snapshot boundaries](#retain-four-private-omr-reproducibility-snapshots).
   Require independent review of the operation before live effects.
+- **Access diagnostic:** Before confirming the permitted route, allow one
+  additional authenticated, bodyless `HEAD` from that workstation to the
+  exact pinned migration version with the owner's existing silent personal
+  session. No redirects, retries, fallback, listings, ranges or access
+  changes for this check. Stop there on any outcome. Keep only sanitized
+  private evidence. Other Blob data-plane checks and recovery still require
+  a verified route; this exception renews no prior allowance.
 - **Permitted effects:** With existing silent sessions, check the designated
   workstation's public IPv4 egress independently and verify coverage in the
   designated read-only inventory. Keep inventory data in its source domain.
