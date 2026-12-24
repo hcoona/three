@@ -130,7 +130,9 @@ def test_editable_chunk(package: tuple[Path, Path], tmp_path: Path) -> None:
     for expected, line in zip(cases(), lines, strict=True):
         mode, payload, front, back, *looks = expected
         image = tmp_path / f"output-{mode}-{payload}.png"
-        assert positions(image.read_bytes()) == [front, back], image.name
+        sealed = image.with_suffix(".png.end").read_bytes()
+        assert image.read_bytes() == sealed, f"{image.name} changed after End"
+        assert positions(sealed) == [front, back], image.name
         result = json.loads(line)
         assert (result["mode"], result["payload"]) == (mode, payload)
         assert result["pixels"] == PIXELS

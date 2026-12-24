@@ -6,7 +6,9 @@ Refines [PNG-002](../03-requirements/chunks.md#png-002) via [GetChunksList](../.
 TLA+: [Lookup](../../specs/EditableChunk.tla) → [Refines](../../verification/ChunkOracle.cfg)
 
 Run the [installed clients and model checks](../../tests/README.md).
-For all nine combinations check both rows, exact chunk count, side of
+For all nine combinations check the file captured at `End` against the
+one read after disposal. Writing IEND only on disposal must fail even
+when the later file is valid. Check both rows, exact chunk count, side of
 image data, UTF-8 bytes, CRC and all three typed observations. Also
 close a fresh reader before reading any pixels and use the returned
 value. Compare with the same table that TLC must emit completely. Using the

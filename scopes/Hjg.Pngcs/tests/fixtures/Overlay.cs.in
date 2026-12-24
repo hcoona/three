@@ -82,6 +82,7 @@ namespace OverlayConsumer
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
     using System.Text.Json;
     using ImageOcclusionEditorWinUI3;
@@ -151,6 +152,8 @@ namespace OverlayConsumer
                 : ChunkCopyBehaviour.COPY_ALL);
             reader.End();
             writer.End();
+            // The editor relies on End alone. Snapshot before implicit disposal.
+            File.WriteAllBytes(path + ".end", File.ReadAllBytes(path));
         }
     }
 }
