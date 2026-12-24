@@ -5,6 +5,13 @@ EXTENDS AgenshOrganization, TLAPS
 \* writes and causal delivery may share a transaction with an epoch action.
 LifecycleStep == [LifecyclePlane!Next]_LifecyclePlane!vars
 
+THEOREM LifecycleProjectionIsExact ==
+    LifecycleSafetyRefinement <=> LifecyclePlane!SafetySpec
+<1>1. [UNCHANGED LifecyclePlane!vars \/ LifecyclePlane!Next]_LifecyclePlane!vars <=> LifecycleStep
+    BY SMT DEF LifecycleStep
+<1> QED BY <1>1, PTL DEF LifecycleStep, LifecycleSafetyRefinement,
+    LifecyclePlane!SafetySpec
+
 THEOREM LifecycleStutter ==
     UNCHANGED <<lifecycleOnlyVars, sharedFenceVars>> => LifecycleStep
 BY SMT DEF LifecycleStep, lifecycleOnlyVars, sharedFenceVars,

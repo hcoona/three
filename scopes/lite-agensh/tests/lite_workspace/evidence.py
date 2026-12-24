@@ -89,6 +89,7 @@ def diagnostic(path: Path, result: CompletedProcess[str]) -> None:
                 "TLC2 Version ",
                 "Checking temporal properties",
                 "Checking 2 branches",
+                "Finished checking temporal properties in ",
                 "State ",
                 "Progress(",
                 "The depth of",
@@ -176,15 +177,42 @@ def _seal(
     )
 
 
+def verify_temporal(config: str, lines: list[str]) -> None:
+    """Require the final scan, not an earlier partial check or one surviving branch."""
+    # The atomic fairness refinement and bounded termination take separate
+    # branches in the locked checker. Dropping either leaves the same states.
+    split = config in {
+        "EpochLifecycle",
+        "AgenshOrganization",
+        "AgenshOrganizationWorkspace",
+    }
+    label = "2 branches of " if split else ""
+    total = MODELS[config] * (2 if split else 1)
+    start = (
+        f"Checking {label}temporal properties for the complete state space "
+        f"with {total} total distinct states at ("
+    )
+    assert SUMMARY in lines
+    scans = [
+        line
+        for line in lines[: lines.index(SUMMARY)]
+        if "temporal properties" in line
+        and line.startswith(("Checking ", "Finished checking "))
+    ]
+    assert (
+        len(scans) >= 2
+        and scans[-2].startswith(start)
+        and scans[-1].startswith("Finished checking temporal properties in ")
+    ), f"{config}: expected {start}... and its finish, got {scans[-2:]}"
+
+
 def verify_model(folder: Path, config: str, *, publish: bool = False) -> None:
     _check(folder, (config,))
     output = folder / "model.stdout"
     lines = output.read_text().splitlines()
-    assert lines[0] == "TLC exit: 0" and SUMMARY in lines
+    assert lines[0] == "TLC exit: 0"
     assert "Parsing " + config.removesuffix("Workspace") + ".tla" in lines
-    assert any(
-        "temporal properties for the complete state space" in line for line in lines
-    )
+    verify_temporal(config, lines)
     assert any(
         line.endswith(
             f", {MODELS[config]} distinct states found, 0 states left on queue."

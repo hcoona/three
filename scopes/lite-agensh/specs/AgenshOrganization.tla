@@ -250,13 +250,23 @@ Fairness ==
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 -----------------------------------------------------------------------------
-\* Horizontal Composition Theorems:
-StreamSafetyRefinement    == StreamPlane!SafetySpec
-WorkspaceSafetyRefinement == WorkspacePlane!SafetySpec
-LifecycleSafetyRefinement == LifecyclePlane!SafetySpec
+\* Most scheduler steps stutter on at least one projection. TLC tests A
+\* first in [A]_v. Test the same full frame first on the property side:
+\* [UNCHANGED v \/ A]_v <=> [A]_v. Never add a move to the generator.
+StreamSafetyRefinement ==
+    StreamPlane!Init /\ [][UNCHANGED StreamPlane!vars \/ StreamPlane!Next]_StreamPlane!vars
 
-\* Vertical Tier-0 Atomic Refinement Theorem (Safety + Fairness + Liveness!):
-AtomicOrgSpecRefinement   == HighOrg!Spec
+WorkspaceSafetyRefinement ==
+    WorkspacePlane!Init /\ [][UNCHANGED WorkspacePlane!vars \/ WorkspacePlane!Next]_WorkspacePlane!vars
+
+LifecycleSafetyRefinement ==
+    LifecyclePlane!Init /\ [][UNCHANGED LifecyclePlane!vars \/ LifecyclePlane!Next]_LifecyclePlane!vars
+
+\* Match HighOrg!Spec, including the original abstract fairness obligations.
+AtomicOrgSpecRefinement ==
+    /\ HighOrg!Init
+    /\ [][UNCHANGED HighOrg!vars \/ HighOrg!Next]_HighOrg!vars
+    /\ HighOrg!Fairness
 
 THEOREM Spec => StreamSafetyRefinement
 THEOREM Spec => WorkspaceSafetyRefinement

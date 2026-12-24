@@ -44,7 +44,7 @@ THEOREM ReachableStateInvariants ==
 <1>2. OrganizationSafety => StreamPlane!SafetySpec
     BY OrganizationSafetyRefinesCausalStream, SMT DEF Parameters, OrganizationSafety
 <1>3. OrganizationSafety => WorkspacePlane!SafetySpec
-    BY OrganizationWorkspaceRefinement, SMT DEF OrganizationSafety, WorkspaceSafetyRefinement
+    BY OrganizationWorkspaceRefinement, WorkspaceProjectionIsExact, PTL DEF OrganizationSafety
 \* The projections and induction theorems name separate instances of
 \* the same model. Match each initial predicate and stuttering step.
 <1>4. OrganizationSafety => LP!SafetySpec

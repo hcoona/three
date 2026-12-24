@@ -9,6 +9,13 @@ WorkspaceFrame == UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
 WorkspaceProjectionStep == [WorkspacePlane!Next]_WorkspacePlane!vars
 TypedProjectionStep == PhaseTyped' /\ WorkspaceProjectionStep
 
+THEOREM WorkspaceProjectionIsExact ==
+    WorkspaceSafetyRefinement <=> WorkspacePlane!SafetySpec
+<1>1. [UNCHANGED WorkspacePlane!vars \/ WorkspacePlane!Next]_WorkspacePlane!vars <=> WorkspaceProjectionStep
+    BY SMT DEF WorkspaceProjectionStep
+<1> QED BY <1>1, PTL DEF WorkspaceProjectionStep, WorkspaceSafetyRefinement,
+    WorkspacePlane!SafetySpec
+
 THEOREM WorkspaceFrameStutters ==
     WorkspaceFrame => WorkspaceProjectionStep
 BY SMT DEF WorkspaceFrame, WorkspaceProjectionStep, WorkspacePlane!vars,
@@ -240,7 +247,8 @@ THEOREM OrganizationWorkspaceRefinement ==
 <1>4. Init => WorkspacePlane!Init BY CombinedInitializationProjects, SMT
 <1>5. PhaseTyped /\ [Next]_vars => WorkspaceProjectionStep
     BY CombinedNextProjects, SMT DEF TypedProjectionStep
-<1> QED BY <1>3, <1>4, <1>5, PTL DEF WorkspaceProjectionStep, WorkspaceSafetyRefinement, WorkspacePlane!SafetySpec
+<1> QED BY <1>3, <1>4, <1>5, WorkspaceProjectionIsExact, PTL
+           DEF WorkspaceProjectionStep, WorkspacePlane!SafetySpec
 
 THEOREM SpecProjectsToWorkspace ==
     Spec => WorkspaceSafetyRefinement

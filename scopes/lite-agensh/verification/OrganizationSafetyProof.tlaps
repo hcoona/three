@@ -9,6 +9,13 @@ EXTENDS OrganizationReachabilityProof
 AtomicStep == [HighOrg!Next]_HighOrg!vars
 DurableStreamFrame == UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>>
 
+THEOREM AtomicOrgProjectionIsExact ==
+    AtomicOrgSpecRefinement <=> HighOrg!Spec
+<1>1. [UNCHANGED HighOrg!vars \/ HighOrg!Next]_HighOrg!vars <=> AtomicStep
+    BY SMT DEF AtomicStep
+<1> QED BY <1>1, PTL DEF AtomicStep, AtomicOrgSpecRefinement,
+    HighOrg!Spec, HighOrg!SafetySpec
+
 THEOREM StreamFrameMaps ==
     DurableStreamFrame => UNCHANGED HighOrg!streamVars
 BY StableStream DEF DurableStreamFrame

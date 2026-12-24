@@ -10,6 +10,13 @@ StreamFenceInv == ChannelRange /\ ClosedChannels
 StreamStep == [StreamPlane!Next]_StreamPlane!vars
 OpenPeers == {p \in Peers : StreamPlane!InTurn(p) \/ chan[p] > 0}
 
+THEOREM StreamProjectionIsExact ==
+    StreamSafetyRefinement <=> StreamPlane!SafetySpec
+<1>1. [UNCHANGED StreamPlane!vars \/ StreamPlane!Next]_StreamPlane!vars <=> StreamStep
+    BY SMT DEF StreamStep
+<1> QED BY <1>1, PTL DEF StreamStep, StreamSafetyRefinement,
+    StreamPlane!SafetySpec
+
 LEMMA InitialProjection ==
     ASSUME Init, MaxChan \in Nat
     PROVE StreamFenceInv /\ StreamPlane!Init

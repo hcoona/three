@@ -79,9 +79,11 @@ three Tier-1 coordination planes:
   atomically, and lifecycle transitions govern `runEpoch`, `phase`, `peerExec`,
   sum-type `meter`, and `finalVerdict`.
 - **Tier 1 (`How` — [`AgenshOrganization.tla`](../../specs/AgenshOrganization.tla)):**
-  Composes the three protocol sub-planes horizontally (`THEOREM Spec =>
-SubPlane!SafetySpec`) while refining Tier 0 vertically (`THEOREM Spec =>
-HighOrg!Spec`, covering safety, fairness, and `BoundedTermination` liveness):
+  Each scheduler step projects to an action or a stutter in each plane
+  (`SubPlane!SafetySpec`). The combined behavior must also refine
+  `HighOrg!Spec` (atomic safety and fairness). Check eventual settlement
+  separately: `BoundedComposedSettlement` is `HighOrg!BoundedTermination`.
+  See [projection checks](../06-acceptance/verification.md#projection-checks).
 
 1. **Single Causal Log & Co-Axial Cursors ([`CausalStream.tla`](../../specs/CausalStream.tla)):**
     - Refines Tier-0 `(acked, bootstrapped)` via `MappedAcked(p) == {i \in

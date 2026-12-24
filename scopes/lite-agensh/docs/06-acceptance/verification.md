@@ -124,6 +124,31 @@ trace between classification and sealing: even though both were accepted,
 publication must fail. Changing an already sealed file must also fail
 the retained-evidence check.
 
+## Projection checks
+
+For each [organization projection](../../specs/AgenshOrganization.tla),
+check the initial predicate and every step. The locked TLC tries the
+action first in `[A]_v`. On the property side we test `UNCHANGED v`
+first: `[UNCHANGED v \/ A]_v` allows exactly the same steps. Use the
+**entire** projected tuple. For example, changing only a peer's channel
+from zero to `-1` after initialization is neither a stream nor a lifecycle
+stutter. Looking only at `streamOnlyVars` or `lifecycleOnlyVars` would
+miss the shared fence. Do not add a self-loop to the generator: that
+could hide a deadlock.
+
+The four theorems ending in `ProjectionIsExact` in the [strict proofs](#deductive-checks)
+compare the three horizontal projections
+with each plane's `SafetySpec` and the atomic projection with
+`HighOrg!Spec`, including its fairness conjunct. These equivalences
+do not prove progress. Run both organization configurations. As in
+`EpochLifecycle`, the locked checker uses two temporal branches for
+atomic fairness refinement and bounded termination. Removing either
+can leave the state count unchanged. Require the [final scan](../../tests/lite_workspace/evidence.py)
+over both branches and its finish before success, in the native output
+and the retained diagnostic. An [earlier partial finish](../../tests/lite_workspace/test_retention.py)
+does not count. Check the actual formulas too: branch counts cannot
+identify the actions subject to fairness.
+
 ## Deductive checks
 
 These remain separate [project proof jobs](../../../../.github/workflows/lite-agensh-deductive-proofs.yml)

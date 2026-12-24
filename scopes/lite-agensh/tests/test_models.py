@@ -10,11 +10,11 @@ from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from .lite_workspace.evidence import (
     MODELS,
     OWNER,
-    SUMMARY,
     diagnostic,
     report,
     root,
     verify_model,
+    verify_temporal,
 )
 
 
@@ -29,10 +29,7 @@ def test_exhaustive(tmp_path: Path, config: str) -> None:
     )
     diagnostic(folder / "model.stdout", result)
     expect_states(result, MODELS[config])
-    assert SUMMARY in result.stdout.splitlines()
-    assert re.search(
-        r"Checking .*temporal properties for the complete state space", result.stdout
-    )
+    verify_temporal(config, result.stdout.splitlines())
     report(folder, {config: "passed"})
     verify_model(folder, config, publish=True)
 
