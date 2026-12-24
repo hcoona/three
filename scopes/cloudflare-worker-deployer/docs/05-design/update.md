@@ -15,6 +15,11 @@ projects [client state](../../specs/DeployerSteps.tla) and the
 their two views. It checks both interfaces, the protocol and the public
 contract. The server has no shared mutable current-job slot.
 
+For an administrator's bootstrap or restore, project the actual allocation
+to the platform's single `selected` field only **after** the
+[entry-list check](../06-acceptance/update.md#dep-006). The model can check
+eligibility and exact selection but cannot distinguish an extra 0% entry.
+
 | Concrete boundary | Step and observation |
 | --- | --- |
 | `verifyGithubToken`, `admittedIdentity` | Authenticate the dedicated main dispatch and retain its run and signed SHA. Local verification stutters for the external observer. |
@@ -38,11 +43,21 @@ The one-call `ForwardOnly` fixture has 46 distinct states
 
 [MutationGuard](../../specs/MutationGuard.tla) starts with both counters
 zero. One submitted write may produce several physical starts. Guarded
-dispatch and start callbacks consume different budgets. The six
+dispatch and start callbacks consume different budgets. The eight
 [oracle histories](../../verification/GuardOracle.tla) compare each
-decision, including reads after stop. This abstracts the verified target
-and handler shape; the native cases also exercise wrong origins, targets,
-methods, redirects and request limits.
+decision, including reads after stop. Two plans start A and dispatch B.
+A's error or redirect stops the guard. B's late start must abort without
+forwarding; both counters stay at two dispatches and one accepted start.
+Handler identity is concrete; the model sees only the event order. Native
+cases also exercise wrong origins, targets, methods and request limits.
+
+In [the isolated rehearsal](../06-acceptance/update.md#dep-010), count
+the dispatch when it reaches the transport, and the start when allowed
+through the guarded handler. A refused stream can cause another start
+without another dispatch. In this control only, a synthetic dispatcher
+re-enables HTTP/2 to induce that replay. The thirteenth callback stops
+without sending stream thirteen. These finite observations neither prove
+a bound for another client nor establish hosted progress.
 
 [OperatorHandoff](../../specs/OperatorHandoff.tla) tracks a single attempt.
 Verification precedes the one handoff via stdin. Metadata preparation and

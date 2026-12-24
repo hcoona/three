@@ -15,13 +15,15 @@ is a provider assumption.
 
 ## DEP-002
 
-Refines [DEP-002](../03-requirements/update.md#dep-002) via [build](../../package.json): compile the Deployer, [exchange](../../../r2-oidc-broker/src/index.js) and [diagnostic](../../../r2-oidc-broker/src/clock-diagnostic.js), then import only the three copied files as application modules.
+Refines [DEP-002](../03-requirements/update.md#dep-002) via [build](../../package.json): compile the Deployer, [exchange](../../../r2-oidc-broker/src/index.js) and [diagnostic](../../../r2-oidc-broker/src/clock-diagnostic.js), then import each output in a separate directory containing only that file.
 Predicate: Each file maps to one expected role in independent requests. Compare the exact inventory, status matrix and configured default results; this is a property of these fixed artifacts, not of rollout order.
 
 For deployment, exchange and clock requests respectively, require
 `401/404/404`, `404/503/404`, `404/404/200`. Check challenges, no-store
 and body shape as applicable. The [consumer](../../tests/qualify.mjs)
-must reject the diagnostic emitted under the exchange name. Also require
+must reject the diagnostic emitted under the exchange name and an
+[import of a sibling output](https://github.com/hcoona/three/issues/2668)
+that would resolve if all three were staged together. Also require
 two configured **default** entry successes with independent synthetic
 identities and the actual Broker bytes. Dropping either environment at
 the entry still passes the role matrix and named calls but fails here.
@@ -57,13 +59,15 @@ TLA+: [Handle](../../specs/MutationGuard.tla) → [Bounded](../../verification/G
 Check the two thirteenth events separately, and read/write after a
 redirect, wrong target or transport error. Match every prefix of
 [the table](../../verification/guard.json) to TLC and to actual guarded
-callbacks. `OneMoreWrite` must violate Bounded and `ReopenGuard` Sticky.
+callbacks. After A's error or redirect, deliver the pending start on B's
+own handler. Require an abort **and** no forwarded start before testing
+later dispatches. `OneMoreWrite` must violate Bounded and `ReopenGuard` Sticky.
 Keep the separate one-create behavior of `guardedFetch` and the pinned
 client test. [Late callback controls](https://github.com/hcoona/three/issues/2667).
 
 ## DEP-006
 
-Refines [DEP-006](../03-requirements/update.md#dep-006) via [Restore](../../../r2-oidc-broker/specs/BrokerVersions.tla): the provisioned platform must keep the requested known-good version eligible independently of the protected deployment job.
+Refines [DEP-006](../03-requirements/update.md#dep-006) via [Restore](../../../r2-oidc-broker/specs/BrokerVersions.tla): the provisioned platform must keep the requested known-good version eligible independently of the protected deployment job. Check the [full allocation](../04-contracts/update.md#administrator-selection) before projecting a single selected version.
 TLA+: [Restore](../../specs/WorkerUpdateComposition.tla) → [OperatorCanRestore](../../verification/Composition.cfg)
 
 For an explicitly authorized operation follow the [review boundary](../07-operations/limits.md).
@@ -71,6 +75,14 @@ Reject an unprotected job, substituted artifact, mismatched profile,
 unapproved target or unavailable recovery binding. Record the requested
 and confirmed version IDs and unsettled commands. A dry run or historical
 activation is not actual recovery of this revision.
+
+For each administrator bootstrap or restore, inspect the full confirmed
+allocation for that deployment against the [original rule](https://github.com/hcoona/three/blob/4749e62c5ec15b950c2d360965d7e265025153d0/src/private/app/cloudflare-worker-deployer/docs/contracts/README.md#L65-L76).
+Require exactly one entry: the requested version at 100%. Record the
+entry count, version and share. Reject missing or partial evidence, the
+wrong target, a different share or **any** extra entry, even 0%.
+For target A, `[A:100]` meets this condition; `[A:100, B:0]` does not,
+even though both select A. This does not confirm edge convergence.
 
 ## DEP-007
 
@@ -104,3 +116,29 @@ group signaling and timeout cases. Distinguish a failed signal from proven
 termination. The [late callback](../../tests/dashboard-token.test.mjs)
 must reject a zero exit after stop. `PrematureInput` and `IgnoreOperatorStop`
 must violate Authorized and Confirmed respectively.
+
+## DEP-010
+
+Refines [DEP-010](../03-requirements/update.md#dep-010) via [installDeployGuard](../../cli/cf-deploy-guard.mjs): the [isolated transport matrix](../../tests/cf-deploy-guard.integration.mjs) uses [lockedTools](../../tests/adapter-runtime.mjs), [content pins](../../cli/provision-broker.mjs) and the current [module allowlist](../../cli/cf-module-allowlist.mjs) to compare actual requests with the dispatch and start bounds.
+TLA+: [Handle](../../specs/MutationGuard.tla) → [Sticky](../../verification/MutationGuard.cfg)
+
+Only under the [separate procedure](../../tests/README.md#optional-offline-transport)
+inspect the exit and all observations for the exact revision and tool
+digests. Use synthetic data and loopback only.
+
+- Through the system pipe, require one PUT with the synthetic input.
+  Success exits zero with two writes. Each of 307, 308, 421, disconnect
+  and HTTP 200 with application error 10021 must exit nonzero with only
+  one write. For 10021 observe source-map resolution but **no** load.
+  Do not accept a signal as a negative result.
+- Require twelve received writes, the thirteenth and following read
+  rejected; a wrong target followed by a valid write must yield two
+  rejections and zero received requests.
+- Check all four pairs of delegation sentinel and module allowlist. Only
+  when both are absent may the synthetic local delegate run. Otherwise
+  require the pinned version.
+- For the internal HTTP/2 replay require twelve dispatches, thirteen
+  start callbacks, twelve streams and an explicit guard stop before send.
+
+Missing tools, isolation or observations leave this check unqualified.
+Neither [unit histories](#dep-005) nor provisioning-client checks replace it.

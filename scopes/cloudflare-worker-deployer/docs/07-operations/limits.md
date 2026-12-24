@@ -8,9 +8,10 @@ The [original protocol and deployment stop](https://github.com/hcoona/three/blob
 [work authority](https://github.com/hcoona/three/blob/4749e62c5ec15b950c2d360965d7e265025153d0/docs/governance/record-system.md#work-authorization-and-concurrency)
 remain upstream. Keep prior consumption charged. The two historical
 activations used identical module bytes. The recovery route was inspected,
-not executed. The [operational transport rehearsal](https://github.com/hcoona/three/blob/4749e62c5ec15b950c2d360965d7e265025153d0/tests/private/app/cloudflare-worker-deployer/cf-deploy-guard.integration.mjs)
-is not part of development verification. Do not launch it or an operator
-command from this suite.
+not executed. The [optional offline transport rehearsal](../06-acceptance/update.md#dep-010)
+is retained for separate qualification. It uses the actual pinned CLI
+against synthetic peers only. Do not launch it or any operator command
+from the regular development suite.
 
 For a separately authorized rollout review the exact current workflow,
 provisioned resource, scoped editor role, GitHub Environment protections,
@@ -34,6 +35,9 @@ Prefer a reviewed forward fix. Correlate run, revision, artifact, version
 and deployment using non-secret evidence; identical bytes or a selected
 version alone cannot settle an unknown call. Break-glass restore requires
 a retained designated version and compatible bindings and resources.
-Before first activation there may be no such target. Review delayed
+Before first activation there may be no such target. For both bootstrap
+and restore, [inspect all allocation entries](../06-acceptance/update.md#dep-006).
+Confirm only one version at 100%, with no other entry even at 0%.
+A successful restore cannot fence an outstanding command. Review delayed
 routes and [session recovery](../../../r2-oidc-broker/docs/07-operations/limits.md)
 independently.

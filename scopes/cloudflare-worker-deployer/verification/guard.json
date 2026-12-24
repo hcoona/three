@@ -24,6 +24,8 @@
     ],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
   ],
+  [["write", "start", "write", "failed", "start", "read", "write", "read"], [1, 1, 1, 0, 0, 0, 0, 0]],
+  [["write", "start", "write", "redirect", "start", "read", "write", "read"], [1, 1, 1, 0, 0, 0, 0, 0]],
   [["write", "start", "wrong", "read", "write", "read"], [1, 1, 0, 0, 0, 0]],
   [
     [

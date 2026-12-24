@@ -16,3 +16,4 @@ Follow the [repository workflow](../../../repo/docs/01-governance/traceability.m
 - app: [DEP-007](06-acceptance/update.md#dep-007) — [deployment client keeps confirmed IDs when the job summary cannot be written](../tests/deploy-client.test.mjs)
 - app: [DEP-008](06-acceptance/update.md#dep-008) — [Broker bootstrap packages the built module without an accessible route or preview](../tests/bootstrap.test.mjs)
 - app: [DEP-009](06-acceptance/update.md#dep-009) — [a zero exit after a stop request cannot confirm the operator handoff](../tests/dashboard-token.test.mjs)
+- app: [DEP-010](06-acceptance/update.md#dep-010) — manual: the optional offline CLI transport check requires separate authorization and Linux namespaces

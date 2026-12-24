@@ -138,7 +138,7 @@ def test_guard_rows(tmp_path: Path) -> None:
     result = run_tlc(
         OWNER, tmp_path, "GuardOracle", "GuardOracle", trace=trace, fingerprint=0
     )
-    check_search(result, Search(82, 1))
+    check_search(result, Search(100, 1))
     rows: dict[tuple[str, ...], dict[int, int]] = {}
     for line in trace.read_text().splitlines():
         assert line.startswith("<<<<") and line.endswith(">>")
@@ -146,7 +146,7 @@ def test_guard_rows(tmp_path: Path) -> None:
         observations = rows.setdefault(tuple(plan), {})
         assert step not in observations
         observations[step] = allow
-    assert len(rows) == 6
+    assert len(rows) == 8
     expected = []
     for actions, table in sorted(rows.items()):
         assert set(table) == set(range(1, len(actions) + 1))

@@ -11,16 +11,20 @@ const profile = fileURLToPath(new URL('../verification/adapter/', import.meta.ur
 const graph = '.mise/locks/npm-cf/1.1.0';
 const nodeDigest = '8d6c23efd53826dd23137d83c44b504c0909357067947bfc3245513ad42027c6';
 
-/**
- * DEP-003. Use a separate locked installation, not the current Node or a
- * developer's cf. No clone trust or ambient configuration for either lookup.
- * @param {import('vitest').TestContext} t
- */
+/** @param {import('vitest').TestContext} t */
 export function adapter(t, needCf = true) {
-  const installs = process.env.WORKER_TEST_INSTALLS;
-  assert.ok(installs && isAbsolute(installs), 'Prepare the locked Worker test tools first');
   const home = mkdtempSync(join(tmpdir(), 'worker-tools-'));
   t.onTestFinished(() => rmSync(home, { recursive: true, force: true }));
+  return lockedTools(home, needCf);
+}
+
+/**
+ * DEP-003 and DEP-010. No clone trust or ambient configuration for either lookup.
+ * @param {string} home Fresh private directory; the caller owns cleanup.
+ */
+export function lockedTools(home, needCf = true) {
+  const installs = process.env.WORKER_TEST_INSTALLS;
+  assert.ok(installs && isAbsolute(installs), 'Prepare the locked Worker test tools first');
   const config = join(home, 'profile');
   for (const file of ['mise.toml', 'mise.lock', graph + '/package.json', graph + '/aube-lock.yaml']) {
     mkdirSync(dirname(join(config, file)), { recursive: true });

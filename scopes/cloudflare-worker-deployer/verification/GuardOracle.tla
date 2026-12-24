@@ -6,7 +6,9 @@ all == <<vars, plan, i>>
 Repeat(e, n) == [k \in 1..n |-> e]
 Probe == <<"read", "write", "read">>
 Failures == {<<"write", "start", bad>> \o Probe : bad \in {"wrong", "redirect", "failed"}}
-Plans == Failures \cup {
+\* Write A starts, then B is dispatched. A trips the guard before B starts.
+Late == {<<"write", "start", "write", bad, "start">> \o Probe : bad \in {"redirect", "failed"}}
+Plans == Failures \cup Late \cup {
     Repeat("write", 12) \o Probe,
     <<"write">> \o Repeat("start", 12) \o <<"read", "start">> \o Probe,
     Repeat("write", 12) \o Repeat("start", 12) \o <<"read">>

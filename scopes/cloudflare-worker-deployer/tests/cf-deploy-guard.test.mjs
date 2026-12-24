@@ -154,14 +154,17 @@ test('blocks an internal retry when request starts exceed the budget', () => {
 });
 
 // A handler can receive several physical starts from just one dispatch.
-// Replay the same six inputs checked against the GuardOracle output.
+// Replay the same inputs checked against the GuardOracle output.
 test('the transport follows each dispatch and start decision through stop', () => {
   /** @type {[string[], number[]][]} */
   const histories = JSON.parse(readFileSync(new URL('../verification/guard.json', import.meta.url), 'utf8'));
-  assert.equal(histories.length, 6);
+  assert.equal(histories.length, 8);
   for (const [plan, expected] of histories) {
     /** @type {Handler | undefined} */
     let issued;
+    // A response can stop the guard while the next dispatch awaits its first start.
+    /** @type {Handler | undefined} */
+    let started;
     let forwarded = false;
     const guard = installed({
       dispatch(options, handler) {
@@ -188,12 +191,19 @@ test('the transport follows each dispatch and start decision through stop', () =
           aborted = true;
         },
       };
-      if (action === 'start' || action === 'redirect' || action === 'failed') {
+      if (action === 'start') {
         assert.ok(issued);
-        if (action === 'start') issued.onRequestStart(control);
-        if (action === 'redirect') issued.onResponseStart(control, 307);
-        if (action === 'failed') issued.onResponseError();
-        if (action !== 'failed') assert.equal(aborted, !forwarded);
+        issued.onRequestStart(control);
+        assert.equal(aborted, !forwarded);
+        if (forwarded) started = issued;
+      } else if (action === 'redirect' || action === 'failed') {
+        assert.ok(started);
+        if (action === 'redirect') {
+          started.onResponseStart(control, 307);
+          assert.equal(aborted, !forwarded);
+        } else {
+          started.onResponseError();
+        }
       } else {
         assert.ok(['read', 'write', 'wrong'].includes(action));
         try {
@@ -213,6 +223,6 @@ test('the transport follows each dispatch and start decision through stop', () =
       }
       return Number(forwarded);
     });
-    assert.deepEqual(actual, expected);
+    assert.deepEqual(actual, expected, plan.join(' '));
   }
 });

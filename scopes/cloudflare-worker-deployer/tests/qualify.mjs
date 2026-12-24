@@ -97,13 +97,17 @@ const tmp = mkdtempSync(join(tmpdir(), 'worker-artifacts-'));
 try {
   assert.ok(lstatSync('dist').isDirectory());
   assert.deepEqual(readdirSync('dist').sort(), Object.keys(expected).sort());
+  // The host receives one module, never the other two build outputs.
+  /** @type {Record<string, string>} */
+  const copies = {};
   for (const file of Object.keys(expected)) {
     const path = join('dist', file);
     assert.ok(lstatSync(path).isFile());
-    copyFileSync(path, join(tmp, file));
+    copies[file] = join(mkdtempSync(join(tmp, 'module-')), file);
+    copyFileSync(path, copies[file]);
   }
   /** @param {string} file */
-  const artifact = (file) => import(pathToFileURL(join(tmp, file)).href);
+  const artifact = (file) => import(pathToFileURL(copies[file]).href);
   /** @type {Record<string, number[]>} */
   const results = {};
   for (const file of Object.keys(expected)) {
@@ -137,7 +141,7 @@ try {
   assert.deepEqual(results, expected);
   const { createDeployer } = await artifact('deployer.mjs');
   const { exchange } = await artifact('broker-v1.mjs');
-  const bytes = readFileSync(join(tmp, 'broker-v1.mjs'));
+  const bytes = readFileSync(copies['broker-v1.mjs']);
   const observed = await handoff(createDeployer, exchange, bytes, 'inflight');
   assert.deepEqual(observed, {
     events: [

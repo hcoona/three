@@ -42,3 +42,21 @@ Neither write follows redirects. Each metadata or provider request has
 a 60-second deadline through JSON consumption. The client allows five
 minutes for the deployment response and body. No cross-call ordering,
 automatic retry, deployment polling or job rollback.
+
+## Administrator selection
+
+A bootstrap or restore confirmation must include the [entire allocation](../06-acceptance/update.md#dep-006).
+A selected ID or a sum of percentages does not determine the entries.
+Zero-percent entries can participate in overrides. Keep retained versions
+in history, not as additional deployment entries.
+
+## Bootstrap transport
+
+The [guard](../../cli/cf-deploy-guard.mjs) restricts the pinned transport
+to the configured API origin and prefix. Allow reads and only the intended
+Deployer upload and subdomain writes. Force HTTP/1 and count mutation
+dispatches separately from physical starts, including internal retries.
+An unexpected request, redirect, mutation HTTP status of 400 or higher,
+mutation transport error or budget overrun stops the guard. It does not
+inspect application-level envelopes. Check that distinction in the
+[separate integration](../06-acceptance/update.md#dep-010).
