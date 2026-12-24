@@ -108,6 +108,7 @@ from sheet_music_omr.model import (
     VoiceLine,
     Words,
 )
+from sheet_music_omr.musicxml_ties import TieMark, numbered_pairs
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.pitches import resolve_pitches
 from sheet_music_omr.relations import OTTAVA_SHIFTS, analyze_relations
@@ -1124,7 +1125,7 @@ def _clef_of(element: ET.Element, at: _At) -> Clef:
     return Clef(ClefSign(sign), line, change)
 
 
-def _line_of(voice_text: str, at: _At) -> tuple[int, int]:
+def _line_of(voice_text: str, at: _At | None = None) -> tuple[int, int]:
     number = _int(voice_text, "voice", "a voice", at)
     if not 1 <= number <= _STAVES * _VOICES_PER_STAFF:
         msg = f"MusicXML voice {number} lies outside 1 to 8"
@@ -2642,7 +2643,48 @@ class _Matcher:
             start_adj[u_idx] = cands
             for s_idx in cands:
                 stop_adj.setdefault(s_idx, []).append(u_idx)
+        if any(len(options) > 1 for options in stop_adj.values()):
+            self._respect_tie_numbers(starts, stops, start_adj, stop_adj)
         return start_adj, stop_adj
+
+    def _respect_tie_numbers(
+        self,
+        starts: list[tuple[_Leaf, _Member]],
+        stops: list[tuple[_Leaf, _Member]],
+        start_adj: dict[int, list[int]],
+        stop_adj: dict[int, list[int]],
+    ) -> None:
+        """Prevent an augmenting path from exchanging numbered unisons."""
+        groups: dict[
+            tuple[Fraction, tuple[str, int, int]], list[TieMark[_Member]]
+        ] = {}
+        for leaf in sorted(self.leaves, key=lambda item: item.order):
+            for head in leaf.members:
+                if head.tie_stop:
+                    key = self.time(leaf), head.sounding
+                    groups.setdefault(key, []).append(
+                        (head, _STOP, head.stop_number)
+                    )
+                if head.tie_start:
+                    key = self.time(leaf) + leaf.duration, head.sounding
+                    groups.setdefault(key, []).append(
+                        (head, _START, head.start_number)
+                    )
+
+        left = {head: i for i, (_, head) in enumerate(starts)}
+        right = {head: i for i, (_, head) in enumerate(stops)}
+        for marks in groups.values():
+            pairs = numbered_pairs(marks)
+            if pairs is None:
+                continue
+            # No edge can leave this pitch and time. Constrain both
+            # directions only for a complete legal assignment; otherwise
+            # leave the entire group to the existing global matcher.
+            edges = [(left[a], right[b]) for a, b in pairs]
+            if all(j in start_adj[i] for i, j in edges):
+                for i, j in edges:
+                    start_adj[i] = [j]
+                    stop_adj[j] = [i]
 
     def _ties(self) -> None:
         starts = [
