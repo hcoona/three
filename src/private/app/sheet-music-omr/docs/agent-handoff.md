@@ -41,6 +41,9 @@ For synthetic annotation choices, [vary marks within an edition](recognition-des
 For a beat unit or chord member, [compare single edits on the same music](recognition-design.md#compare-single-edits-on-the-same-music).
 For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves)
 and [challenge head and stem shortcuts](../README.md#vary-a-second-voice).
+For programmatically written development pages, see the separate
+[offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
+and check for its active Wave entry. Do not use these as unseen works.
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
