@@ -1,0 +1,8 @@
+[settings]
+lockfile = true
+minimum_release_age = "3d"
+lockfile_platforms = ["linux-x64"]
+
+[tools]
+node = "26.15.0"
+"npm:cf" = "1.1.0"

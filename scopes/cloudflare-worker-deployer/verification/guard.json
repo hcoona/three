@@ -1,0 +1,78 @@
+[
+  [["write", "start", "failed", "read", "write", "read"], [1, 1, 0, 0, 0, 0]],
+  [["write", "start", "redirect", "read", "write", "read"], [1, 1, 0, 0, 0, 0]],
+  [
+    [
+      "write",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "read",
+      "start",
+      "read",
+      "write",
+      "read"
+    ],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
+  ],
+  [["write", "start", "wrong", "read", "write", "read"], [1, 1, 0, 0, 0, 0]],
+  [
+    [
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "read",
+      "write",
+      "read"
+    ],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
+  ],
+  [
+    [
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "write",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "start",
+      "read"
+    ],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+  ]
+]

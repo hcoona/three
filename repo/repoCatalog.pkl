@@ -20,6 +20,13 @@ groups {
     }
 }
 
+jointContracts {
+    ["scopes/worker-federation"] {
+        participants { "@hcoona/cloudflare-worker-deployer"; "@hcoona/r2-oidc-broker" }
+        projects { "tests/pyproject.toml" }
+    }
+}
+
 components {
     ["scopes/apt-repository-publisher"] {
         primaryProject = "src/AptRepositoryPublisher.csproj"
@@ -30,6 +37,11 @@ components {
         primaryProject = "src/CfDdnsUpdater.csproj"
         additionalProjects { "tests/Hcoona.CfDdnsUpdater.Tests/Hcoona.CfDdnsUpdater.Tests.csproj" }
         contracts { ["app"] = "public" }
+    }
+    ["scopes/cloudflare-worker-deployer"] {
+        primaryProject = "package.json"
+        additionalProjects { "verification/adapter/.mise/locks/npm-cf/1.1.0/package.json" }
+        contracts { ["app"] = "private" }
     }
     ["scopes/coding-agent-notifier"] {
         primaryProject = "src/CodingAgentNotifier.csproj"
@@ -136,6 +148,10 @@ components {
         primaryProject = "src/MicrosoftExtensions.Options.DedupChangeExtensions.csproj"
         additionalProjects { "tests/OptionsSubscriber/OptionsSubscriber.csproj" }
         contracts { ["lib"] = "public" }
+    }
+    ["scopes/r2-oidc-broker"] {
+        primaryProject = "package.json"
+        contracts { ["app"] = "private" }
     }
     ["scopes/scholarly-publication"] {
         primaryProject = "src/scholarly-publication/apm.yml"

@@ -1,0 +1,16 @@
+{
+  "name": "@hcoona/r2-oidc-broker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "biome check vitest.config.mjs src tests package.json tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "^5.0.0"
+  }
+}

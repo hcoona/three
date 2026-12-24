@@ -30,6 +30,11 @@ jobs:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
           MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/repo/verification/dotnet-frameworks
         run: mise -C repo/verification/dotnet-frameworks install --locked dotnet
+      - name: Prepare the locked Worker test profile
+        env:
+          MISE_DATA_DIR: ${{ runner.temp }}/worker-tools
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/scopes/cloudflare-worker-deployer/verification/adapter
+        run: mise -C scopes/cloudflare-worker-deployer/verification/adapter install --locked node npm:cf
       - name: Refresh the runner package index
         run: sudo apt-get update
       - name: Install the Latexmath render toolchain
@@ -45,6 +50,7 @@ jobs:
         env:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
           LITEAGENSH_EVIDENCE: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          WORKER_TEST_INSTALLS: ${{ runner.temp }}/worker-tools/installs
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: >-

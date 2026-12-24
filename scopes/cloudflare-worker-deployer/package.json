@@ -1,0 +1,26 @@
+{
+  "name": "@hcoona/cloudflare-worker-deployer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "lint": "biome check vitest.config.mjs src cli tests verification/guard.json package.json tsconfig.json ../worker-federation/tests/*.mjs ../worker-federation/verification/examples.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "rolldown src/index.js --format esm --platform browser --file dist/deployer.mjs && rolldown ../r2-oidc-broker/src/index.js --format esm --platform browser --file dist/broker-v1.mjs && rolldown ../r2-oidc-broker/src/clock-diagnostic.js --format esm --platform browser --file dist/broker-clock-diagnostic.mjs",
+    "test:delivery": "node tests/qualify.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "rolldown": "1.5.1",
+    "typescript": "catalog:",
+    "vitest": "^5.0.0"
+  }
+}

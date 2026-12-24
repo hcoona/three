@@ -1,5 +1,7 @@
 packages:
+  - scopes/cloudflare-worker-deployer
   - scopes/hexo-renderer-asciidoc
+  - scopes/r2-oidc-broker
   - scopes/steam-account-history-to-csv
 
 allowBuilds:

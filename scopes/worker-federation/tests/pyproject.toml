@@ -1,0 +1,31 @@
+[project]
+name = "worker-federation-tests"
+version = "0.0.0"
+requires-python = "==3.14.11"
+dependencies = [
+    "jsonschema==4.26.0",
+    "openapi-spec-validator==0.7.2",
+    "pytest>=9,<10",
+    "PyYAML==6.0.3",
+]
+
+[dependency-groups]
+dev = ["pyrefly>=1,<2", "types-jsonschema>=4,<5", "types-PyYAML>=6,<7"]
+
+[tool.uv]
+package = false
+python-preference = "managed"
+exclude-newer = "3 days"
+
+[tool.pyright]
+extraPaths = ["../../.."]
+
+[tool.pyrefly]
+project-includes = ["*.py"]
+search-path = [".", "../../.."]
+
+[tool.pytest]
+testpaths = ["."]
+pythonpath = [".", "../../.."]
+markers = ["tlc: check Worker composition, deliberate faults and implementation observations"]
+addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]

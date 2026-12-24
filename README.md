@@ -16,6 +16,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 - [APT Repository Publisher](scopes/apt-repository-publisher/README.md) — private .NET application.
 - [Asciidoctor Latexmath](scopes/asciidoctor-latexmath/README.md) — public Ruby library for rendering trusted math sources.
 - [Cloudflare DDNS Updater](scopes/cf-ddns-updater/README.md) — public, single-run NativeAOT command.
+- [Cloudflare Worker Deployer](scopes/cloudflare-worker-deployer/README.md) and [R2 OIDC Broker](scopes/r2-oidc-broker/README.md) — two private Workers with a [joint contract](scopes/worker-federation/docs/README.md).
 - [Coding Agent Notifier](scopes/coding-agent-notifier/README.md) — public Copilot extension installer and Telegram delivery worker.
 - [Steam Account History to CSV](scopes/steam-account-history-to-csv/README.md) — browser extension.
 - [Hexo AsciiDoc renderer](scopes/hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
@@ -121,6 +122,12 @@ credentials; the tests use a simulated session and in-memory HTTP.
 The [APT publisher suite](scopes/apt-repository-publisher/tests/README.md)
 also needs APT, dpkg and GnuPG. Run as an ordinary Linux user. It installs
 only synthetic marker packages into a temporary, isolated dpkg root.
+
+For Worker development on Linux x64 first [prepare the separate test profile](scopes/cloudflare-worker-deployer/tests/README.md#preparation).
+Keep `WORKER_TEST_INSTALLS` set for both Node and full CI. Use a disposable,
+credential-free environment. The [isolated HTTP tests](scopes/worker-federation/tests/README.md)
+also require the frozen pnpm inputs to be in the local store.
+No deployment or real account is needed.
 
 For the [Node checks](repo/tests/README.md#nodejs-workspaces) use
 `mise exec -- uv run --locked -m repo.scripts test-node` on a clean revision.
