@@ -155,6 +155,8 @@ def run_tlc(
             [
                 "java",
                 "-XX:+UseParallelGC",
+                # Skip HotSpot's native user-thread wait after Java shutdown hooks.
+                "-XX:UserThreadWaitAttemptsAtExit=0",
                 # TLA+ Tools 1.7.4 shares module files outside -metadir (tlaplus/tlaplus#378).
                 f"-Djava.io.tmpdir={tmp_path.absolute()}",
                 f"-DTLA-Library={library}",

@@ -309,6 +309,9 @@ copy of a failing configuration beside an absolute model must not stand
 in for the original. Require the original violation with the local name;
 a bad configuration, ambiguous wrapper or resolution failure supplies no
 use. Confirm that repeated checks retain separate observations.
+In `test_trace_before_evaluation_error`, let `PrintT` emit the initial
+state before `CHOOSE` fails on an empty set. Require the row and the
+evaluation error (exit 75), but no configuration link.
 
 Change only the final observation of a replay. Distinguish the named
 invariant witness from an exhausted search, a different violation and

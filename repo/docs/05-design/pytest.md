@@ -165,6 +165,14 @@ threads with `-lncheck final`, still checking temporal properties. Keep
 the normal TLC defaults otherwise. Neither option starts a pytest
 session or expands enrollment.
 
+Only the isolated TLC process uses `-XX:UserThreadWaitAttemptsAtExit=0`.
+On the locked Temurin 25 JVM this removes a [final wait for user threads in native code](https://github.com/adoptium/jdk25u/blob/1513e3f76ff3526c24d7d8610b38872fd653ab1f/src/hotspot/share/runtime/vmOperations.cpp#L497-L596).
+It occurs after [TLC flushes its output](https://github.com/tlaplus/tlaplus/blob/5a47802b5c391f59ecdd44117981f4ff8c0656ba/tlatools/org.lamport.tlatools/src/tlc2/TLC.java#L1118-L1136)
+and Java runs shutdown hooks. These checks need no asynchronous native
+writes at that point. Recheck that assumption when changing tools.
+Keep the subprocess timeout and wait for both exit and all output;
+neither a trace row nor a final message establishes completion.
+
 A configuration link records use, not a pass. On the locked checker
 require parsing of the expected module paths and either completion or a
 native violation (exit 0 or 10 through 14). An invocation alone, a parse

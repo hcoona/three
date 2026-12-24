@@ -96,6 +96,31 @@ def test_invalid_config(owner: Path, tmp_path: Path) -> None:
     assert uses(owner) == 0
 
 
+def test_trace_before_evaluation_error(owner: Path, tmp_path: Path) -> None:
+    """TLC can emit a real row and a final summary even when evaluation fails."""
+    source = owner / "specs/Sample.tla"
+    source.write_text(
+        r"""---- MODULE Sample ----
+EXTENDS TLC
+VARIABLE x
+Init == x = 0
+Next == x' = CHOOSE y \in {} : TRUE
+Emit == PrintT(x)
+====
+"""
+    )
+    (owner / "verification/Check.Case.cfg").write_text(
+        "INIT Init\nNEXT Next\nINVARIANT Emit\n"
+    )
+    trace = tmp_path / "rows"
+    result = run_tlc(owner, tmp_path, "Sample", "Check.Case", trace=trace)
+    assert f"Parsing file {source}" in result.stdout.splitlines()
+    assert trace.read_text().splitlines() == ["0"]
+    assert "no element of S satisfied P." in result.stdout
+    assert result.returncode == 75, result.stdout
+    assert uses(owner) == 0
+
+
 def test_no_launch_receipt(
     owner: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
