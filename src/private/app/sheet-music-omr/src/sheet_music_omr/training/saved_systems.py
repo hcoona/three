@@ -10,16 +10,32 @@ from __future__ import annotations
 
 import json
 import math
+from collections import Counter
+from dataclasses import replace
 from hashlib import sha256
 from typing import TYPE_CHECKING, cast
 
 from sheet_music_omr.assembly import AssemblyStatus, validate_system_prefix
 from sheet_music_omr.diagnostics import TextScoreError
 from sheet_music_omr.edition import rebase_segment_to_origin
-from sheet_music_omr.model import SystemDocument
+from sheet_music_omr.model import (
+    FromOption,
+    KeyOption,
+    LenOption,
+    Note,
+    Rest,
+    Spacer,
+    SystemDocument,
+    TimeOption,
+    TimeSymbol,
+    TimeSymbolOption,
+    ToOption,
+    Tuplet,
+)
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.review import review_markers
 from sheet_music_omr.semantics import carry_out, validate_document
+from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.training.asset_locks import TRAINDEV_GOLD_IDS
 from sheet_music_omr.training.decoding import SystemDecodeResult
 from sheet_music_omr.writer import write_carry_state, write_document
@@ -27,6 +43,8 @@ from sheet_music_omr.writer import write_carry_state, write_document
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from sheet_music_omr.model import Event
+    from sheet_music_omr.timeline import Frame
     from sheet_music_omr.training.decoding import AbstentionReason
 
 type Coordinate = tuple[int, int]
@@ -55,6 +73,61 @@ _FAILURES = (
 def _check(message: str, *, condition: bool) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def _event_content(event: Event) -> object:
+    # Only flags on the same owner commute. Do not flatten tuplets, sort
+    # chord members, or move a relation from one event to another.
+    if isinstance(event, (Note, Rest)):
+        return replace(event, flags=()), Counter(event.flags)
+    if isinstance(event, Spacer):
+        return replace(event, beams=()), Counter(event.beams)
+    if isinstance(event, Tuplet):
+        return replace(event, items=()), tuple(map(_event_content, event.items))
+    return event
+
+
+def _block_content(frame: Frame) -> object:
+    block = frame.block
+    # The timeline already resolved these options, including inherited
+    # state. The remaining symbols, repeats, endings and barlines matter.
+    effective = (KeyOption, TimeOption, LenOption, FromOption, ToOption)
+    options = Counter(
+        opt
+        for opt in block.options
+        if not isinstance(opt, effective)
+        and not (
+            isinstance(opt, TimeSymbolOption)
+            and opt.symbol is TimeSymbol.NUMERIC
+        )
+    )
+    lines = sorted(block.voices, key=lambda v: (v.staff, v.voice))
+    return (
+        replace(frame, block=replace(block, options=(), voices=())),
+        options,
+        tuple(
+            (replace(v, events=()), tuple(map(_event_content, v.events)))
+            for v in lines
+        ),
+    )
+
+
+def _preserves_reading(doc: SystemDocument) -> bool:
+    written = write_document(doc)
+    other = parse_document(written)
+    if not isinstance(other, SystemDocument) or validate_document(other):
+        return False
+    if write_document(other) != written:
+        return False
+    if doc == other:
+        return True
+    # A fixed point alone would also accept a writer that dropped a mark.
+    return (
+        replace(doc, blocks=()) == replace(other, blocks=())
+        and tuple(map(_block_content, build_timeline(doc).frames))
+        == tuple(map(_block_content, build_timeline(other).frames))
+        and carry_out(doc) == carry_out(other)
+    )
 
 
 def _read_row(row: object) -> SystemDecodeResult:
@@ -104,7 +177,7 @@ def _read_row(row: object) -> SystemDecodeResult:
     # projection without replacing or requiring byte equality with that text.
     _check(
         "Inconsistent canonical notation",
-        condition=parse_document(write_document(doc)) == doc,
+        condition=_preserves_reading(doc),
     )
     _check(
         "Selected carry mismatch",
