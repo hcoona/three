@@ -473,6 +473,44 @@ This check does not replace rights, exclusion, transposition and similarity
 checks, final manifest review or the minimum support decision. See the
 [self-authored examples](tests/test_work_partitions.py).
 
+#### Look for a missed transposition
+
+Different credits and different score digests can hide a transposition.
+The optional [shift screen](src/sheet_music_omr/training/shift_witnesses.py)
+compares complete synthetic scores before annotation. Supply one
+`(source_id, AssembledScore)` per screened source. Bind its `score_sha256`
+to the UTF-8 bytes of `write_document(score)`. The screen parses that text
+and checks the resulting score. Compare all the scores in one invocation;
+screening each proposed partition separately misses the very links that
+matter.
+
+```python
+from sheet_music_omr.training.shift_witnesses import shift_witnesses
+
+warnings = shift_witnesses(screened_sources, scores)
+links = set(work_links) | warnings.unresolved_links()
+plan = work_constraints(screened_sources, links, previous=prior_snapshot)
+```
+
+Use a reusable source roster and retain previous links on extension. The
+example leaves every new warning unresolved, so the work checker holds the
+connected groups. Inspect both lists of warnings before deciding identity:
+
+- `heads` compares the onset and duration of every pitched head. Two tied
+  quarters match two genuine attacks here.
+- `attacks` follows each named tie to its last member. Those tied quarters
+  now match a half note instead. Repeating a pitch does not extend a tie.
+
+Both comparisons retain simultaneous duplicates, exact time and total
+length. They allow one chromatic shift across both staves, using resolved
+accidentals and octave lines. Neither expands repeats. Both can match a
+shared-stem chord to separate voices, so **neither checks the printed
+answer**. One changed pitch can defeat both. Identical canonical copies
+already group by digest. Review markers, grace notes, later-ending tie-ins
+and scores without a pitched attack stop the screen. See the
+[boundary cases](tests/test_shift_witnesses.py). A warning is not a work
+identity, and no warning is not proof of independence.
+
 ### Prepare paired synthetic systems
 
 For an authorized [W9c fitting run](docs/synthetic-protocol.md#w9c-paired-score-and-image-qualification),
