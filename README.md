@@ -64,6 +64,7 @@ current rules and decisions behind the design.
 
 ## Local checks
 
+Before cloning for Linux package checks, see [checkout permissions](repo/docs/05-design/ci.md#local-merge-replay).
 From the repository root, review the configuration and run these commands
 with [mise](https://mise.jdx.dev/) installed.
 

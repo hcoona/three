@@ -162,9 +162,23 @@ supplies no passing verdict.
 
 Exercise the [local cases](../../tests/test_ci.py) with
 `mise exec -- uv run --locked pytest repo/tests/test_ci.py`.
+
+## Local merge replay
+
 To replay a merge, check out the requested merge commit with full history
 as a non-root Linux user on a filesystem supporting POSIX permissions.
 Permission tests skipped under root cannot establish a complete pass.
+
+Keep the checkout and temporary outputs under private parents (`0700`).
+In a dedicated subshell, set `umask 0022` **before cloning** and keep it
+for verification. The [DDNS](../../../scopes/cf-ddns-updater/docs/06-acceptance/update.md#ddns-003)
+and [Notifier](../../../scopes/coding-agent-notifier/docs/06-acceptance/distribution.md#package-001)
+tests check modes in the portable archives before extraction. A clean
+Git checkout made with `0077` can supply `0600` documents where the
+archives require `0644`. Changing the mask at test time cannot fix
+existing files. Use a fresh checkout rather than changing permissions
+in a shared worktree.
+
 Review and trust the [local configuration](../../../README.md#local-checks),
 install all tools with `mise install --locked` and run
 `mise exec -- uv run --locked -m repo.scripts ci --base BASE --head HEAD --candidate MERGE --attempt LOCAL`.
