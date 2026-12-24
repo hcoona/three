@@ -265,6 +265,34 @@ in one view, the whole path, and what changed outside it. Report answers
 recovered after abstention separately from corrections where both readers
 returned a complete first reading. Test on other music.
 
+**What else changes when a voice comes and goes?** Write `1` for a bar
+with the lower line and `0` for a bar without it. The pairs `1100/0011`
+and `1010/0101` both put the line in each position once. But alternating
+removes **every** `11` boundary. There is nowhere left to contrast two
+strikes of the same lower note with a tie across the barline.
+
+Even matching the two-bar patterns at each boundary leaves a choice.
+Compare these two self-authored pairs, reading each row left to right:
+
+| Pair | Version 1 | Version 2 | Bars 3–5 across the pair |
+| ---- | --------- | --------- | ------------------------ |
+| A    | `1011011` | `1101101` | `110`, `011`             |
+| B    | `1011101` | `1101011` | `111`, `010`             |
+
+Each version has five ones, two internal entries, two internal exits
+and two `11` boundaries. Swap the tails of A after bar four to get B.
+Both versions have a `1` at bar four, so the swap preserves the counts
+at every boundary. Yet B adds both an isolated lower note and a run of
+three bars with the lower line.
+
+This trade-off is unavoidable at any interior bar. Count versions with
+a `1` there. Subtract those with `11` on the left and those with `11` on
+the right. Add back `111` because it was subtracted twice. The result
+counts `010`. With the position and boundary counts fixed, each extra
+`010` therefore comes with an extra `111` at the same position. A change
+in recognition would not isolate the effect of practicing `010` alone.
+And `111` can mean three separate attacks, not one sustained sound.
+
 A structural edit can change spacing and the [scan key](../src/sheet_music_omr/synthetic/degrade.py).
 Check the actual breaks and the rest of each image before attributing a
 change to local ink. Do not alter the registered scan, count shared editions
