@@ -149,6 +149,28 @@ for when a grant is needed and how it ends.
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
+### Check programmatically written piano exercises offline
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
+  [#686](#design-and-plan-sheet-music-recognition). This is a development
+  check of [synthetic pages with known answers](../src/private/app/sheet-music-omr/docs/recognition-design.md#test-on-new-music-without-giving-up-known-answers),
+  not the proposed independent study.
+- **Accepted inputs and scope:** Prepare a separate procedure in the
+  [synthetic protocol](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md).
+  Require independent review and acceptance of this entry and that procedure
+  on `main` before implementing or running this check. Limit inputs to
+  original two-staff piano exercises composed by local code for development.
+- **Permitted effects:** On the owner's local CPU, offline and without
+  credentials, use installed tools to engrave and verify the notation, ink,
+  positive and negative controls, cross-system ties and unchanged W8 blind
+  crop outputs. Keep run artifacts private outside worktrees. Retain failures
+  and stop on uncertain provenance, isolation or integrity.
+- **Exclusions and closure:** No acquisition, installation, existing corpus
+  or `TEST` access, detector development or selection, model use, training,
+  independent evaluation, GPU, cloud, paid work, uploads of run material or
+  changes to prior runs or ledgers. Retire after independent review of the
+  local development disposition or on owner stop.
+
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
