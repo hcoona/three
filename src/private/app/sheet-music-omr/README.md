@@ -407,6 +407,46 @@ notation), `approve-overlays --overlays-sha256 SHA256 --note NOTE`,
 `run-copista` and `score-s0` (with `--formal` on `align`, `run-copista` and
 `score-s0` for clean-tree formal runs).
 
+### Can the returned crops distinguish the answers?
+
+Suppose a page has two systems. An edit adds a lower voice only on the
+second system. If both versions return just the same first crop, a reader
+of those pixels alone must give the same answer to both. Also watch for
+the reverse shortcut: if the second system returns only when two notes
+are tied, always answering “tied” is perfect on the returned examples.
+It says nothing about recognizing a repeated attack.
+
+After freezing a small, labeled exercise, use the
+[crop evidence check](src/sheet_music_omr/evaluation/crop_evidence.py)
+to count exact input conflicts. Here the bytes are invented:
+
+```python
+from sheet_music_omr.evaluation.crop_evidence import GrayCrop, crop_answer_limits
+
+first = GrayCrop(2, 1, b"\x00\xff")
+answers = {"a": "one voice", "b": "two voices", "c": "two voices"}
+returns = [("a", (first,)), ("b", (first,)), ("c", ())]
+limits = crop_answer_limits(answers, returns)
+assert limits.cases == 3 and limits.cases_in_conflict == 2
+assert limits.maximum_exact == 2
+assert limits.maximum_abstaining_on_empty == 1
+```
+
+Supply every planned case, using `()` for no returned crops. A missing
+record is an error. Match the complete ordered sequence of widths, heights
+and decoded grayscale bytes, not filenames or compressed encodings. For
+each distinct input, a deterministic reader can match at most the most
+frequent **whole answer**. Sum those counts, skipping the empty input's
+contribution if it must abstain. Keep the full denominator either way.
+
+This is an in-memory diagnostic, not a score or a prediction rule.
+The caller verifies the roster, correspondence and answer equivalence.
+Other inputs such as a page, draft, prompt or carried state can change
+the bound. Different pixels can still hide a mark, and differences in
+dimensions alone can reveal a choice. Check [the actual image and its
+reference](docs/recognition-design.md#choose-the-reference-for-the-image)
+separately. See the [self-authored controls](tests/test_crop_evidence.py).
+
 ### Check a saved reading before scoring it
 
 The [W8-compatible candidate path](src/sheet_music_omr/training/w9_scoring.py)
