@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections import deque
 from dataclasses import replace
 from hashlib import sha256
 
 import pytest
+from music21 import converter
 
 from sheet_music_omr import parse_document, to_musicxml_text
 from sheet_music_omr.evaluation import stats
@@ -39,6 +41,18 @@ _ROUTED = "multi_routed_arma_then_armb"
 _UNION = "multi_union_max_risk"
 _BOX = (15.5, 22.0, 920.0, 235.25)
 _CAL = {f: Calibrator("platt", "fit", 12, 20, 1.0, -f / 5) for f in range(4)}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _fresh_converter_registries():
+    """Start like a fresh scoring worker; restore the outer test process."""
+    # Each converter21 registration appends three entries to both music21
+    # queues. Inheriting the entire suite's history makes lookup quadratic.
+    # Leave real registration, parsing, alignment and scoring untouched.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(converter, "_registeredSubConverters", deque())
+        patch.setattr(converter, "_deregisteredSubConverters", deque())
+        yield
 
 
 def _bars(n, changes):
