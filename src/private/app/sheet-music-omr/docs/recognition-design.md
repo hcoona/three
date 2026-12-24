@@ -237,6 +237,22 @@ can preserve the total number of notes. Separately, test whether the
 upper note of a shared-stem octave survives. Losing it is not evidence
 that the reader missed a second voice.
 
+**Which repeat did the revision lose?** In a
+[two-bar exercise](../tests/test_voice_ownership.py), give the treble a
+second voice in bar one and write four separate bass eighths, G G A A, in
+bar two. The old reading omits the voice and ties the Gs. Two revisions
+restore the voice. One leaves the wrong tie alone. The other fixes the Gs
+but ties the As. Both gain a clean bar. Even the per-bar L1 difference
+counts, reference element counts and matching element counts agree between
+the revisions. Only the second revision loses the previously correct
+second A attack.
+
+Compare at each matched note, not just within each bar. Keep lost and
+restored attacks separate. Reverse the example by tying both pairs in the
+reference: a revision can also introduce a new attack where a note should
+continue. Check [both ends of the tie](../README.md#check-who-plays-a-note)
+and keep missing or ambiguous heads separate from either decision.
+
 **Challenge the shortcut, not just the error.** A reader could count heads
 at the start of each bar and still pass every version of a single-note
 exercise. Try the [four-bar controls](../README.md#vary-a-second-voice).

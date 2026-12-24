@@ -1,9 +1,15 @@
 """Self-authored symbolic piano exercises, not images or recognition results."""
 
+from collections import deque
 from dataclasses import replace
 from fractions import Fraction
 
+import pytest
+from music21 import converter
+
+from sheet_music_omr import AssemblyStatus, assemble, to_musicxml_text
 from sheet_music_omr.edition import FirstReading
+from sheet_music_omr.evaluation.scorer import score_prediction
 from sheet_music_omr.evaluation.voice_ownership import (
     MemberAddress,
     Ownership,
@@ -259,6 +265,84 @@ def test_local_fix_does_not_hide_neighboring_bass_damage():
     assert {a for a in after if after[a].attack_owner_changed} == {
         MemberAddress(2, 2, 2, _Q, _Q, ("F", 3, 0))
     }
+
+
+@pytest.mark.parametrize(
+    "tied", [False, True], ids=["reattacks", "continuations"]
+)
+def test_same_bar_counts_can_hide_a_new_attack_error(tied, monkeypatch):
+    """Restoring the treble voice need not preserve the second bass A."""
+    # Keep repeated converter registrations local to this scoring exercise.
+    monkeypatch.setattr(converter, "_registeredSubConverters", deque())
+    monkeypatch.setattr(converter, "_deregisteredSubConverters", deque())
+
+    def music(*, lower_voice, tie_g, tie_a):
+        voice = "1.2: B3/2[down]\n" if lower_voice else ""
+        g = "G3{tie@r1:start}/8 G3{tie@r1:end}/8" if tie_g else "G3/8 G3/8"
+        a = "A3{tie@r2:start}/8 A3{tie@r2:end}/8" if tie_a else "A3/8 A3/8"
+        return _systems(
+            f"m 1\n1.1: F5/4[up] C5/4[up]\n{voice}2.1: E3/2\n"
+            f"m 2\n1.1: C5/4 D5/4\n2.1: {g} {a}\n"
+        )
+
+    def xml(systems):
+        result = assemble(systems)
+        assert result.status is AssemblyStatus.SUCCESS
+        assert result.score is not None
+        return to_musicxml_text(result.score)
+
+    reference = music(lower_voice=True, tie_g=tied, tie_a=tied)
+    reference_xml = xml(reference)
+    eighth = Fraction(1, 8)
+    b3 = MemberAddress(1, 1, 1, Fraction(0), _HALF, ("B", 3, 0))
+    second_g = MemberAddress(2, 2, 2, eighth, eighth, ("G", 3, 0))
+    second_a = MemberAddress(2, 2, 2, 3 * eighth, eighth, ("A", 3, 0))
+    tracked = (b3, second_g, second_a)
+
+    def continuation(owners):
+        if not owners:
+            return None
+        (owner,) = owners  # Each pitch here has at most one owner.
+        return owner.continuation
+
+    def inspect(systems):
+        score = score_prediction(xml(systems), reference_xml)
+        assert score.parse_valid
+        assert score.alignment == ((0, 0), (1, 1))
+        counts = [
+            (m.layer1_counts, m.element_totals, m.element_identical_layer1)
+            for m in score.measures
+        ]
+        rows = _rows(reference, systems)
+        # Require positive coverage even for the heads that remain correct.
+        states = {
+            address: (continuation(row.expected), continuation(row.observed))
+            for address, row in rows.items()
+            if address in tracked or row.expected != row.observed
+        }
+        return counts, states
+
+    clean, unchanged = inspect(reference)
+    old, before = inspect(music(lower_voice=False, tie_g=not tied, tie_a=tied))
+    kept, same = inspect(music(lower_voice=True, tie_g=not tied, tie_a=tied))
+    moved, changed = inspect(
+        music(lower_voice=True, tie_g=tied, tie_a=not tied)
+    )
+
+    assert [c[0] for c in clean] == [{}, {}]
+    assert [c[0] for c in old] == [
+        {"pitch": 1, "rhythm_rest": 1},
+        {"tie": 1},
+    ]
+    assert kept == moved
+    assert [c[0] for c in moved] == [{}, {"tie": 1}]
+
+    hit = (tied, tied)
+    error = (tied, not tied)
+    assert unchanged == {b3: (False, False), second_g: hit, second_a: hit}
+    assert before == {b3: (False, None), second_g: error, second_a: hit}
+    assert same == {b3: (False, False), second_g: error, second_a: hit}
+    assert changed == {b3: (False, False), second_g: hit, second_a: error}
 
 
 def test_staff_or_duration_change_leaves_missing_and_extra_addresses():
