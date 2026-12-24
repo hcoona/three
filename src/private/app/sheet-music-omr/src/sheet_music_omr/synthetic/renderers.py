@@ -58,14 +58,17 @@ from sheet_music_omr.harness.systems import (
 )
 from sheet_music_omr.musicxml_events import (
     ProtocolDefectError,
+    musicxml_pitch,
     read_score,
     voice_staves,
 )
 from sheet_music_omr.musicxml_reverse import (
     MusicXmlError,
+    _line_of,
     _parse_xml,
     from_musicxml,
 )
+from sheet_music_omr.musicxml_ties import TieMark, numbered_pairs
 from sheet_music_omr.supplementary import compare_file
 from sheet_music_omr.synthetic.degrade import estimate_staff_space
 from sheet_music_omr.synthetic.ledgers import (
@@ -81,6 +84,7 @@ if TYPE_CHECKING:
     from fractions import Fraction
 
     from sheet_music_omr.harness.musescore import MuseScore
+    from sheet_music_omr.musicxml_events import PitchKey, XmlEvent
     from sheet_music_omr.synthetic.degrade import Box
 
 
@@ -1509,6 +1513,83 @@ def _value(node: ET.Element) -> str:
     return " ".join("".join(node.itertext()).split())
 
 
+def _tie_marks(note: ET.Element) -> dict[str, str | None]:
+    marks = note.findall("notations/tied") or note.findall("tie")
+    roles: dict[str, str | None] = {}
+    for mark in marks:
+        kind = mark.get("type")
+        if kind not in ("start", "stop") or kind in roles:
+            msg = "Unsupported or repeated source tie endpoint"
+            raise RenderRejected(msg)
+        roles[kind] = mark.get("number")
+    return roles
+
+
+def _tie_pairs[T](marks: list[TieMark[T]]) -> list[tuple[T, T]]:
+    pairs = numbered_pairs(marks)
+    if pairs is not None:
+        return pairs
+
+    # A lone unnumbered tie needs no choice of member. Never let
+    # a matching export resolve ambiguous source unisons.
+    if any(number is None for _, _, number in marks):
+        match marks:
+            case [(a, "start", _), (b, "stop", _)]:
+                return [(a, b)]
+            case [(b, "stop", _), (a, "start", _)]:
+                return [(a, b)]
+    msg = "Unresolved source tie endpoints"
+    raise RenderRejected(msg)
+
+
+def _tie_compatible(start: XmlEvent, end: XmlEvent) -> bool:
+    # Canonical MusicXML encodes the owning staff in <voice>. The
+    # measure-local majority used for MEI layer checks can change at a bar.
+    def line(event: XmlEvent) -> tuple[int, int]:
+        if event.notes[0].find("voice") is None:
+            return event.staff + 1, 1
+        return _line_of(event.voice)
+
+    if end.grace:
+        return False
+    if start.grace and start.measure == end.measure:
+        return line(start) == line(end) and start.order < end.order
+    return start.staff == end.staff or line(start)[0] == line(end)[0]
+
+
+def _source_ties(
+    events: tuple[XmlEvent, ...],
+) -> Counter[tuple[object, ...]]:
+    """Bind source IDs before looking at the export, even across bars."""
+    groups: dict[
+        tuple[int, Fraction, PitchKey], list[TieMark[tuple[XmlEvent, str]]]
+    ] = defaultdict(list)
+    for event in events:
+        for note in event.notes:
+            roles = _tie_marks(note)
+            if not roles:
+                continue
+            pitch = musicxml_pitch(note)
+            if pitch is None:
+                msg = "Missing pitch at a source tie"
+                raise RenderRejected(msg)
+            head = event, note.attrib["id"]
+            for role, time in (("stop", event.start), ("start", event.end)):
+                if role in roles:
+                    groups[event.part, time, pitch].append(
+                        (head, role, roles[role])
+                    )
+
+    ties: Counter[tuple[object, ...]] = Counter()
+    for marks in groups.values():
+        for (start, a), (end, b) in _tie_pairs(marks):
+            if not _tie_compatible(start, end):
+                msg = "Incompatible source tie endpoints"
+                raise RenderRejected(msg)
+            ties[a, b] += 1
+    return ties
+
+
 def _add_note_refs(  # noqa: C901, PLR0912
     score: str, facets: _FacetCounts, units: Mapping[tuple[int, int], int]
 ) -> _NotePositions:
@@ -1517,7 +1598,7 @@ def _add_note_refs(  # noqa: C901, PLR0912
     note_positions: _NotePositions = {}
     layers: dict[tuple[int, int], dict[object, list[str]]] = defaultdict(dict)
     chords: dict[tuple[int, Fraction, str, str], list[str]] = defaultdict(list)
-    tied: dict[tuple[object, ...], str] = {}
+    facets["tie"].update(_source_ties(xml_score.events))
     for event in xml_score.events:
         measure = event.measure + 1
         staff = event.staff + 1
@@ -1526,6 +1607,9 @@ def _add_note_refs(  # noqa: C901, PLR0912
         onset = _stamp(event.onset, units[measure, staff])
         for note in event.notes:
             ident = note.attrib["id"]
+            if not ident or ident in note_positions:
+                msg = "Empty or duplicate source note ID"
+                raise RenderRejected(msg)
             layer.append(ident)
             note_positions[ident] = (measure, staff, onset)
             if staff != layer_staff + 1:
@@ -1550,19 +1634,6 @@ def _add_note_refs(  # noqa: C901, PLR0912
                     mark.get("direction", ""),
                 )
                 chords[key].append(ident)
-            types = {
-                mark.get("type") for mark in note.findall("notations/tied")
-            }
-            if not types:
-                types = {mark.get("type") for mark in note.findall("tie")}
-            tie_key = (staff, voice, event.written_pitch(note))
-            fallback_key = (staff, event.written_pitch(note))
-            if "stop" in types or "continue" in types:
-                prev_id = tied.pop(tie_key, "") or tied.pop(fallback_key, "")
-                facets["tie"][prev_id, ident] += 1
-            if "start" in types or "continue" in types:
-                tied[tie_key] = ident
-                tied[fallback_key] = ident
     chord_rep: dict[str, str] = {}
     for event in xml_score.events:
         first_id = event.notes[0].attrib["id"]
@@ -1749,7 +1820,7 @@ def _mei_controls(  # noqa: C901, PLR0912
         tag = mark.tag
         raw_start = _fragment(mark.get("startid", ""))
         raw_end = _fragment(mark.get("endid", ""))
-        if tag in {MEI_DIGIT_TAG, "tie"}:
+        if tag == MEI_DIGIT_TAG:
             start = (
                 chord_map[raw_start][0] if raw_start in chord_map else raw_start
             )
@@ -1852,8 +1923,6 @@ def _mei_controls(  # noqa: C901, PLR0912
             facets["dynamic"][
                 ordinal, staff, _mei_onset(mark, positions, start), _value(mark)
             ] += 1
-        elif tag == "tie":
-            facets["tie"][start, end] += 1
 
 
 def _mei_walk_tuplet_tree(
@@ -1956,6 +2025,32 @@ def _mei_chord_maps(
     return chord_map, chord_rep
 
 
+def _mei_ties(mei: ET.Element) -> Counter[tuple[object, ...]]:
+    """Compare only unique note references, never chord representatives."""
+    result: Counter[tuple[object, ...]] = Counter()
+    if mei.find(".//tie") is None:
+        return result
+    ids = Counter(map(_mei_id, mei.iter()))
+    heads = {
+        name
+        for note in mei.iter("note")
+        if (name := _mei_id(note)) and ids[name] == 1
+    }
+    controls = {
+        tie for measure in mei.iter("measure") for tie in measure.findall("tie")
+    }
+    for tie in mei.iter("tie"):
+        start = _fragment(tie.get("startid", ""))
+        end = _fragment(tie.get("endid", ""))
+        if tie in controls and start in heads and end in heads:
+            result[start, end] += 1
+        else:
+            # Count an unresolved export as a discrepancy, even if the
+            # source has no ties. No valid source pair has a missing ID.
+            result[None, None] += 1
+    return result
+
+
 def compare_mei_supplementary(x_inj: str, mei_text: str) -> Counter[str]:
     """Compare MEI facets using source note IDs and measure-local sites."""
     expected: _FacetCounts = defaultdict(Counter)
@@ -1965,6 +2060,7 @@ def compare_mei_supplementary(x_inj: str, mei_text: str) -> Counter[str]:
     note_positions = _add_note_refs(x_inj, expected, units)
     _expected_directions(x_inj, units, expected)
     mei = _normalized_mei(mei_text)
+    actual["tie"].update(_mei_ties(mei))
     for ln in _credit_lines(x_root):
         expected["heading"][(ln,)] += 1
     for ln in _mei_heading_lines(mei):
