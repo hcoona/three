@@ -25,11 +25,11 @@ dependencies:
   - .agents/skills/develop-behavior/SKILL.md
   - .agents/skills/develop-behavior/apm.yml
   deployed_file_hashes:
-    .agents/skills/develop-behavior/SKILL.md: sha256:ed7e6cfcba6c7cce9ee859109d58de477eb6ab2a9b09ee9c0b9a8bda41322b80
+    .agents/skills/develop-behavior/SKILL.md: sha256:9714c99a8b125083bcb0938fe11836ddd7500856192529495e9c08c0fb160792
     .agents/skills/develop-behavior/apm.yml: sha256:fe105ed514d35002063b7e46c0a84256577bd7a18918c6745ec8b1681808a265
   source: local
   local_path: ./scopes/develop-behavior/src/develop-behavior
-  content_hash: sha256:906a64d2248a49470193e66a58a3087017229807130928d55b536718dc4759b1
+  content_hash: sha256:1031004fa7f6ad1638a6ef949b2248a2ab452c421ca232633571901729358c68
 - repo_url: _local/enterprise-translation-team
   name: enterprise-translation-team
   version: 0.1.0
@@ -143,11 +143,11 @@ dependencies:
   - .agents/skills/review-verification/SKILL.md
   - .agents/skills/review-verification/apm.yml
   deployed_file_hashes:
-    .agents/skills/review-verification/SKILL.md: sha256:d9ec4f71f3e11a78264e03883c510a9d8bd432378bfdccbe190d4ac4849a6868
+    .agents/skills/review-verification/SKILL.md: sha256:5adc6f5359e43f8cceda8f8a6f16c2d4c204a07e1aecd12b9a249d9bfc450685
     .agents/skills/review-verification/apm.yml: sha256:869cf35f3eb9a7bfac2c2615ce59beb4a7a0970cddc993f3c45b9fd56e39cdf3
   source: local
   local_path: ./scopes/review-verification/src/review-verification
-  content_hash: sha256:4852f4fa69c2df3620ed941d39bb012d1ac55753ad4433e6fd3422783b3b5558
+  content_hash: sha256:9d21c3298b528fa4fa84b203ebc2348403467cfc60920e0bb6d16a73b2280233
 - repo_url: _local/scholarly-publication
   name: scholarly-publication
   version: 0.1.0
@@ -239,7 +239,7 @@ deployments:
   owners:
   - ./scopes/develop-behavior/src/develop-behavior
   active_owner: ./scopes/develop-behavior/src/develop-behavior
-  content_hash: sha256:ed7e6cfcba6c7cce9ee859109d58de477eb6ab2a9b09ee9c0b9a8bda41322b80
+  content_hash: sha256:9714c99a8b125083bcb0938fe11836ddd7500856192529495e9c08c0fb160792
 - kind: project-relative
   target: antigravity
   value: .agents/skills/develop-behavior/apm.yml
@@ -500,7 +500,7 @@ deployments:
   owners:
   - ./scopes/review-verification/src/review-verification
   active_owner: ./scopes/review-verification/src/review-verification
-  content_hash: sha256:d9ec4f71f3e11a78264e03883c510a9d8bd432378bfdccbe190d4ac4849a6868
+  content_hash: sha256:5adc6f5359e43f8cceda8f8a6f16c2d4c204a07e1aecd12b9a249d9bfc450685
 - kind: project-relative
   target: antigravity
   value: .agents/skills/review-verification/apm.yml

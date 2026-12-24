@@ -99,8 +99,15 @@ affected deployment with its source. Move that deployment directory
 aside, retry the frozen install and reconcile any local edits before
 discarding the backup.
 
-Edit the source package. Run `mise exec -- apm install --no-frozen` to
-refresh the local snapshot, review the lockfile diff and run
+Edit the source package. Refresh the shared lock in a disposable checkout
+with those edits. Set `CI=1` just for `apm install --no-frozen`
+(on Linux, `mise exec -- env CI=1 apm install --no-frozen`). This keeps
+[APM 1.0.0](https://github.com/microsoft/apm/blob/0bed940a8fc4319254c7b32b29ef09de7eed03cc/src/apm_cli/install/harness_overlay.py#L564-L590)
+from automatically adding personal targets. Otherwise it can write extra
+ignored files or change the recorded target for a shared skill even when
+its bytes are unchanged.
+
+Review the lockfile diff, including destinations and owners, and run
 `mise exec -- apm audit --ci`. Commit the source and lockfile together.
 When changing a package or upgrading APM, run
 `mise exec -- uv run --locked pytest -m apm`. This checks the

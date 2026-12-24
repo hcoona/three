@@ -23,6 +23,10 @@ and its checker together. Missing review is not an undecided policy.
    assertions, model bounds, assumptions, skips, tooling, hooks and workflows.
    Which bad product or lost check could now pass? An unchanged test count
    is not an answer. Include paths that stopped participating.
+   Set aside case labels. Can the fixture still produce the cases the
+   contract distinguishes, and can the observer tell them apart when
+   the caller acts? Check for a shared conversion that hides the same
+   difference on both sides. Allow variations the contract treats alike.
 3. Trace one concrete failure from input to consumer observation. Look for
    a test of internals instead of the installed product, a mock sharing the
    implementation's assumption or a missing target. Prefer a small reversible

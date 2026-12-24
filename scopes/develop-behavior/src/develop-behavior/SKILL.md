@@ -25,9 +25,13 @@ the decision is clear. Do not create human input on the author's behalf.
    or commit point. State new assumptions and whether progress is preserved.
    Retain native names. Write the correspondence explicitly when names differ.
 4. Derive an implementation check independently of the code under test.
-   Prefer replaying model observations or comparing real outputs. Exercise
-   a fault that leaves compilation or other tests green. Restore the working
-   case. A model pass and a code pass alone are not a conformance comparison.
+   Prefer replaying model observations or comparing real outputs. Follow
+   a distinction the caller needs through the actual inputs and results.
+   A shared helper can erase it from both the input and the expectation.
+   Where possible, map the observations at the caller's decision point
+   back to the model without relying on case labels. Exercise a fault that leaves
+   compilation or other tests green. Restore the working case. A model
+   pass and a code pass alone are not a conformance comparison.
 5. Update the owner's requirements, contracts, design, tests and acceptance
    links together. Run the repository's route check and the affected
    consumer and model checks. Inspect actual selected IDs and exits, not
