@@ -407,6 +407,43 @@ notation), `approve-overlays --overlays-sha256 SHA256 --note NOTE`,
 `run-copista` and `score-s0` (with `--formal` on `align`, `run-copista` and
 `score-s0` for clean-tree formal runs).
 
+### Check a saved reading before scoring it
+
+The [W8-compatible candidate path](src/sheet_music_omr/training/w9_scoring.py)
+takes a **selected system reading**, not the model's first beam. W8 could
+restore a missing tuplet or infer a meter without marking the system as
+salvaged. A later system can inherit earlier repairs. Dropping explicit
+salvage rows cannot reconstruct what the model first saw or proposed.
+
+For a [baseline comparison](docs/training-protocol.md#w9-recognition-and-model-evaluation-protocol):
+
+1. Independently authenticate the original export and settings, draft,
+   ordered crop digests and input calibrators. A rejected beam can leave
+   a score on an abstention. The [saved-system reader](src/sheet_music_omr/training/saved_systems.py)
+   checks row consistency but cannot recover missing crop identities from
+   an abstention. It preserves the original text even when the canonical
+   spelling differs.
+2. Give `freeze_w8_compatible` only verified blind inputs. Keep its
+   `commitment()` separately. Compare both budgets for each reader, the
+   primary-first route and the union against an independent W8 pass and
+   the historical flag file. A matching count is not a matching list.
+3. Only after both commitments match, use `score_frozen_candidate` with
+   the retained commitment and verified references. Report each reader's
+   own transcription separately. The two combined policies rank locations
+   in the initial draft; neither produces a combined transcription. Use
+   [post-reveal accounting](src/sheet_music_omr/evaluation/review_opportunity.py)
+   to count distinct errors reached by those locations.
+
+A page with no detections remains in the candidate's page inventory and
+its reference bars count as unmatched. The original W8 pass could instead
+stop on a reference page absent from its detection map. Such a stop is not
+a successful replay. Do not silently narrow either input.
+
+These functions work in memory. They do not authenticate a run, acquire
+data, launch a model or authorize revealing a reference. For self-authored
+software examples see [saved rows](tests/test_saved_systems.py) and
+[blind rankings and scores](tests/test_w9_scoring.py).
+
 ### Rehearse a Spot reservation offline
 
 [SpotLedger](src/sheet_music_omr/training/spot_reservations.py) exercises
