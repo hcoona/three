@@ -167,6 +167,86 @@ finger is a separate question about the distribution of examples. A native
 digit is not a prerequisite for teaching the printed shape of an injected one.
 Neither origin waives [image qualification](synthetic-protocol.md#qualify-the-actual-image-and-target-together).
 
+### Test on new music without giving up known answers
+
+**Design proposal for [#2283](https://github.com/hcoona/three/issues/2283),
+not a run protocol.** Does practicing second-voice entries, exits and
+reattacks help a pianist get a complete first transcription of other
+works without a draft? Keep synthetic pages on both sides: start with
+notation, then engrave it. The score tells us what to check. It does not
+tell us whether the mark survived or the reader has seen the music before.
+
+**Separate the work from the image.** Re-engraving an eligible existing
+work is still the preferred way to get musical context with a known
+answer. If prior use cannot be established, changing the font, key or
+random seed cannot make that work unseen. A separate study could instead
+test one designated engraving per independently created new two-staff
+piano work. Its result would concern those editions, not existing
+repertoire, photographs or scans.
+
+1. **Specify the contrast before fitting.** Compare ordinary practice with
+   replacing a fixed share of the same source passages with
+   [second-voice exercises](#test-where-a-second-voice-enters-and-leaves).
+   Match starting weights, work exposure, rendering policy, update budget,
+   seeds, checkpoint rule and decoding. The notation and targets change:
+   check each arm's actual pixels, prompts, target tokens, masks and loss
+   contribution. Report exposure and token differences. This tests a
+   practice mix, not a single voice pattern or a
+   [same-target scan comparison](training-protocol.md#shared-comparison-procedure).
+2. **Keep confirmation separate.** Before development, specify musical
+   coverage, grouping, exclusions and sampling. After locking both readers,
+   a separate team could compose complete works or generate them from
+   independently specified rules, without seeing development examples
+   or outputs. Keep the pieces, private rules and seeds out of fitting,
+   monitoring and selection. An independent custodian would verify
+   rights, creation and access history, screen arrangements,
+   transpositions, reused templates and near duplicates, and seal the
+   roster, exclusions, pages and answers. Count related versions together.
+   A creation date cannot establish musical independence. Unresolved
+   overlap blocks an unseen-work claim; do not reset prior assignments.
+3. **Check for shortcuts.** Even different generators could always add the
+   second voice in bar three. A reader could then guess from position.
+   Include separate controls where the same passage at the same position
+   appears with and without the line. Check each print against its own
+   frozen variant, including actual breaks, both tie ends and final input.
+   Present variants separately without feedback. Keep controls with their
+   parent work, outside the primary count. Before sealing the panel, hold
+   any pair whose engraving omits a required mark. A reference defect
+   discovered after sealing stops the affected inference; do not shrink
+   the denominator, replace a work or change the answer. If a blind reader
+   drops a clearly printed system from a qualified page, retain the failed
+   reading. Supplying the missing crop can diagnose it, not erase it.
+4. **Compare the first readings.** Give both readers the same complete
+   pages, no draft, reference boxes or reference carry. Freeze outputs,
+   choices and failures before revealing the answers. Compare the share
+   of works transcribed completely and correctly, weighting each work once.
+   Require valid assembly, no missing or extra material, no unresolved
+   slots and agreement on all prespecified content. An abstention cannot
+   pass; an arm that never ran has no score. Keep the
+   [bar-level comparison](#account-for-what-changed) alongside this result.
+   Locate new and repaired mistakes separately at genuine repeats, tied
+   notes, chord members, the other staff and cross-system endpoints.
+   Missing evidence cannot establish safety.
+
+Before fitting, set the smallest useful gain and each harm limit,
+including the unit, denominator and treatment of unknowns. Suppose the
+control reads 10 of 100 genuine reattacks correctly and the new reader
+loses two of those. The loss among previously correct reattacks is
+`2/10`, not `2/100`. Identify those opportunities from the control and
+reference after reveal, never from the new reader's output. No
+opportunities means no rate.
+
+Use separate development works to plan independent support and paired
+uncertainty, allowing for related authors or templates. Report sensitivity
+to removing each work. To support the claim, the lower bound on gain
+would have to reach the target and the upper bounds on harm stay within
+their limits under the planned joint analysis. Insufficient support or
+inconclusive bounds leave the question open.
+
+This proposal admits no sources and changes no gates. New music and this
+training contrast would need their own [scope and evaluation rules](#check-the-proposed-comparison)
+before use. They do not replace W9c qualification or real-page evaluation.
+
 ### Vary marks within an edition
 
 **Decision:** Mix marked and unmarked notes in the same system. Keep the
