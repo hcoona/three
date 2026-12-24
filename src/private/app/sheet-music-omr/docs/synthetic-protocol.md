@@ -47,6 +47,8 @@ entry, this record governs:
 - blind off-the-shelf system-detection benchmarking (`comb + DP`,
   `kobimusic/copisteria`, and isolated external `homr` CLI) and candidate
   carry-state system-assembly validation (W5);
+- the separate [offline piano exercise check](#offline-piano-exercise-check)
+  on programmatically written development material only;
 - a separate [shared staff evidence check](#shared-staff-evidence)
   outside training and recognition evaluation, including separately
   bounded [Mutopia](#mutopia-snapshot) and
@@ -763,6 +765,151 @@ locked92` which requires `--formal`; the `PR #1752` Wave execution grant ended
   privacy-scan hit aborts immediately with non-zero exit status, preserves
   append-only ledgers and sanitized local diagnostics for inspection, and writes
   no unsanitized report.
+
+## Offline piano exercise check
+
+**Question for [#2283](https://github.com/hcoona/three/issues/2283).**
+Can both sides of a change in a second voice reach a reader as distinct
+crops with the relevant ink still present? Test this on programmatically
+written **development** exercises. Require the applicable
+[Delivery Wave](../../../../../docs/delivery-wave.md) entry and this procedure,
+independently reviewed and accepted on `main`, before implementation or
+execution. This is a separate local check, not W4/W5 execution, W9c
+admission, training or the
+[independent study](recognition-design.md#test-on-new-music-without-giving-up-known-answers).
+Never promote any of these examples to unseen music.
+
+### Fix the exercise and the denominator
+
+Use three original two-staff backgrounds in 2/4, each with twelve written
+bars on one page and system starts at 1, 5 and 9. Vary the moving line's
+rhythm and contour across backgrounds. Keep a shared-stem two-note chord
+in bar 1. Use the treble at the first break, treble at the second break
+and bass at the first break, respectively, for the added part. Cross the
+following choices within each background:
+
+- In the bars on either side of the chosen break, add an independent
+  half note in neither bar, just the earlier, just the later, or both.
+  For both, write the same pitch twice, either struck twice or tied.
+  Keep the moving line. No added line does not mean a printed rest.
+- On the other staff, independently switch between a tie and a repeated
+  attack across the other break and between two quarters in bar 7.
+
+This gives `3 × 5 × 2 × 2 = 60` planned pages and `180` system positions.
+Compare only one change at a time, holding the other choices fixed:
+48 single-note additions along the four edges of the untied presence
+square, 12 ties on the added line, 30 ties across the other break and
+30 within-bar ties. Keep all 120 pairs. Neither a missing head nor a
+missing crop is an untied control. These are repeated conditions, not
+independent works. No substitution, layout search or detector tuning.
+
+### Freeze and check the evidence
+
+1. Before drawing, freeze the generator and independent expected event
+   table, cases, order, pitch and rhythm rules, anonymous page keys,
+   controls, checks and intended edits. Use no external music. Require
+   valid Text Score 2, canonical MusicXML round trip and exact assembly at
+   the actual breaks. Independently reconstruct both staves' clocks from
+   the XML, including chord members, voice, duration and both printed and
+   playback tie ends. Check the directed pairs, attack changes, carry and
+   unchanged neighbors. Allow only reversible layout and ID annotations
+   on the engraving copy. Do not derive the answer from the export.
+2. Use installed Verovio 6.4.1 with Bravura, encoded breaks, XML ID seed
+   123, scale 100, staff and system spacing 12, no header or footer, fixed
+   1340 by 1900 viewport. Rasterize that SVG on white at the same size
+   with CairoSVG 2.9.1 and Pillow 13.0.0. This is one clean diagnostic
+   view, not a substitute for either W9c renderer or registered scans.
+   Check the native MEI against the labeled input with the project's
+   musicdiff and supplementary checks. Reconcile actual bars, layers,
+   staff lines, head positions, stems, chord membership and tie endpoints
+   with that edition. Apply the [paper rules](text-format.md#transcription-rules)
+   independently of the encoded IDs: use rhythmic overlap, shared stems
+   and stem direction for voices. Use actual head extents and centers,
+   vertical placement and staff edges to assign arc ends. Check both
+   head ends within a system. Across systems require four contacts:
+   source head to the staff end, then the continuation edge after the
+   opening signs to the target head. Keep an unresolved outgoing arc
+   distinct from a tie established across the break. Neither MEI identity
+   nor successful assembly proves printed attachment.
+3. Give the unchanged [W8 blind extraction](../src/sheet_music_omr/training/w8_runner.py)
+   only opaque keys, page numbers and original PNGs in a separate process.
+   No source, reference geometry, controls or expected system count.
+   Freeze all returns, including empty lists, before joining by actual
+   staff coordinates. Require each returned box to contain the full
+   ten-line extent of exactly one system and no staff from another,
+   in order, with no missing or extra boxes. Count omissions, duplicates,
+   merges, splits, clipping and unknowns. Never supply an answer box.
+4. Verify a no-op redraw pixel for pixel. On copies of the same SVG tree
+   suppress only the intended cue, without reflow. Check each added head
+   and stem, both members and the common stem of the guard chord, both
+   heads of every tied or repeated pair and each arc fragment separately.
+   On the page and after resampling require at least four distinct pixels
+   darkened by at least 64 on the 0–255 scale per head or stem and in
+   each horizontal third of each fragment. Use the full original arc
+   extent to set the thirds. This measures local signal only.
+5. Before drawing, fix how to locate required regions and test for the
+   same local pattern on **both** sides. Locate each side from its own
+   staff, bars, neighboring events and expected pitch, not the other
+   image's absolute coordinates. Require surrounding notes, no replacement
+   rest or extra voice in an absent slot, and both correct heads without
+   a joining arc for a reattack. If neighboring ink also satisfies the
+   positive test there, or attachment or absence is uncertain, hold the
+   pair. Count changes elsewhere separately; do not attribute them to
+   a single glyph.
+6. Repeat the local checks through the original floor/ceiling crop and
+   actual bicubic resize, never a new detection. First reproduce all
+   returned grayscale bytes exactly. Map the complete required regions,
+   including negative search areas and all endpoints, through both stages.
+   Each must survive in its own unique system crop. Loss of any target
+   foreground, clipped regions or ambiguous ownership preclude complete
+   support even if the remaining pixels pass. Record other clipping.
+7. Exercise intact and absent controls and deliberate wrong-member,
+   wrong-staff, missing-fragment, clipped, substituted and incomplete
+   cases. Reject a misplaced edge end with correct IDs and arc body,
+   a local mimic in a negative control, a cropped-away negative region
+   with its neighbors intact and a cut tip above the signal threshold.
+   Include two different answers with identical observed crops.
+   Require the intended decisions before relying on the check. Compare
+   ordered crop dimensions and bytes, retaining multiplicity and empty
+   cases. Check count and dimension shortcuts separately. Report page
+   and crop support by condition and both sides of each edit. A pair
+   needs both complete pages, all local positive and negative checks,
+   intact protections and distinct returned evidence. Differences in size
+   or unrelated pixels cannot rescue failed local checks. Report partial
+   evidence without upgrading the pair. Only all planned pairs support
+   a complete panel; otherwise identify the first failing stage and keep
+   the full denominator.
+   Even complete support does not establish legibility, effective loss,
+   recognition accuracy or transfer.
+
+### Run locally and stop safely
+
+Use only the owner's offline CPU and existing tools. Bind the clean
+accepted project source, dependency lock, local scripts, interpreters,
+libraries, renderer resources, fonts, options and inputs by digest before
+use and verify them afterwards. Use a fresh private directory outside all
+worktrees with no symlink traversal. Isolate each worker with a clean
+environment, no credentials, loopback only, no GPU, read-only tools and
+inputs, and only its own outputs and temporary storage writable. Forbid
+external resources in drawings. Bound each worker to 300 seconds. Kill
+and reap the process tree on timeout and clean scratch only after confirmed
+exit. Keep the original plan, stage receipts, failures and outputs locally;
+do not open old corpora, ledgers or `TEST`. No installation, acquisition,
+model use, training, paid work or uploads of run material.
+
+Only with a verified evidence chain may unsupported notation, engraving
+defects, uncertain ink or failed delivery be held as individual cases.
+Stop the entire check on uncertain provenance, isolation or integrity,
+including missing records, a failed no-op redraw, crop replay drift or
+doubt about shared checks. Also stop on failed controls, broken bindings,
+tool errors, timeout or incomplete cleanup. Do not retry automatically.
+Keep the first stop and document the cause and correction before any new
+attempt. A changed question or criterion needs a separate disposition,
+not a relabeled success. Require
+independent review of the checks and the final local disposition, including
+a separate recount. Keep private artifacts on the machine; follow
+[the privacy boundary](requirements.md#omr-req-015-privacy-and-fixture-provenance)
+for any public reporting.
 
 ## W9c paired score and image qualification
 
