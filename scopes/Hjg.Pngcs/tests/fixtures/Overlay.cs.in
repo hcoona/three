@@ -1,0 +1,156 @@
+/*
+ * ImageOcclusionEditorWinUI3 - A WinUI 3 application for creating image occlusion cards
+ * Copyright (C) 2025 Shuai Zhang
+ *
+ * This file contains code derived from ImageOcclusionEditor by SuperMemo Community,
+ * which is licensed under the MIT License.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+using System.Text;
+using Hjg.Pngcs;
+using Hjg.Pngcs.Chunks;
+
+namespace ImageOcclusionEditorWinUI3
+{
+    internal sealed class PngChunkSVGI(ImageInfo info) : PngChunkSingle(ID, info)
+    {
+        // ID must follow the PNG conventions: four ascii letters,
+        // ID[0] : lowercase (ancillary)
+        // ID[1] : lowercase if private, upppecase if public
+        // ID[3] : uppercase if "safe to copy"
+        public readonly static string ID = "svGi";
+
+        private string svg = string.Empty;
+
+        public override ChunkOrderingConstraint GetOrderingConstraint()
+        {
+            // change this if you don't require this chunk to be before IDAT, etc
+            return ChunkOrderingConstraint.BEFORE_IDAT;
+        }
+
+        // in this case, we have that the chunk data corresponds to the serialized object
+        public override ChunkRaw CreateRawChunk()
+        {
+            byte[] arr = Encoding.UTF8.GetBytes(svg);
+            ChunkRaw c = createEmptyChunk(arr.Length, true);
+            c.Data = arr;
+
+            return c;
+        }
+
+        public override void ParseFromRaw(ChunkRaw c)
+        {
+            svg = Encoding.UTF8.GetString(c.Data);
+        }
+
+        public override void CloneDataFromRead(PngChunk other)
+        {
+            PngChunkSVGI otherx = (PngChunkSVGI)other;
+            this.svg = otherx.svg; // shallow clone, we could implement other copying
+        }
+
+        public string GetSVG()
+        {
+            return svg;
+        }
+
+        public void SetSVG(string osvg)
+        {
+            this.svg = osvg;
+        }
+
+    }
+}
+
+// The editor class above is pinned in tests/README.md. This independent
+// client exercises the package, not the editor's renderer or window.
+#nullable enable
+namespace OverlayConsumer
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Json;
+    using ImageOcclusionEditorWinUI3;
+
+    internal static class Program
+    {
+        static void Main()
+        {
+            PngChunk.FactoryRegister(PngChunkSVGI.ID, info => new PngChunkSVGI(info));
+            var values = JsonSerializer.Deserialize<string?[]>(Console.ReadLine()!)!;
+            for (int mode = 0; mode < 3; mode++)
+            {
+                for (int payload = 0; payload < values.Length; payload++)
+                {
+                    string path = $"output-{mode}-{payload}.png";
+                    Write(path, mode, payload, values[payload]);
+
+                    // The actual caller stops before reading any rows.
+                    using var header = FileHelper.CreatePngReader(path);
+                    var chunk = Lookup(header);
+                    header.End();
+                    var reopened = Value(chunk);
+
+                    using var reader = FileHelper.CreatePngReader(path);
+                    var seen = new List<string?> { Value(Lookup(reader)) };
+                    var pixels = new List<int[]>();
+                    for (int row = 0; row < reader.ImgInfo.Rows; row++)
+                    {
+                        pixels.Add(reader.ReadRow(row).Scanline.ToArray());
+                        seen.Add(Value(Lookup(reader)));
+                    }
+                    reader.End();
+                    Console.WriteLine(JsonSerializer.Serialize(new { mode, payload, reopened, seen, pixels }));
+                }
+            }
+        }
+
+        static PngChunk? Lookup(PngReader reader) =>
+            reader.GetChunksList().GetById1(PngChunkSVGI.ID);
+
+        static string? Value(PngChunk? chunk) => chunk switch
+        {
+            null => null,
+            PngChunkSVGI overlay => overlay.GetSVG(),
+            _ => $"Unexpected chunk type: {chunk.GetType().Name}",
+        };
+
+        static void Write(string path, int mode, int payload, string? svg)
+        {
+            int carrier = mode == 0 ? 0 : payload;
+            using var reader = FileHelper.CreatePngReader($"input-{carrier}.png");
+            using var writer = FileHelper.CreatePngWriter(path, reader.ImgInfo, false);
+            writer.CopyChunksFirst(reader, mode == 2
+                ? ChunkCopyBehaviour.COPY_NONE
+                : ChunkCopyBehaviour.COPY_ALL_SAFE);
+            if (mode == 0 && svg != null)
+            {
+                var overlay = new PngChunkSVGI(writer.ImgInfo) { Priority = true };
+                overlay.SetSVG(svg);
+                writer.GetChunksList().Queue(overlay);
+            }
+
+            for (int row = 0; row < reader.ImgInfo.Rows; row++)
+                writer.WriteRow(reader.ReadRow(row), row);
+            writer.CopyChunksLast(reader, mode == 2
+                ? ChunkCopyBehaviour.COPY_NONE
+                : ChunkCopyBehaviour.COPY_ALL);
+            reader.End();
+            writer.End();
+        }
+    }
+}

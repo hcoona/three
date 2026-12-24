@@ -6,6 +6,23 @@ in an empty package cache. It writes a tiny RGB image, reads it row by row
 and compares shape and samples. This is a smoke test, not full coverage of
 interlacing, malformed images, metadata or every bit depth.
 
+## Registered chunks
+
+[PNG-002](../docs/06-acceptance/chunks.md#png-002) uses a second
+[consumer](fixtures/Overlay.cs.in) of that same archive in a fresh package
+directory. Its prefix is the unmodified [editor chunk class](https://github.com/hcoona/three/blob/42e9433b017d209164dff8586d3a7ac690f5b327/src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/PngChunkSVGI.cs)
+([GPL-3.0-or-later](../../../COPYING), [MIT attribution](fixtures/LICENSE.MIT.txt)).
+It is a test input, not shipped in the library. The additional client
+uses synthetic PNG images, not SVG rendering or a Windows desktop.
+
+Run the whole directory as above. The package and TLC cases independently
+check [the same rows](../verification/chunks.json). In a disposable copy
+make the delegate overload of `FactoryRegister` do nothing: the old RGB
+round trip and PNG bytes can still match, but the new client gets an
+unknown chunk instead of the registered type. Restore before retesting.
+
+## Interactive suite
+
 [Hjg.Pngcs.ManualTests](Hjg.Pngcs.ManualTests/MainProgram.cs) is an
 interactive console program. The [native check](../../../repo/tests/README.md#native-net-suites)
 builds it but cannot infer a PngSuite result. To run it from the repository
