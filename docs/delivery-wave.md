@@ -149,31 +149,6 @@ for when a grant is needed and how it ends.
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
-### Check a frozen piano reader on paired inputs
-
-- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283)
-  under [#686](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** Check the W8 fold 0 best Arm A checkpoint
-  (full `REAL_TRAIN` fraction and gated silver) on the original-size
-  [known-position inputs](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
-  Require this entry and the applicable separate
-  [training protocol](../src/private/app/sheet-music-omr/docs/training-protocol.md)
-  independently reviewed and accepted on `main` before implementation,
-  private input access or execution at each stage.
-- **Permitted effects:** On the owner's local CPU, offline and without
-  credentials, first inspect only designated trusted local metadata and
-  provenance, read-only. No weight payloads, reader runtime or panel then.
-  Require independent verification of asset identity, safety and isolation
-  before loading staged read-only assets for non-panel controls. Only after
-  verified readiness, take a frozen first reading of the sealed panel
-  without a draft, reference carry or feedback. Keep inputs read-only and
-  all results and failures private outside worktrees. Stop on missing
-  prerequisites or uncertain integrity, provenance or isolation.
-- **Exclusions and closure:** No alternative reader, acquisition, installation,
-  restoration, other music, `TEST`, detector work, training, GPU, paid or
-  cloud work, uploads of run material or changes to past runs or ledgers.
-  Retire after independent review of the local disposition or on owner stop.
-
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
