@@ -1853,6 +1853,130 @@ Stop even on success. File identity does not prove runtime compatibility,
 safe loading or recognition. This procedure does not permit model loading,
 inference, panel access, scoring or training.
 
+## Check CPU readiness without opening the piano exercises
+
+For [#2283](https://github.com/hcoona/three/issues/2283), check **one**
+[preselected reader](#identify-one-reader-not-a-family-of-models) on the
+owner's local CPU. Require a specific active [Wave](../../../../../docs/delivery-wave.md)
+and each applicable procedure independently reviewed and accepted on
+`main` before implementation, access or execution at that stage. The
+procedures here end at readiness. Neither [file recovery](#recover-one-frozen-reader-without-loading-it)
+nor a successful import proves that the trained reader runs.
+
+This is a development check, not W6 provisioning, a W8 replay, a W9 model
+download or a W9c fitting run. Preserve their locks, records, accounting
+and gates. Do not use prior run or download ledgers, access an archive,
+change an existing environment or spend against an old allowance.
+If an applicable limit or its balance cannot be established, stop.
+
+### Check installed software first
+
+Freeze the clean source and private plan: designated installation roots,
+inspection tools, CPU, memory and time bounds, direct requirements,
+controls and refusal cases. Use the existing
+[CPU wheel lock](../src/sheet_music_omr/training/asset_locks.py)
+(`W6_LINUX_X86_64_WHEELS`, CPython 3.14, Linux x86-64), host and license
+checks and [OMR-REQ-027](requirements.md#omr-req-027-clean-permissive-recognizer-and-page-detector-model-stack).
+Inspect only the designated software metadata read-only, without starting
+the candidate. Require an unambiguous CPU build and a complete compatible
+dependency closure with independently verifiable installed bytes. A
+CUDA build with the GPU hidden is not a CPU build.
+
+Reuse a qualifying installation. Only an established gap in the designated
+scope can justify new preparation. Missing packages in a scoring environment
+do not prove absence elsewhere. Do not search beyond that scope or treat
+uncertain provenance as permission to fetch. Record the exact gap and
+obtain separate independent review of necessity, the allowed lock, installer,
+isolation, dependency selection and controls before preparing software.
+
+### Prepare isolated CPU software only if needed
+
+Keep this step separate from all private data, model assets and results.
+Use a fresh owner-private area outside worktrees. No credentials, user
+configuration, inherited caches, project mounts or private inputs in the
+network worker. Its only requests are anonymous HTTPS GETs to the exact
+locked wheel URLs on `files.pythonhosted.org` and `download-r2.pytorch.org`.
+Verify TLS and destination. No redirects, source builds, model files,
+repository downloads, discovery requests or remote model code.
+
+- Start from PyTorch and Torchvision CPU, Transformers, PEFT, Accelerate,
+  Safetensors, Tokenizers, NumPy, Pillow and Jinja2. Add only required
+  transitive runtime wheels from that same table using authenticated wheel
+  metadata, version constraints and active host markers. Include any
+  necessary locked metadata parser in the reviewed tools. Require unique
+  names, versions, platform tags, licenses, sizes and full SHA-256s.
+  Reuse verified local wheels where available. Record each request before
+  sending and account for actual bytes, failures and partial reads. Bound
+  the response by the locked length and reject any mismatch before use.
+- Install only the verified set offline, with no index, dependency fetches,
+  system packages or code from installation hooks. Prove the installed
+  distribution set, file contents, metadata, active dependencies and native
+  library resolution against the approved sources. Exclude unbound imports,
+  executable startup files and unverified paths. Keep the verified runtime
+  read-only for use. Demonstrate rejection of wrong builds, incomplete
+  closures, wrong bytes and an unapproved source using invented inputs.
+
+### Verify the staged assets and isolation before loading
+
+Use only the designated read-only base and processor, recovered three
+files and minimum sealed provenance. Reconcile the exact revision, license,
+membership, sizes and full SHA-256s with **both** Qwen3.5-2B locks and
+the independently bound recovery record. Check the tokenizer, processor,
+template, shard index and all referenced tensors. Check the adapter
+configuration, rank, target modules and unique compatible A/B pairs against
+the pinned implementation. Validate Safetensors headers, names, shapes,
+types, offsets and coverage without loading the reader. Reject omissions,
+substitutions, links, unexpected files, ambiguous metadata, unsafe paths
+or permissions. Never use a recorded path as an instruction.
+
+Prove that only the verified code, libraries and designated files can
+reach the reader. No home, network, credentials, GPU, package manager,
+answers, panel or training inputs. Test isolation and rejection of missing
+or substituted assets without a model. Require independent verification
+of identity, safety, runtime and isolation **before** loading. Bind that
+decision to the exact inputs, source and method; stop on drift.
+
+### Run non-panel native controls
+
+Use the actual [Arm A inference path](../src/sheet_music_omr/training/slice_b_worker.py)
+and [processor](../src/sheet_music_omr/training/models.py) on CPU in
+FP32 evaluation and inference mode. Use local files only, no remote code,
+training, tiny fixture, quantization, manual processor substitution or
+silent fallback. Check the native Qwen3.5 model, processor and tokenizer.
+Require one active, frozen adapter. Match every loaded adapter tensor to
+the authenticated file after the declared conversion and demonstrate actual
+nonzero adapter contribution. Omitting the checkpoint can create a new
+LoRA adapter that still generates text.
+
+Use invented same-size, different non-musical images. Verify the actual
+non-thinking prompt, empty initial carry and header, image placeholders,
+pixel tensors, grid, visual response, finite logits, cached continuation
+and bounded native generation with decoding. Check repeatability for an
+identical fresh request. Require one greedy beam, one returned sequence,
+no sampling or answer-based selection. Taking the first surviving beam
+after rejecting another is not equivalent. Preserve the W8 measure and
+system limits and lookahead; a shorter non-panel probe tests plumbing
+only. Do not infer full-system timing, transcription accuracy, an improved
+search policy or equivalence to the historical GPU run.
+
+### Stop at the readiness decision
+
+Except for the isolated fetch above, run offline. Use fresh private
+outputs and scratch outside worktrees, read-only inputs and tools, bounded
+resources, isolated workers, progress records and a 300-second deadline per
+worker. Kill and reap the tree on timeout. Confirm cleanup and recheck
+bindings and terminal records before accepting a stage. Stop on a failed
+control, unmet prerequisite, tool error or uncertain safety, rights,
+integrity, isolation or cleanup. Retain the first failure and unchecked
+steps. No automatic retry. Isolate incomplete outputs. Keep all evidence,
+results and failures private, including aggregates. Public discussion
+covers only method and authority.
+
+Require independent review of readiness and a **separate accepted comparison
+procedure** before opening the exercise panel. No other music, detector
+work, scoring, training, `TEST`, GPU, cloud, paid work or uploads here.
+Do not change the default reader or any prior result.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
