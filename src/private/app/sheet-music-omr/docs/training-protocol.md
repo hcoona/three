@@ -1977,6 +1977,141 @@ procedure** before opening the exercise panel. No other music, detector
 work, scoring, training, `TEST`, GPU, cloud, paid work or uploads here.
 Do not change the default reader or any prior result.
 
+## Read both printed versions on the local CPU
+
+For [#2283](https://github.com/hcoona/three/issues/2283), does the
+[preselected reader](#identify-one-reader-not-a-family-of-models) follow
+the printed edit **and** get both versions right? This separate development
+comparison requires a specific active [Wave](../../../../../docs/delivery-wave.md),
+independently verified [CPU readiness](#check-cpu-readiness-without-opening-the-piano-exercises)
+and independent review and acceptance of the grant and this procedure on
+`main` before implementation, panel access or execution. A short native
+control does not demonstrate that a full system fits or is readable.
+
+### Fix the population and separate the roles
+
+- Bind the accepted source, tools, method, reviewed readiness decision,
+  asset and software identities, receipt digests, controls, order and
+  overall deadline privately before accessing the panel. Verify both
+  [sealed exercise](synthetic-protocol.md#offline-piano-exercise-check)
+  and [known-position](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions)
+  provenance. Require exactly the original 60 editions, 180 ordered
+  positions and 120 directed single-edit pairs across the four families.
+  Do not redraw, redetect, resample, repair or select editions.
+- Use the three full-width original-size grayscale **K** strips of each
+  edition, with their recorded regions, dimensions, file and decoded
+  pixel digests and ordered page reconstruction. Use the verified native
+  image preparation, not the resized comparison view. Preserve all original
+  holds. The primary stratum requires both sides to have passed the original
+  print and K evidence checks. Keep a separate table for all other pairs.
+  Do not use model behavior to change either population.
+- A trusted controller checks identities and assigns an outcome-independent
+  order. Keep the mapping, pair direction, prior decisions and references
+  outside the reader. Use a fresh isolated worker per edition, serially.
+  Give it only the verified runtime, approved code and frozen model, and
+  that edition's anonymized strips in order. No case labels, filenames
+  identifying source conditions, answer lengths, reference header, carry,
+  draft, feedback, other edition or prior outputs. Do not open answer
+  content for scoring until the complete blind record has been sealed.
+
+### Preserve the actual first choice
+
+1. Recheck the reviewed inputs, method, safety, isolation and runtime.
+   Require independent pre-load verification bound to the comparison code
+   and controls. Keep CPU FP32 and the verified frozen adapter, processor
+   and non-thinking template. Recheck all loaded parameters as in readiness.
+   Begin every edition with empty header and carry. At each position start
+   a fresh generation cache; only the preceding accepted first reading
+   of this edition may supply state and open-measure budget. Use the
+   [blind prompt and prefix rules](../src/sheet_music_omr/training/decoding.py)
+   with the supplied page and system numbers.
+2. Commit each attempt before generation. Bind the actual prompt, decoded
+   pixels, token IDs, masks, pixel tensors, image grid and placeholders
+   to that position. Check the inputs passed to native generation,
+   visual participation, finite logits and actual cache continuation.
+   Record equal, different and unobserved processor image inputs across
+   each edit separately from text context. A different tensor does not
+   identify which mark caused it. Original-size intake does not imply that
+   the native processor preserves every pixel.
+3. Use the [native Arm A generator](../src/sheet_music_omr/training/slice_b_worker.py)
+   once: one greedy beam, one return, no sampling. Keep the W8 limits
+   of 768 tokens per measure and 3,072 per system, including incoming
+   measure consumption and the existing four-token lookahead, never extra
+   answer capacity. Seal the generated continuation and termination
+   evidence before checking its decoded text. Retain the native final
+   newline rule. Require a complete, uncapped, unmarked valid system and
+   a valid assembly prefix. No alternate beam, manual correction, salvage,
+   inferred repair, truncation to a valid prefix or restart after a gap.
+4. Keep malformed, capped, rejected or review-requiring responses as
+   unsuccessful readings. Record later dependent positions as not attempted.
+   Record exactly one terminal status per position. Freeze all versions,
+   first choices, acceptance decisions and gaps before revealing references.
+   Reconcile the sealed records independently; reject missing, duplicated,
+   reordered, replaced or unbound results, not just count discrepancies.
+
+### Judge each side against its own print
+
+Only after the freeze, verify the corresponding sealed Text Score 2
+references and their system-to-score assembly, clock and directed edits.
+Require the original system and measure spans, including both staves, for
+member comparison. Do not realign a wrong bar to maximize matches.
+
+- **Whole reading:** Require complete successful assembly on that grid.
+  Compare the full written score, including headings, meter, barlines,
+  durations, pitch spelling, stems, chord membership and relationship
+  endpoints. Allow one consistent voice renaming per staff across the
+  whole score and a consistent renaming of tie labels, not reassignment
+  of members or a fresh mapping per bar. Retain the stricter canonical
+  text comparison separately. A missing or unusable system cannot pass.
+- **Local edit:** Compare the affected staff in the edited measures,
+  including absence, simultaneous voices, repeated attacks versus
+  continuation, and both ends and direction of a tie. Bind members by
+  measure, staff, displayed staff, exact onset, duration, spelling and
+  multiplicity. An open endpoint, a changed pitch, or a missing note
+  cannot stand in for a correct continuation. Distinguish unavailable
+  comparisons from confirmed mismatches. Report valid prefix and exact
+  system matches separately; they cannot establish a complete reading.
+- **Protection:** Compare unaffected material at fixed addresses, including
+  neighboring measures, the other staff, shared-stem chords and unchanged
+  ties or repeated attacks. Record correct-to-wrong and wrong-to-correct
+  changes separately, as well as losses of support. Do not count a gap
+  or ambiguous pairing as preserved. A reader may get the changed upper
+  tie right and wrongly tie a repeated lower member. The local edit can
+  pass while the protection and complete reading fail.
+
+For each family and stratum, keep both side decisions and joint counts
+over **all** its pairs. Report first-choice changes separately from local
+and whole paired successes. Only two correct sides pass; a constant guess
+or the two correct answers exchanged cannot pass. Keep unknowns and
+failures in the denominators. Independently recount from the sealed facts.
+Pairs reuse editions; these are not independent works or evidence of a
+learning gain, automatic localization or real-world transfer.
+
+### Bound the comparison and stop
+
+Before opening the panel, run invented positive and refusal controls for
+the input and reference bindings, changed processor input, blind boundary,
+cache, first choice, gap, whole assembly, edit direction, protected member,
+counting, timeout and cleanup. Bind unchanged controls only where their
+assumptions still hold. Preserve the readiness resource and isolation
+checks. For **this comparison**, supervise initialization before reading
+pixels (252 seconds), each system from intake through decision (300 seconds
+each) and final verification and exit (120 seconds) independently, without
+borrowing time. Limit the edition worker to 1,272 seconds in total. Record
+progress and enforce the predeclared overall cutoff. Limit auxiliary
+workers to 300 seconds each.
+
+Use read-only inputs, offline local CPU, no credentials and fresh private
+outputs outside worktrees. No automatic retries or rereading. Distinguish
+a normal decoder refusal from a tool or supervision failure. On the latter,
+a timeout, a failed control or uncertain provenance, isolation, integrity
+or cleanup, stop the comparison, kill and reap the tree, preserve the first
+failure and unchecked positions and do not score a partial run. No new
+acquisition, training, detector work, other music, `TEST`, GPU, cloud,
+paid work, uploads or changes to prior records. Independently review the
+local disposition. All evidence, failures and results including aggregates
+remain private; public discussion covers only method and authorization.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the

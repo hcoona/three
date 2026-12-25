@@ -51,6 +51,8 @@ not the pages or model. The exercises are not unseen works.
 is separate and does not permit loading. For [CPU readiness](training-protocol.md#check-cpu-readiness-without-opening-the-piano-exercises),
 check installed software first. Keep any separately approved preparation
 away from private inputs. Readiness is not permission to open the panel.
+For [paired first readings](training-protocol.md#read-both-printed-versions-on-the-local-cpu),
+verify the separate authority and procedure before accessing inputs.
 Check the active Wave for the specific operation.
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
