@@ -160,15 +160,17 @@ do not grant approval or extend a standalone check's scope.
 An engineer reducing the cost of [full verification](ci.md#ci-001)
 may change **when**, not **whether**, a selected test runs. Under the
 existing [worker agreement](#platform-005), permit reviewed families
-of independent TLC checks to use capacity in the first wave. Keep
-both CLI consumers ordered, at most two active worker sessions, and
+of independent TLC checks to overlap regular tests, or with separate
+approval to overlap the ordered models [after the join](../../../scopes/eng/docs/03-requirements/pytest.md#eng-017).
+Keep both CLI consumers ordered, at most two active worker sessions, and
 each isolated project intact. This is an engineering choice; a shorter
 local run is not evidence of meeting a hosted deadline.
 
 Require explicit family enrollment as well as actual native fixture
 eligibility. A parameterized name, the TLC marker or the absence of an
 obvious CLI argument alone cannot justify overlap. Keep other models
-in the ordered worker. Preserve every original case, configuration
+in the ordered worker. Changing the wave moves work; it never copies
+or cancels it. Preserve every original case, configuration
 link, failure and gap under its own worker identity and the same
 [logical coverage](#platform-009). See [acceptance](../06-acceptance/engineering-platform.md#platform-010).
 

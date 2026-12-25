@@ -355,6 +355,16 @@ def test_installed_execution(git_worktree: Path, tmp_path: Path) -> None:
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert json.loads(result.stdout)["execution"]["order"] == order
 
+    # Exercise both agreements through the same installed tool.
+    from scopes.eng.tests.test_companion import ROLES, prepare
+
+    paired, _, order, env = prepare(tmp_path / "paired", assembly, "installed")
+    result = execute(paired, order, env, installed=installed)
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    batch = json.loads(result.stdout)["execution"]
+    assert batch["order"] == order
+    assert sorted(w["slot"] for w in batch["workers"]) == sorted(ROLES)
+
 
 def test_reject_before_launch(
     eng_assembly: Path, git_worktree: Path, tmp_path: Path

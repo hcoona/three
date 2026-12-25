@@ -131,9 +131,10 @@ internal sealed class AttemptPlan
             {
                 Suites.Add("python " + project);
             }
-            else if (batches.Field(".").Field("order").Field("assignments").Keys().Contains("independent"))
+            else
             {
-                Processes.Add("independent");
+                var slots = batches.Field(".").Field("order").Field("assignments").Keys();
+                Processes.UnionWith(slots.Where(PytestSlots.Peer));
             }
         }
     }

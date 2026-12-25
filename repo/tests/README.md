@@ -19,7 +19,7 @@ across suites. The [CI command](../scripts/ci.py) also loads
 [ci_pytest.py](ci_pytest.py) to record test discovery and execution.
 In the shared suites both CLI consumers verify and use the
 [same direct build](../docs/05-design/ci.md#case-evidence). The
-[additional model lane](../docs/05-design/pytest.md) has no such fixture.
+[additional model workers](../docs/05-design/pytest.md) have no such fixture.
 Exercise the [worker handoff](test_worker_handoff.py) separately from
 the [native execution](../../scopes/eng/tests/test_execution.py).
 Test [overlap and fallback](test_native_window.py) through the full
@@ -102,7 +102,7 @@ suite's inventory and TLC expectations with its owner. The
 [LiteAgensh input checks](../../scopes/lite-agensh/tests/test_inputs.py)
 also run when this shared test support changes.
 
-To overlap a reviewed parameterized TLC family with regular tests,
+To overlap a reviewed parameterized TLC family with regular or ordered tests,
 follow [model enrollment](../docs/05-design/pytest.md#model-enrollment).
 Check the original inputs and assertions and keep all configurations.
 Do not enroll a test that builds or uses a shared tool, writes shared

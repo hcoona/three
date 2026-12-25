@@ -38,7 +38,17 @@ Omit a planned pytest module in one environment or change only its
 session paths. Preserve a separate failure and reject the gap even
 with freshly sealed inputs. Leave the project union intact but remove
 an indexed test file from its issuing session. A different worker
-reporting that file cannot supply the binding. Cover both model slots.
+reporting that file cannot supply the binding. Cover every model slot.
+[Check three distinct model exits](../../tests/test_companion_verdict.py)
+against [CompanionVerdict](../../verification/CompanionVerdict.cfg).
+Keep a failed peer even beside an absent exit. Reject an early
+companion, a borrowed ticket or an unbound configuration even when
+the logical model suite and project module union match.
+[Drop, empty or rename an assignment](../../tests/test_companion_verdict.py)
+before sealing while retaining every reply and selected phase. Require
+unknown scope and the specific logical selection gap for shared and
+isolated work. Contrast a missing reply with intact assignments and
+module inventory: known scope, but incomplete execution.
 Check the actual acquisition seals and fresh contradictory
 records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

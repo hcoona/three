@@ -233,7 +233,7 @@ internal sealed partial class Assessment
         if (issuers is not [var issuer] || !(suite switch
         {
             "repository" => issuer.Key == "repository",
-            "models" => issuer.Key is "models" or "independent",
+            "models" => issuer.Key == "models" || PytestSlots.Peer(issuer.Key),
             _ => issuer.Key == "isolated",
         }))
         {
