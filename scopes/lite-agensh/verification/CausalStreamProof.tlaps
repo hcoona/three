@@ -294,6 +294,16 @@ LEMMA StreamStep ==
     BY SMT, StutterStep
 <1> QED BY SMT, <1>1, <1>2
 
+AtomicStreamStep == [HighStream!StreamNext]_HighStream!streamVars
+
+THEOREM AtomicStreamProjectionIsExact ==
+    AtomicStreamSafetyRefinement <=> HighStream!StreamSafetySpec
+<1>1. [UNCHANGED HighStream!streamVars \/ HighStream!StreamNext]_HighStream!streamVars
+      <=> AtomicStreamStep
+    BY SMT DEF AtomicStreamStep
+<1> QED BY <1>1, PTL DEF AtomicStreamStep, AtomicStreamSafetyRefinement,
+    HighStream!StreamSafetySpec
+
 \* Peers \subseteq AllActors is the CausalStream parameter assumption used by peer appends.
 THEOREM CausalStreamSafetyRefinesAtomicStream ==
     ASSUME Peers \subseteq AllActors, SafetySpec
@@ -302,5 +312,6 @@ THEOREM CausalStreamSafetyRefinesAtomicStream ==
     BY PTL, InitialState, StreamStep DEF SafetySpec
 <1>2. SafetySpec => [][HighStream!StreamNext]_HighStream!streamVars
     BY PTL, <1>1, StreamStep DEF SafetySpec
-<1> QED BY PTL, InitialState, <1>2 DEF SafetySpec, AtomicStreamSafetyRefinement, HighStream!StreamSafetySpec
+<1> QED BY PTL, InitialState, <1>2, AtomicStreamProjectionIsExact
+    DEF SafetySpec, HighStream!StreamSafetySpec
 =============================================================================

@@ -197,7 +197,9 @@ HighStream == INSTANCE AtomicOrganization WITH
     controllerActive <- FALSE, runEpoch <- 0, phase <- "Idle", stopReason <- "None",
     peerExec <- [p \in Peers |-> "Idle"], meter <- 0, finalVerdict <- "Unverified", cleaned <- FALSE
 
-AtomicStreamSafetyRefinement == HighStream!StreamSafetySpec
+AtomicStreamSafetyRefinement ==
+    /\ HighStream!StreamInit
+    /\ [][UNCHANGED HighStream!streamVars \/ HighStream!StreamNext]_HighStream!streamVars
 THEOREM Spec => AtomicStreamSafetyRefinement
 
 EventualCausalConvergence ==

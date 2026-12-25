@@ -136,7 +136,7 @@ stutter. Looking only at `streamOnlyVars` or `lifecycleOnlyVars` would
 miss the shared fence. Do not add a self-loop to the generator: that
 could hide a deadlock.
 
-The four theorems ending in `ProjectionIsExact` in the [strict proofs](#deductive-checks)
+The four `ProjectionIsExact` theorems in the organization [proofs](#deductive-checks)
 compare the three horizontal projections
 with each plane's `SafetySpec` and the atomic projection with
 `HighOrg!Spec`, including its fairness conjunct. These equivalences
@@ -148,6 +148,17 @@ over both branches and its finish before success, in the native output
 and the retained diagnostic. An [earlier partial finish](../../tests/lite_workspace/test_retention.py)
 does not count. Check the actual formulas too: branch counts cannot
 identify the actions subject to fairness.
+
+The [causal stream](../../specs/CausalStream.tla) also tests for a
+stutter before trying the atomic stream actions. A stutter must preserve
+the log, each peer's acknowledged indices and each peer's bootstrap
+status. For example, moving a durable cursor past a visible immediate
+message can change the acknowledgment set without changing the log.
+The [strict proof](../../verification/CausalStreamProof.tlaps)
+`AtomicStreamProjectionIsExact` compares the entire checked projection,
+including initialization, with `HighStream!StreamSafetySpec`.
+Check `EventualCausalConvergence` separately in the same
+[configuration](../../verification/CausalStream.cfg).
 
 ## Deductive checks
 
