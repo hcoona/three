@@ -48,7 +48,8 @@ entry, this record governs:
   `kobimusic/copisteria`, and isolated external `homr` CLI) and candidate
   carry-state system-assembly validation (W5);
 - the separate [offline piano exercise check](#offline-piano-exercise-check)
-  on programmatically written development material only;
+  on programmatically written development material only, and a separately
+  authorized [fixed-position comparison](#compare-original-and-resampled-inputs-at-known-positions);
 - a separate [shared staff evidence check](#shared-staff-evidence)
   outside training and recognition evaluation, including separately
   bounded [Mutopia](#mutopia-snapshot) and
@@ -910,6 +911,115 @@ independent review of the checks and the final local disposition, including
 a separate recount. Keep private artifacts on the machine; follow
 [the privacy boundary](requirements.md#omr-req-015-privacy-and-fixture-provenance)
 for any public reporting.
+
+## Compare original and resampled inputs at known positions
+
+For [#2283](https://github.com/hcoona/three/issues/2283), can a reader be
+given the evidence on **both** sides of each edit if the system positions
+are supplied? Which of those comparisons lose support on resizing? This
+is a separate development diagnostic, not a blind result. Require an
+active [Delivery Wave](../../../../../docs/delivery-wave.md) entry for
+this contrast and independent review and acceptance of both that entry
+and this procedure on `main` before implementation, access or execution.
+
+### Hold the system boundaries fixed
+
+1. Use only the sealed [exercise panel](#offline-piano-exercise-check)
+   and its supporting records. Before opening inputs, fix the expected
+   private receipt digests, method and controls. Verify the original
+   successful completion, full inventory, versions, fixed drawings,
+   answers, page bytes, geometry, per-page spacing estimates and decisions
+   by identity, not enumeration order. Require the exact 60 page keys,
+   180 system positions and 120 directed single-edit pairs, including
+   the original four families and both endpoints of every pair. Keep the
+   original page holds and blind results unchanged. No replacement pages,
+   new engraving, detector invocation, adjustment or selection.
+2. Use the three recorded ten-line extents on each page. For the exclusive
+   bottom `b` of one system's staff lines and the inclusive top `t` of the
+   next, cut at `floor((b + t) / 2)`. Require ordered, separated staff
+   bands. Use the full width, page top, two cuts and page bottom as three
+   half-open strips. Never move a cut to retain a cue. Freeze these exact
+   boxes once per page for both views. Report differences between editions.
+3. **K (known position):** keep the original 8-bit grayscale pixels at
+   their original size. Require exact ordered concatenation to the decoded
+   page. This is necessary but insufficient: a cut through an arc or a
+   negative search region can leave the joined page intact while neither
+   strip provides the necessary observation.
+4. **S (same position, resampled):** resize each K strip using the sealed
+   page's positive finite W8 staff-space estimate. Use the original
+   [resize rule](../src/sheet_music_omr/training/w8_runner.py) for each
+   dimension: multiply by `14.0 / estimate`, round to nearest integer
+   (ties to even), take at least 16, and use Pillow 13.0.0 bicubic
+   resampling. No other change. Verify both views' actual dimensions,
+   order and decoded bytes by independent reconstruction. Report identity
+   sizes and unchanged outputs separately.
+
+### Check both views against the same print
+
+- Preserve the [original evidence checks](#freeze-and-check-the-evidence).
+  Bind each view to its own frozen edition. Only rasterize the existing
+  drawing and copies with named objects suppressed or isolated, with the
+  same resources and no reflow. Require exact no-op pixel equality and
+  agreement with the sealed full-page checks. Keep the same local regions,
+  including absences, neighbors, shared stems, repeated heads, both
+  fragments of a crossing and all physical endpoints. Apply the original
+  signal thresholds in each view. Verify the sealed mapping: subtract
+  the strip origin, scale each axis by its actual output dimension divided
+  by its input dimension and divide the mapped **original** arc extent
+  into three equal horizontal spans. Assign output pixels by center to
+  half-open regions, including the lower edge and excluding the upper.
+  Test a boundary at 10 and two thirds (column 10 is on the left) and
+  at 10 and a half (it is on the right), where one pixel decides whether
+  the left span reaches four. Require unique, complete delivery to the
+  correct strip. A failure in a supplied strip is not a failure of
+  automatic localization.
+- Separate visible signal from strict preservation. For each object, take
+  every page pixel that gets lighter on suppression, not just differences
+  of at least 64. Check containment first. At unchanged size, verify the
+  corresponding bytes directly. For a resize, replace just one original
+  pixel with its suppressed value and compare the actual resized bytes
+  with and without that change. Require a difference for **every** such
+  pixel. Stop that object's search at the first counterexample in order
+  of increasing difference, then page row and column. Record tested and
+  untested counts, and separate weak first witnesses from strong ones.
+  A point with no independent effect need not mean a missing note.
+- Exercise intact and damaged controls before relying on the measurements:
+  a wrong midpoint that still reconstructs the page, a split negative region
+  with both heads intact, a cut tip with enough surviving ink, an ambiguous
+  or missing fragment, a size-preserving substitution, and a reversed or
+  duplicated pair. Include identity and nonidentity sizes, a successful
+  per-pixel check, loss of a weak contribution despite a passing signal
+  test, and an actual threshold failure. Bind previously verified controls
+  only for unchanged methods and assumptions.
+
+Report all pages, systems and pairs, with the original held stratum
+separate. Among pairs passing the original whole-page checks on both
+sides, tabulate K by S within each family. Complete support requires
+both pages, all protections and local checks, strict preservation and
+distinct ordered grayscale inputs, including dimensions and boundaries.
+Record a demonstrated failure even if another item is uncertain; with
+neither full support nor a demonstrated failure report unknown. Keep
+all nine combinations, including zero cells. Count lost and newly met
+local criteria separately. Report collisions by count, dimensions and
+complete bytes, and changes outside the edit regions. A signal-only
+diagnostic cannot upgrade a failed pair.
+
+Only full support in K for every initially supported pair establishes
+that these cuts suffice on that set. Only a K pass and an S failure
+establish a loss on resampling for that pair. Never infer gain from a
+held page or missing observation. Compare with the original blind totals
+only as context. These controls establish neither recognition quality nor
+eligibility for training or independent evaluation.
+
+Apply the [local isolation, review and stop rules](#run-locally-and-stop-safely)
+in a fresh private root, with only this panel and its supporting records
+mounted read-only as data. Preserve prior runs and ledgers. Freeze the
+checks, input bindings and intended contrasts before measurement. Stop
+the entire check on missing or mismatched records, divergent replay,
+failed controls or uncertain integrity. Require a separate recount and
+independent review of the local disposition. No other music, installation,
+acquisition, model, training, GPU, cloud, paid work or run material upload.
+Keep results and failures private, including aggregate outcomes.
 
 ## W9c paired score and image qualification
 

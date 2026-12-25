@@ -43,7 +43,8 @@ For a repeated lower part, [test where a second voice enters and leaves](recogni
 and [challenge head and stem shortcuts](../README.md#vary-a-second-voice).
 For programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
-and check for its active Wave entry. Do not use these as unseen works.
+and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
+Check the active Wave for the specific operation. Do not use these as unseen works.
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
@@ -53,7 +54,10 @@ and [comparison](training-protocol.md#w9c-matched-data-comparisons) together.
 Follow the [workstation handoff](https://github.com/hcoona/three/issues/686#issuecomment-7979661162)
 to the last applicable result and stop decision in the owning Issue.
 Record successes, regressions and stops there, including what would justify
-another attempt. The historical handoff below does not authorize another run.
+another attempt. For the known-position comparison, keep **all** results
+and failures private for local review instead of posting them to Issues.
+Public discussion covers only the method and authorization status.
+The historical handoff below does not authorize another run.
 
 Read the union of applicable rows below, and apply
 [shared engineering guidance](../../../../../.github/skills/engineering-guidance/SKILL.md)
