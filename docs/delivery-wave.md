@@ -149,30 +149,6 @@ for when a grant is needed and how it ends.
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
-### Recover three files for one frozen piano reader
-
-- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283)
-  under [#686](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** Only the owner's designated local legacy
-  package and the minimum trusted provenance for the
-  [preselected W8 Arm A fold 0 best reader](../src/private/app/sheet-music-omr/docs/training-protocol.md#identify-one-reader-not-a-family-of-models).
-  Require this entry and a separate recovery procedure in that protocol
-  independently reviewed and accepted on `main` before implementation,
-  input access or execution. Do not reopen the metadata check.
-- **Permitted effects:** On the owner's local CPU, offline and without
-  credentials, authenticate the read-only sources. Stream the verified
-  package, checking member metadata and discarding unrelated bytes without
-  interpreting or retaining them. Recover and verify only the adapter
-  configuration, adapter weights and corresponding training summary into
-  fresh private storage outside worktrees. Keep all evidence, failures
-  and results local and private.
-- **Exclusions and closure:** Stop on missing or inconsistent inputs or
-  uncertain provenance, integrity, safety or isolation. No other searches
-  or recovery, acquisition, installation, model loading, score or prediction
-  inspection, `TEST`, training, GPU, cloud or paid work, uploads, or changes
-  to existing files, runs, ledgers or other grants. Retire after independent
-  review of the local disposition or on owner stop.
-
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
