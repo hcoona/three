@@ -149,28 +149,6 @@ for when a grant is needed and how it ends.
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
-### Compare piano inputs at fixed system positions
-
-- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283)
-  under [#686](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** Only the same 60 sealed development pages
-  from the [offline exercise check](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md#offline-piano-exercise-check)
-  and their supporting records, read-only. Compare original resolution
-  with resampling at identical known system positions. Require independent
-  review and acceptance on `main` of this entry and a separate procedure
-  in that protocol before implementation, input access or execution.
-- **Permitted effects:** On the owner's local CPU, offline and without
-  credentials, use installed tools for fixed cuts, resampling, pixel
-  controls on copies of frozen drawings and integrity checks. Keep all
-  results private outside worktrees. Preserve failures. Stop on uncertain
-  provenance, isolation or integrity.
-- **Exclusions and closure:** No re-engraving, detector execution, tuning
-  or selection, other music or `TEST`, acquisition, installation, models,
-  training, independent evaluation, GPU, cloud, paid work, uploads of run
-  material or changes to prior runs or ledgers. Known positions do not
-  count as blind results. Retire after independent review of the local
-  development disposition or on owner stop.
-
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
