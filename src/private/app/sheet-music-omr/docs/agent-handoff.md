@@ -48,8 +48,10 @@ For a frozen reader, start with the
 [metadata check](training-protocol.md#check-the-frozen-piano-reader-before-opening-any-exercises),
 not the pages or model. The exercises are not unseen works.
 [File recovery](training-protocol.md#recover-one-frozen-reader-without-loading-it)
-is separate and does not permit loading. Check the active Wave for the
-specific operation.
+is separate and does not permit loading. For [CPU readiness](training-protocol.md#check-cpu-readiness-without-opening-the-piano-exercises),
+check installed software first. Keep any separately approved preparation
+away from private inputs. Readiness is not permission to open the panel.
+Check the active Wave for the specific operation.
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
@@ -60,8 +62,9 @@ Follow the [workstation handoff](https://github.com/hcoona/three/issues/686#issu
 to the last applicable result and stop decision in the owning Issue.
 Record successes, regressions and stops there, including what would justify
 another attempt. For the known-position comparison, frozen reader check
-and file recovery, keep **all** evidence, results and failures, including
-aggregates, private for local review instead of posting them to Issues.
+(including CPU preparation, readiness and paired first readings) and file
+recovery, keep **all** evidence, results and failures, including aggregates,
+private for local review instead of posting them to Issues.
 Public discussion covers only the method and authorization status.
 The historical handoff below does not authorize another run.
 
