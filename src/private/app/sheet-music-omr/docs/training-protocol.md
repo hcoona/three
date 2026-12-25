@@ -1662,6 +1662,105 @@ before freezing the order. Stop on any discrepancy during replay.
    estimates from timed human sessions. Do not extrapolate from a queue
    selected for difficult cases.
 
+## Check the frozen piano reader before opening any exercises
+
+For [#2283](https://github.com/hcoona/three/issues/2283), the intended
+comparison is a frozen first reading of **both** versions of each edit
+at the [original-size known positions](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
+A reader that always reports a tie can get every tied example right and
+still fail every pair. A reader that exchanges the two answers changes
+with the edit but also fails every pair. Neither example tests learning.
+
+**This procedure covers the metadata check only.** Require this procedure
+and the specific [Delivery Wave](../../../../../docs/delivery-wave.md) entry
+independently reviewed and accepted on `main` before implementation,
+private access or execution. Do not mount or read the exercise panel,
+weight payloads, predictions, scores, prior ledgers or `TEST`. Do not
+start the reader environment. Published method descriptions and a
+successful replay of saved predictions cannot establish availability of
+the trained reader.
+
+### Identify one reader, not a family of models
+
+Use the [historical P](https://github.com/hcoona/three/issues/2283#issuecomment-7978366837):
+W8 Arm A fold 0 best, full `REAL_TRAIN` fraction with gated silver, on
+`Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc`. Do not substitute
+the W6 synthetic parent, another fold, the production refit or the bare
+base. The [W8 report pin](#w9-recognition-and-model-evaluation-protocol),
+[training lineage checks](../src/sheet_music_omr/training/w8_runner.py)
+and [base locks](../src/sheet_music_omr/training/asset_locks.py) identify
+what to look for. Do not select a reader from its answers.
+
+1. Before access, bind a private allowlist of the already staged report,
+   local provenance indexes, release locations and CPU installation
+   metadata on the owner's designated machine. Freeze independent
+   expected digests, inventory membership, tools and decision rules.
+   Use the W8 `formal-5` evaluation report only after verifying its full
+   SHA-256. Read only the lineage and settings needed to identify the
+   reader. Require the registered run, recipe, fold separation, verified
+   lineage and W6 Arm A parent. Extract the exact configuration and
+   adapter file digests from `evaluated_arma_checkpoints_sha256["0"]`.
+2. Reconcile that pair with the predeclared local inventories. Only
+   inspect authenticated checksum lists and file metadata indexes in
+   already local control bundles. Do not open data packages, reconstruct
+   any archive, follow paths from an index, list unrelated files or
+   expose individual names. Match the adapter digest first. Require a
+   matching configuration in the same best checkpoint and establish the
+   corresponding fold training summary and parent binding. A configuration
+   match alone, a directory name or two files from different checkpoints
+   cannot pass. Separate an indexed copy from a staged one. Check only
+   approved staging locations and regular-file metadata against the
+   authenticated declarations. Do not hash or deserialize weight files
+   at this stage.
+3. Only given the required trained checkpoint records and staged file
+   metadata, reconcile the base and processor inventory with both model
+   locks and check for a trusted, installed local CPU stack by its
+   installation metadata. Require the locked versions and complete
+   dependency declarations, not just import names. Do not activate a
+   virtual environment, import its packages, read wheel payloads or use
+   a writable legacy installation. A metadata match is not a byte check,
+   loading test or working CPU inference path.
+
+Keep separate counts of required, recorded, co-located and staged
+components. Demonstrate rejection of a wrong fold, partial pair,
+cross-directory pairing, inconsistent digest or size, unsafe path and
+missing inventory. Include a matching control and an indexed but
+unstaged checkpoint. Use only invented metadata for these controls.
+Reject unresolved identity, membership or permissions. A valid inventory
+without a required match establishes a gap **only in the named scope**.
+A missing or unverified inventory does not establish absence.
+
+### Stop before model loading
+
+Use a clean accepted source, offline local CPU, pinned inspection tools
+and a fresh private root outside worktrees. Isolate workers with empty
+credential state, no external network or GPU, read-only inputs and tools,
+and private outputs and temporary space only. Limit each worker to
+300 seconds, kill and reap the tree on timeout and confirm cleanup.
+Verify bindings before and after use. Stop on a missing prerequisite,
+failed control, tool error or uncertain provenance, safety, isolation
+or integrity. Preserve the first stop and distinguish unchecked steps
+from failed ones. No search beyond the allowlist, acquisition, installation,
+restoration or automatic retry. Leave old runs and ledgers unchanged.
+Retain results and failures privately, with independent review of the
+local disposition. Public discussion covers method and authority only.
+
+Stop even on a metadata match. Require a separately reviewed and accepted
+procedure for actual asset verification and native non-panel controls,
+with independent verification of identity, safety and isolation before
+loading. Require verified readiness and an accepted comparison procedure
+before accessing the panel. Preserve existing W9 safeguards. Neither this
+check nor the previous input checks authorize training or scoring.
+
+A later comparison must retain the complete roster, original holds and
+all failures. Use no draft, feedback, reference header or reference carry.
+Start each version independently; only its own preceding predictions may
+supply context. Check actual processor inputs, seal all first choices and
+gaps before revealing answers, and compare each side with its own print.
+Distinguish correct attacks and continuations, both ends, neighboring
+content and complete assembly from a change in output alone. Missing
+readings cannot pass. If the reader never runs, there is no score.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
