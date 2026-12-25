@@ -149,6 +149,31 @@ for when a grant is needed and how it ends.
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
+### Check the frozen piano reader on the local CPU
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283)
+  under [#686](#design-and-plan-sheet-music-recognition).
+- **Accepted inputs and scope:** Only the [preselected reader](../src/private/app/sheet-music-omr/docs/training-protocol.md#identify-one-reader-not-a-family-of-models),
+  its staged base, processor and recovered files, necessary provenance and
+  the same sealed development exercises. Require this entry and applicable
+  separate procedures in that protocol independently reviewed and accepted
+  on `main` before implementation, input access or execution at each stage.
+- **Permitted effects:** Check designated installed software first. Only
+  if needed and separately reviewed, isolate preparation from private inputs:
+  fetch required [locked public CPU wheels](../src/private/app/sheet-music-omr/src/sheet_music_omr/training/asset_locks.py)
+  by anonymous HTTPS from PyPI and PyTorch and install offline into a fresh
+  private environment. Otherwise work offline on the owner's local CPU.
+  Require independent asset identity, safety and isolation checks before
+  loading for non-panel controls. Only after independently verified readiness,
+  take frozen first readings at original-size known positions without a
+  draft, reference carry or feedback. Keep inputs read-only and all results
+  and failures private outside worktrees.
+- **Exclusions and closure:** Stop on unmet prerequisites or uncertainty.
+  No credentials, other acquisition, replacement reader, archive access,
+  training, detector work, `TEST`, GPU, cloud or paid work, uploads, or changes
+  to prior environments, records or ledgers. Retire after independent review
+  of the local disposition or on owner stop.
+
 ### Retain four private OMR reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
