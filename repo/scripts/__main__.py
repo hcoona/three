@@ -1,9 +1,13 @@
 import json
-import subprocess
 import sys
 from pathlib import Path
 
-COMMAND_ERRORS = (ImportError, OSError, ValueError, subprocess.CalledProcessError)
+
+def command_errors() -> tuple[type[Exception], ...]:
+    # Delay the import: observing a supplied inventory starts no child process.
+    import subprocess
+
+    return ImportError, OSError, ValueError, subprocess.CalledProcessError
 
 
 def main() -> int:
@@ -13,7 +17,7 @@ def main() -> int:
             from . import bootstrap
 
             return bootstrap.launch(root, sys.argv[2:])
-        except COMMAND_ERRORS as error:
+        except command_errors() as error:
             print(f"eng bootstrap: {error}", file=sys.stderr)
             return 1
 
@@ -131,7 +135,7 @@ def main() -> int:
                 )
             case _:
                 parser.error("Unknown repository command")
-    except COMMAND_ERRORS as error:
+    except command_errors() as error:
         print(f"{args.command}: {error}", file=sys.stderr)
         return 1
 

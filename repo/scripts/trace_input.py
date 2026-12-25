@@ -70,6 +70,7 @@ def observe(root: Path) -> None:
     owners, files = inputs(request)
     issues: list[str] = []
     documents = []
+    index = acceptance.document_index(owners, files)
     for owner, kinds in owners:
         headings: dict[str, dict[str, str]] = {}
         sources: dict[str, list[str]] = {}
@@ -82,6 +83,7 @@ def observe(root: Path) -> None:
                 kinds,
                 routes,
                 observe=True,
+                documents=index,
                 headings=headings,
                 sources=sources,
             )

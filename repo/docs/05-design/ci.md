@@ -264,6 +264,17 @@ harness points at a manual-only case, retain the structural declarations
 for review. Collect structurally readable test links even when the
 file-only hook rejects their suite placement. A missing collection
 cannot supply an empty comparison.
+
+The [file check](../../scripts/acceptance.py), the CI inventory and
+the [trace adapter](../../scripts/trace_input.py) each build a fresh
+`document_index` from their own inputs. Sort the paths once per index.
+For each name, visit the name itself and its logical parents. This
+gives each documentation root the same ordered subsequence as filtering
+by `Path.is_relative_to`, including misplaced and non-Markdown files.
+Keep the full file set for links and witnesses. The adapter receives
+its inventory on stdin and runs neither Git nor Pkl. Only import
+`subprocess` when needed for discovery or error handling.
+
 Compare the actual admitted guide, parent and evidence-owner fields
 with the snapshot's verified scopes and local file observations. The
 [report consumer](../../scripts/trace_report.py) checks the wire fields.

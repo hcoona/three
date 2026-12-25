@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from itertools import product
 from pathlib import Path
 
@@ -403,6 +404,29 @@ def test_reader_boundary(eng_assembly: Path, git_worktree: Path, failure: str) -
     assert run(root, cli, "verify", "layout")["scopes"]
     module.write_text(source)
     assert len(run(root, cli, *QUERY)["trace"]["guides"]) == 6
+
+
+def test_hidden_section(eng_assembly: Path, git_worktree: Path) -> None:
+    """A non-Markdown file outside the focus still belongs to its owner's docs."""
+    root = git_worktree
+    workspace(root)
+    cli = ["dotnet", eng_assembly]
+    query = ("trace", FOCUS["child"])
+    check = [sys.executable, "-E", "-S", "-B", "-m", "repo.scripts", "check-acceptance"]
+    misplaced = Path(PEER) / "docs/notes/deep/diagram.txt"
+    write(root / misplaced, "A -> B\n")
+    failure = f"{misplaced}: use a standard documentation section"
+    result = subprocess.run(check, cwd=root, capture_output=True, text=True)
+    rejected = run(root, cli, *query, status="failed")
+    assert result.returncode == 1 and not result.stdout
+    assert failure in result.stderr
+    assert rejected["diagnostics"] == [{"code": "invalid-trace", "message": failure}]
+
+    destination = root / PEER / "docs/05-design/diagram.txt"
+    destination.parent.mkdir()
+    (root / misplaced).rename(destination)
+    subprocess.run(check, cwd=root, check=True)
+    assert run(root, cli, *query)["context"]["owner"]["root"] == CHILD
 
 
 def test_trace_is_not_a_local_fallback(eng_assembly: Path, git_worktree: Path) -> None:

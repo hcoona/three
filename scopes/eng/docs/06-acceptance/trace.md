@@ -15,6 +15,10 @@ TLA+: [TraceView](../../specs/Traceability.tla) → [ExactTrace](../../verificat
 - Redirect an accepted current rule to a deferred proposal's existing
   heading. Reject this in both views. Keep a valid `Review` link
   explicit, regardless of test availability.
+- Put a non-Markdown file under an unknown documentation section in
+  another scope. Both the file check and a focused trace must name
+  the misplaced file. Move it to a valid section and require both
+  requests to succeed (see [test_hidden_section](../../tests/test_trace.py)).
 - Reject stale anchors, malformed facts and wrong owners. Count one
   inventory and export. Exercise an unavailable reader, a Git warning
   and a producer that exits unsuccessfully after writing good JSON.

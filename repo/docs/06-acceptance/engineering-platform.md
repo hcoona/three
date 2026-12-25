@@ -17,7 +17,8 @@ Predicate: for one checkout the actual parser choices must be a subset of the re
 
 In a disposable checkout move the CI controller or Node adapter out
 of its import path. Keep [both paths visible](../../tests/test_ci.py)
-to `review-scope`. A bad base must still fail. With the adapter missing,
+to `review-scope`. A bad base must still fail, naming the command on
+stderr with no traceback or answer on stdout. With the adapter missing,
 check a [denied edit and a valid title](../../tests/test_scripts.py),
 [declaration diagnostics](../../tests/test_trace_evidence.py) and the
 [checkout task](../../tests/test_bootstrap.py). Require `test-node` and

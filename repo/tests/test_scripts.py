@@ -90,6 +90,12 @@ def test_command_dependencies(git_worktree: Path, module: str) -> None:
     message = root / "message"
     message.write_text("test: Inspect the Checkout", encoding="utf-8")
     assert run("commit-title", str(message)).returncode == 0
+    # Even without the suite adapter, a native Git failure belongs to this command.
+    failed = run("review-scope", "--base", "missing-revision")
+    assert failed.returncode == 1 and not failed.stdout
+    assert b"review-scope:" in failed.stderr and b"git" in failed.stderr
+    assert b"Traceback" not in failed.stderr
+
     for failed in (run("test-node"), run("script-policy")):
         assert (
             failed.returncode

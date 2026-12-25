@@ -5,8 +5,8 @@ import json
 import os
 import posixpath
 import re
-import subprocess
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 
 SECTIONS = {
@@ -78,6 +78,8 @@ def lines(file: Path) -> Iterator[str]:
 
 def inventory(root: Path) -> tuple[list[tuple[Path, set[str]]], set[Path]]:
     """Use the same owner and checkout boundaries for both documentation checks."""
+    import subprocess
+
     exported = subprocess.check_output(
         [
             "pkl",
@@ -104,6 +106,25 @@ def inventory(root: Path) -> tuple[list[tuple[Path, set[str]]], set[Path]]:
         raise ValueError("Invalid typed catalog export") from error
 
 
+def document_root(owner: Path, kinds: set[str]) -> Path:
+    return (assets(owner) if "repository" in kinds else owner) / "docs"
+
+
+def document_index(
+    owners: list[tuple[Path, set[str]]], files: set[Path]
+) -> dict[Path, list[Path]]:
+    """Group the complete inventory once, without filtering by suffix or section."""
+    groups: dict[Path, list[Path]] = {
+        document_root(owner, kinds): [] for owner, kinds in owners
+    }
+    for path in sorted(files):
+        # Include the name itself and every matching ancestor, not just the nearest.
+        for folder in chain((path,), path.parents):
+            if folder in groups:
+                groups[folder].append(path)
+    return groups
+
+
 def check(root: Path) -> list[dict[str, str]]:
     return check_declarations(root, *inventory(root))
 
@@ -121,6 +142,7 @@ def check_declarations(
     # This is a structural precheck, not an ownership verdict. The
     # checkout comparison uses eng's verified suite roots (ENG-005).
     declared = {owner for owner, _ in owners}
+    documents = document_index(owners, files)
     for owner, kinds in owners:
         issues.extend(
             inspect(
@@ -130,6 +152,7 @@ def check_declarations(
                 kinds,
                 routes,
                 declared,
+                documents=documents,
                 sources=sources,
                 observe=observe,
             )
@@ -182,9 +205,11 @@ def sections(file: Path) -> Iterator[tuple[str, list[str]]]:
         yield key, body
 
 
-def declarations(root: Path, files: set[Path], directory: Path) -> dict[str, Path]:
+def declarations(
+    root: Path, files: set[Path], directory: Path, names: list[Path]
+) -> dict[str, Path]:
     result: dict[str, Path] = {}
-    for file in sorted(files):
+    for file in names:
         if (
             file.parent != directory
             or file.suffix != ".md"
@@ -411,14 +436,18 @@ def inspect(
     declared: set[Path] | None = None,
     *,
     observe: bool = False,
+    documents: dict[Path, list[Path]] | None = None,
     headings: dict[str, dict[str, str]] | None = None,
     sources: dict[str, list[str]] | None = None,
 ) -> Iterator[str]:
-    directory = assets(owner) if "repository" in kinds else owner
-    docs = directory / "docs"
+    docs = document_root(owner, kinds)
+    directory = docs.parent
     index = docs / "README.md"
-    for path in sorted(files):
-        if path.is_relative_to(docs) and path != index:
+    if documents is None:
+        documents = document_index([(owner, kinds)], files)
+    names = documents[docs]
+    for path in names:
+        if path != index:
             parts = path.relative_to(docs).parts
             if len(parts) < 2 or parts[0] not in SECTIONS:
                 yield f"{path}: use a standard documentation section"
@@ -426,8 +455,8 @@ def inspect(
         yield f"{index}: missing documentation index"
         return
     try:
-        requirements = declarations(root, files, docs / "03-requirements")
-        criteria = declarations(root, files, docs / "06-acceptance")
+        requirements = declarations(root, files, docs / "03-requirements", names)
+        criteria = declarations(root, files, docs / "06-acceptance", names)
     except ValueError as error:
         yield str(error)
         return
