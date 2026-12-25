@@ -1761,6 +1761,98 @@ Distinguish correct attacks and continuations, both ends, neighboring
 content and complete assembly from a change in output alone. Missing
 readings cannot pass. If the reader never runs, there is no score.
 
+## Recover one frozen reader without loading it
+
+For [#2283](https://github.com/hcoona/three/issues/2283), this is a
+**separate file recovery**, not a retry of the
+[metadata check](#check-the-frozen-piano-reader-before-opening-any-exercises).
+Require a specific active [Delivery Wave](../../../../../docs/delivery-wave.md)
+grant and this procedure, each independently reviewed and accepted on
+`main` before implementation, private access or execution. Use only the
+owner's designated local legacy package and its minimum trusted provenance.
+Do not extend any snapshot, transfer allowance or campaign. Finding a
+file in an index does not establish that it was recovered.
+
+### Bind the three files before opening the package
+
+Freeze a private allowlist outside worktrees: exact read-only inputs,
+independent size and SHA-256 commitments, selected source and roles,
+tools, bounds, output names, controls and stop rules. Use a clean
+accepted source. Reject unsafe ownership or permissions, links, aliases,
+nonregular inputs and drift. Never follow a name from an index, summary
+or package into the filesystem.
+
+1. Check the sealed provenance for the [preselected reader](#identify-one-reader-not-a-family-of-models).
+   Verify the pinned W8 `formal-5` report in full before projecting only
+   its identity, fold and recipe fields. Require the same verified lineage,
+   distinct folds and fixed W6 Arm A parent. Bind the exact fold 0 best
+   configuration and adapter digests, not a model family or another fold.
+2. Authenticate the designated checksum list against its independent pin.
+   Bind both the compressed package and its complete member index from
+   that list. Require the previously committed, unique same-run match
+   in that package: `adapter_config.json` and `adapter_model.safetensors`
+   under the same best checkpoint, and that run's `flywheel-summary.json`.
+   Require the exact roles, lengths and full digests for **all three**.
+   A replacement summary can repeat the two correct hashes; its own
+   independent binding is essential. Do not search for alternatives.
+
+### Verify the complete stream and the selected bytes
+
+Use the owner's offline CPU without credentials, GPU, reader environment
+or network. Pin the inspection runtime and dependencies. Isolate workers
+with read-only tools and inputs and only fresh owner-private output and
+scratch space outside worktrees. Bound each worker to 300 seconds, kill
+and reap the process tree on timeout and confirm cleanup. Retain private
+progress and terminal records; recheck source, input and tool bindings
+after use.
+
+- Verify the full compressed length and SHA-256 **before** decompression.
+  Bind the bytes actually consumed to the same commitment. Stream through
+  the valid end of the archive, compression stream and physical file. Bound
+  headers, member sizes, counts and total expansion in advance. Reject
+  truncation, extra archives, ambiguous extensions or unexpected trailing
+  data. Require the authenticated roster exactly once, matching effective
+  names and lengths. Reject duplicates even after the third hit, unsafe
+  paths, links, sparse files and other nonregular members. Skip unrelated
+  bodies in the stream without interpreting, saving or logging them.
+- Write only the three selected files under fixed, exclusive names. Never
+  apply archived permissions or execute package content. Verify each
+  length and digest on the stream and on readback. Treat weights as opaque
+  bytes; never deserialize tensors. Treat configuration and summary as data,
+  not instructions. Reject malformed or ambiguous JSON.
+- Check the authenticated training summary against the
+  [W8 training and lineage rules](../src/sheet_music_omr/training/w8_runner.py):
+  require the flywheel training schema, Arm A, integer held-out fold zero,
+  full real fraction, gated silver enabled, exact best and parent digest
+  maps, and the report's four-fold recipe. Match the learning rate rounded
+  to twelve decimal places, accumulation and step count. Reject wrong
+  types, nonfinite values and missing bindings. This checks **one** fold
+  against recorded facts, not the original four-fold training run.
+
+### Keep a partial recovery from passing
+
+Before private access, use invented packages to demonstrate a complete
+match with unrelated bytes skipped, and rejection of wrong or incomplete
+bindings, mismatched bytes, a late duplicate, unsafe members, broken
+termination, a wrong fold or recipe and an interrupted write. Test that
+no failure releases even a correct subset.
+
+Require one complete read-only set with no extra files and an independently
+checked terminal record before handoff. Never overwrite prior work.
+Stop on any missing prerequisite, failed control, mismatch, tool failure
+or uncertain rights, integrity, provenance, isolation or cleanup. Preserve
+the first failure and unchecked steps. Clean up only this operation's
+partial outputs; if cleanup is uncertain, isolate them and stop. No
+automatic retries, acquisition, installation, inspection of music,
+predictions or ledgers, `TEST`, cloud work or uploads. Leave prior records
+unchanged. Keep all results and failures private, including aggregates;
+independently review the local disposition. Public discussion covers
+only method and authority.
+
+Stop even on success. File identity does not prove runtime compatibility,
+safe loading or recognition. This procedure does not permit model loading,
+inference, panel access, scoring or training.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
