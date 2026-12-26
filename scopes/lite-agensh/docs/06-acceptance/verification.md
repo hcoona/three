@@ -16,9 +16,13 @@ mise exec -- uv run --locked pytest scopes/lite-agensh/tests/supplemental.py::te
 mise exec -- uv run --locked -m repo.scripts test-dotnet
 ```
 
+Use a short, private, normalized absolute process `TMPDIR` for test
+tools. Microsoft.Testing.Platform has a separate 103-byte monitor path
+limit on this host. That limit does not define the [product contract](../04-contracts/runtime.md#local-pipes).
+
 The first command includes SANY, whitespace, locked restore, delivery,
 all seven [original model checks](../../tests/test_models.py), admission,
-command and recovery controls, and Git/SQLite replay. The second runs
+command, local pipe and recovery controls, and Git/SQLite replay. The second runs
 just this component's controlled .NET scenarios. The third runs all
 native .NET suites through
 the [repository adapter](../../../../repo/tests/README.md#native-net-suites).
@@ -54,6 +58,28 @@ For a focused Linux crash case:
 ```sh
 mise exec -- uv run --locked pytest 'scopes/lite-agensh/tests/lite_workspace/test_trace.py::test_workspace_trace[after_cas_retry]'
 ```
+
+### Local pipe observations
+
+Exercise the Linux [delivery cases](../../tests/test_delivery.py)
+with private temporary directories of 51, 52, 53, 61 and 62 bytes,
+a 51-character 52-byte path, a longer path and a short spelling
+where a symlink followed by `..` distinguishes physical from lexical
+resolution. A blocked listener must leave the pending pause and
+epoch intact; remove the blocker and check explicit recovery. Also
+hold the SQLite writer through an activation refusal. A connection
+may queue at the OS, but no request may receive a reply. Require
+the real check log, target, stopped scope and verdict.
+
+Independently inspect socket names, owner and mode at the physical
+directory. Require all three channels during the first final check
+and at the [controlled runtime barrier](../../tests/LiteAgensh.WorkspaceTrace/Program.cs)
+before releasing stdin. Require child echo and exit. The inert
+runtime in the published `run` case can see stdin already closed;
+require the other two channels and coordinator reply. It never
+publishes an SDK listener, so require fault settlement, not a healthy
+epoch. Require removal after teardown and preservation of same-named
+controls in the other directory. These checks use no live Copilot.
 
 ### Command observations
 

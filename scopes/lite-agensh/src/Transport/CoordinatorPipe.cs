@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,36 +11,66 @@ namespace LiteAgensh;
 internal sealed class CoordinatorPipe : IAsyncDisposable
 {
     private readonly CancellationTokenSource stop = new();
-    private readonly Task serving;
-    private readonly RunContext run;
+    private readonly LocalPipeName address;
+    private readonly NamedPipeServerStream first;
     private readonly Collaboration tools;
     private readonly List<Task> clients = [];
-
-    private static string Name(RunContext run) => "lite-agensh-" + run.Id;
+    private Task? serving;
 
     internal CoordinatorPipe(RunContext run)
     {
-        this.run = run;
         tools = new(run);
-        serving = ServeAsync(stop.Token);
+        try
+        {
+            address = LocalPipeName.Coordinator(run);
+            first = Listen();
+        }
+        catch (Exception error)
+        {
+            address?.Dispose();
+            stop.Dispose();
+            if (
+                error is IOException
+                    or SocketException
+                    or UnauthorizedAccessException
+                    or ArgumentException
+                    or NotSupportedException
+            )
+                throw new RunError(
+                    "unavailable",
+                    "Cannot bind the local coordinator pipe. Check the temporary directory."
+                );
+            throw;
+        }
     }
+
+    private NamedPipeServerStream Listen() =>
+        new(
+            address.Name,
+            PipeDirection.InOut,
+            NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
+
+    // Binding is a prerequisite for activation, not permission to serve
+    // against the previous epoch. Only the owner starts and stops this loop.
+    internal Task Start() => serving ??= ServeAsync(stop.Token);
 
     private async Task ServeAsync(CancellationToken token)
     {
+        var pending = first;
         try
         {
-            while (!token.IsCancellationRequested)
+            while (true)
             {
-                var pipe = new NamedPipeServerStream(
-                    Name(run),
-                    PipeDirection.InOut,
-                    NamedPipeServerStream.MaxAllowedServerInstances,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
-                );
+                var pipe = pending;
                 try
                 {
                     await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    // Keep the listener alive even for a very short request.
+                    pending = Listen();
                 }
                 catch
                 {
@@ -115,9 +146,10 @@ internal sealed class CoordinatorPipe : IAsyncDisposable
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
         wait.CancelAfter(TimeSpan.FromSeconds(30));
+        using var address = LocalPipeName.Coordinator(run);
         await using var pipe = new NamedPipeClientStream(
             ".",
-            Name(run),
+            address.Name,
             PipeDirection.InOut,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
         );
@@ -144,17 +176,38 @@ internal sealed class CoordinatorPipe : IAsyncDisposable
         return reply.Ok ? reply.Data!.AsObject() : throw new RunError(reply.Code, reply.Message);
     }
 
-    public async ValueTask DisposeAsync()
+    internal async Task StopAsync()
     {
-        await stop.CancelAsync().ConfigureAwait(false);
+        if (stop.IsCancellationRequested)
+            return;
         try
         {
-            await serving.ConfigureAwait(false);
-            await Task.WhenAll(clients).ConfigureAwait(false);
+            await stop.CancelAsync().ConfigureAwait(false);
         }
         finally
         {
-            stop.Dispose();
+            if (serving is null)
+                await first.DisposeAsync().ConfigureAwait(false);
+            else
+            {
+                try
+                {
+                    await serving.ConfigureAwait(false);
+                }
+                finally
+                {
+                    await Task.WhenAll(clients).ConfigureAwait(false);
+                }
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        using (address)
+        using (stop)
+        {
+            await StopAsync().ConfigureAwait(false);
         }
     }
 }

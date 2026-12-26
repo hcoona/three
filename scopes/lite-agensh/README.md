@@ -28,6 +28,10 @@ dotnet run --project scopes/lite-agensh/src -- preflight --state ../lite-agensh-
 dotnet run --project scopes/lite-agensh/src -- run --state ../lite-agensh-demo-run
 ```
 
+On Linux, use the same stable, writable absolute temporary directory
+for the controller and helpers. Keep procfs available for [long or
+non-normalized paths](docs/04-contracts/runtime.md#local-pipes).
+
 From another terminal, use `status` to inspect a run, `tool` to participate
 as the owner and `pause` to request a stop. Use `run` to continue a paused
 cohort within its original deadline. `finalize` checks the labeled integration

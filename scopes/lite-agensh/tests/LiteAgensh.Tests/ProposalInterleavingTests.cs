@@ -185,9 +185,12 @@ public sealed class ProposalInterleavingTests
         {
             var state = Environment.GetEnvironmentVariable(ChildState)!;
             await using var server = new CoordinatorPipe(RunContext.Open(state));
+            var serving = server.Start();
+            if (serving.IsCompleted)
+                await serving.ConfigureAwait(false);
             await File.WriteAllTextAsync(Path.Combine(state, "coordinator-ready"), "")
                 .ConfigureAwait(false);
-            await Task.Delay(Timeout.InfiniteTimeSpan).ConfigureAwait(false);
+            await serving.ConfigureAwait(false);
             return;
         }
 
@@ -214,16 +217,18 @@ public sealed class ProposalInterleavingTests
             await WaitForPathAsync(
                     Path.Combine(fixture.State, "coordinator-ready"),
                     expected: true,
-                    timeout.Token
+                    timeout.Token,
+                    child
                 )
                 .ConfigureAwait(false);
             using var database = fixture.OpenDatabase(
                 Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite
             );
             using var barrier = database.BeginTransaction(deferred: false);
+            using var address = LocalPipeName.Coordinator(run);
             await using var pipe = new NamedPipeClientStream(
                 ".",
-                "lite-agensh-" + run.Id,
+                OperatingSystem.IsWindows() ? "lite-agensh-" + run.Id : address.Name,
                 PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
             );
@@ -340,10 +345,17 @@ public sealed class ProposalInterleavingTests
         return paths.Select(path => Path.Combine(path, "git")).First(File.Exists);
     }
 
-    private static async Task WaitForPathAsync(string path, bool expected, CancellationToken token)
+    private static async Task WaitForPathAsync(
+        string path,
+        bool expected,
+        CancellationToken token,
+        Process? producer = null
+    )
     {
         while (File.Exists(path) != expected)
         {
+            if (producer is { HasExited: true })
+                throw new InvalidOperationException("The coordinator exited before readiness.");
             await Task.Delay(10, token).ConfigureAwait(false);
         }
     }

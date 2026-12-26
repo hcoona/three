@@ -66,6 +66,30 @@ peers.chan_token = TOKEN` to register `(pid, start_ticks, 'Active')` as
   concurrency/ABA staleness fence across reconnects and turn aborts
   (`LA-REQ-008`, `LA-REQ-016`).
 
+## Local pipes
+
+Use a trusted, shared, searchable and writable local temporary directory.
+On Linux x64 set an absolute `TMPDIR` before starting the processes
+(or use the system default). Do not change it during use. Keep the
+reserved pipe entries exclusive to this application. Long paths and
+spellings that change under lexical normalization require access to
+`/proc/self/fd`. A short private directory with no relative segments
+also accommodates tools with [their own limits](../06-acceptance/verification.md#reproduce).
+The Windows pipe namespace is unchanged.
+
+Under the controller lock, `run` recovers previous effects and reconciles
+Git before binding. A failed initial bind returns `unavailable` without
+activating, consuming control signals or starting a host; it does not
+undo recovery. A bound listener alone grants no access to the previous
+epoch. Only after the activation commit may the coordinator serve
+fenced operations or start the runtime. Later service
+failure is a fault, not a reason to repeat activation. An explicit
+subsequent invocation still requires the normal ownership checks.
+
+A runtime or verification launch needs its own three reserved endpoints.
+Pipe setup is not evidence of process creation, readiness or termination.
+See the [admission model and mapping](../05-design/settlement.md#local-pipe-lifetime).
+
 ## Declarative YAML configuration
 
 `init --config` accepts strict single-document YAML (`.yaml`/`.yml`, guided by

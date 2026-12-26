@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from pipe_observer import observe_command
+
+observe_command()

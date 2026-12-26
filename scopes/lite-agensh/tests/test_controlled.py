@@ -21,7 +21,13 @@ def test_platform_discovery(tmp_path: Path) -> None:
         raw = controlled.listing(assembly, controlled.options(platform))
         seen[platform] = controlled.identities(raw)
         assert seen[platform] == controlled.required(platform)
-    assert len(seen["linux"]) >= 63
+    assert len(seen["linux"]) >= 64
+    forwarded = "11268fb3-0eaa-8829-90b7-0bff52497d8a"
+    assert (
+        seen["linux"][forwarded]
+        == seen["win32"][forwarded]
+        == ("CoordinatorPipeTests.ForwardingChecksTheTurnAndDrainsSilentClients")
+    )
     checks = {
         "1378922a-20fb-81d5-9fd8-50f391671ee1": STOP,
         "1f691650-caae-849b-8585-2ec277008c93": FIRST,

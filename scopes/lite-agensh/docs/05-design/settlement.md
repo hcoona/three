@@ -113,6 +113,59 @@ distinguish the following refinements:
   of the verify scope. Finite host delays and an owned process tree are
   assumptions, not guarantees about unrelated or escaping processes.
 
+## Local pipe lifetime
+
+[LocalHandoff](../../specs/LocalHandoff.tla) starts after ownership and
+recovery checks. A new, paused or interrupted eligible run begins
+unbound. The model covers one coordinator listener or three root
+channels, including partial acquisition, refusal after binding and
+one explicit new call after a bind failure. Hard exit is not orderly
+release. The next controller can replace its stale socket only under
+the [usual host assumptions](../04-contracts/runtime.md#local-pipes).
+There is no persisted ready flag.
+
+- `Bind` reserves a slot. `Ready` means the set exists, not that a
+  peer has connected. The coordinator constructs its first server
+  synchronously. `Admit` for a run is [Activate](../../src/Runtime/EpochState.cs)'s
+  SQLite commit, including the predecessor fence. Until then a queued
+  connection cannot reach a handler. A rejected activation disposes
+  the unused listener.
+- For a root, all three streams in [ScopedProcess](../../src/Platform/EffectScopes.cs)
+  precede entry into the existing launch protocol. The journal and
+  [OS exit checks](../../specs/OsScopeRefinement.tla) remain necessary.
+  Closing stdin after startup need not keep its socket visible. The
+  directory lease remains until the last stream is disposed.
+- `Accept` hands off a connection. For one otherwise valid peer
+  operation, `Decide` observes the fence **at the transaction**, not
+  at connection or reply. A later fence cannot undo a commit. The
+  [coordinator](../../src/Transport/CoordinatorPipe.cs) still holds
+  the prepared Git guard across [Call](../../src/Coordination/Collaboration.cs).
+  A disconnected caller need not receive the result.
+- The controller observes the serving task alongside runtime work.
+  On stop it cancels waits and joins the accept loop and clients,
+  including a silent client, before releasing their address. A
+  completed task can stop using a stream before the modeled `Join`.
+  Binding and release alone stutter with respect to the epoch;
+  neither replaces settlement. `Concludes` assumes finite service,
+  terminating I/O or cancellation and weak fairness of the next
+  step. This is not a bound on OS latency or a proof of live SDK
+  recovery.
+
+[LocalPipeName](../../src/Platform/LocalPipeName.cs) preserves the
+[.NET 11.0.1 leaf](https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs#L185-L227).
+For Linux x64, count UTF-8 bytes in the temp path with separator,
+`CoreFxPipe_`, the full stem and suffix, plus a NUL. Direct addressing
+requires at most 108 bytes **and** a path unchanged by lexical
+normalization: binding follows physical links, but [socket cleanup](https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/src/libraries/System.Net.Sockets/src/System/Net/Sockets/UnixDomainSocketEndPoint.cs#L149-L156)
+also uses a full path. Otherwise each process opens the original
+directory with `O_PATH | O_CLOEXEC` and addresses that same leaf via
+`/proc/self/fd/<fd>/` (at most 80 bytes including the leaf, before
+NUL). This is a static identity and length condition; descriptor
+numbers need not agree. All listeners for one coordinator share
+one lease because the runtime shares its listening socket by path
+string. Keep the descriptor open through disposal so its number
+cannot be reused for a different directory during cleanup.
+
 ## Final check settlement
 
 For [LA-REQ-015](../03-requirements/organization.md#la-req-015),

@@ -11,6 +11,9 @@
   "CollaborationScenarioTests.ContextReplacementPreservesSearchableHistoryAndFullDetail": [
     "1c657894-3c63-8617-aa4e-14e6e1c67a01"
   ],
+  "CoordinatorPipeTests.ForwardingChecksTheTurnAndDrainsSilentClients": [
+    "11268fb3-0eaa-8829-90b7-0bff52497d8a"
+  ],
   "CopilotJournalTests.QualifiesTheOriginalDispatchAcrossJournalPages": [
     "137895b9-1b45-845d-a914-3555474067ec"
   ],

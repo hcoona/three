@@ -6,6 +6,7 @@ and [CLI build profile](../../../repo/build/dotnet/cli/Directory.Build.props).
 
 - [Organization and refinement](02-architecture/organization.md) and [provenance](02-architecture/provenance.md)
 - [Inherited behavior](03-requirements/organization.md) and [runtime interfaces](04-contracts/runtime.md)
+- [Local communication](03-requirements/local-ipc.md) and [admission and lifetime](05-design/settlement.md#local-pipe-lifetime)
 - [Implementation and recovery observations](05-design/settlement.md)
 - [Acceptance routes](06-acceptance/organization.md), [scenario matrix](06-acceptance/scenarios.md) and [verification procedures](06-acceptance/verification.md)
 
@@ -28,3 +29,4 @@ and [CLI build profile](../../../repo/build/dotnet/cli/Directory.Build.props).
 - app: [LA-REQ-015](06-acceptance/organization.md#la-req-015) — [FinalizeRerunsInterruptedChecksAndCleanupContinuesOwnedIntent](../tests/LiteAgensh.Tests/FinalizationScenarioTests.cs)
 - app: [LA-REQ-016](06-acceptance/organization.md#la-req-016) — [test_published_init](../tests/test_delivery.py)
 - app: [LA-REQ-017](06-acceptance/organization.md#la-req-017) — [InvalidYamlLeavesNoRunState](../tests/LiteAgensh.Tests/RunAdmissionTests.cs)
+- app: [LA-REQ-019](06-acceptance/organization.md#la-req-019) — [test_pipe_admission](../tests/test_delivery.py)

@@ -140,6 +140,81 @@ def test_command_fault(
         assert f"{name} = {str(flag).upper()}" in last
 
 
+@pytest.mark.tlc
+def test_local_handoff(tmp_path: Path) -> None:
+    trace = tmp_path / "handoff"
+    run = run_tlc(OWNER, tmp_path, "LocalHandoff", "LocalHandoff", trace=trace)
+    expect_states(run, 121)
+    assert re.search(
+        r"Checking temporal properties for the complete state space with 121 total distinct states at .*\n"
+        r"Finished checking temporal properties in .*\n"
+        r"Model checking completed\. No error has been found\.",
+        run.stdout,
+    ), run.stdout
+    expected = []
+    for role, count in (("run", 1), ("root", 3)):
+        for held in range(count):
+            expected.append(
+                f'<<"{role}", {held}, TRUE, FALSE, FALSE, FALSE, "none", FALSE>>'
+            )
+        expected.append(
+            f'<<"{role}", {count}, FALSE, FALSE, FALSE, FALSE, "none", FALSE>>'
+        )
+        # Only a peer decision sees a fence. All admitted runs end fenced.
+        outcomes = ['FALSE, "none"']
+        if role == "run":
+            outcomes += ['FALSE, "commit"', 'TRUE, "stale"']
+        for again in ("FALSE", "TRUE"):
+            for decision in outcomes:
+                expected.append(
+                    f'<<"{role}", {count}, TRUE, {again}, TRUE, {decision}, TRUE>>'
+                )
+    assert sorted(trace.read_text().splitlines()) == sorted(expected)
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    ("config", "violation", "step", "fields"),
+    [
+        ("EarlyListener", "BoundFirst", "Ready", ['role = "run"', "held = 0"]),
+        (
+            "UnboundEpoch",
+            "Admitted",
+            "Admit",
+            ['role = "run"', "held = 0", "admitted = TRUE"],
+        ),
+        (
+            "UnboundLaunch",
+            "Admitted",
+            "Admit",
+            ['role = "root"', "held = 2", "capacity = 2", "admitted = TRUE"],
+        ),
+        (
+            "ServeBeforeFence",
+            "Authorized",
+            "Accept",
+            ['phase = "bound"', "admitted = FALSE", 'clients = {"'],
+        ),
+        (
+            "StaleForward",
+            "Fenced",
+            "Decide",
+            ["fenced = TRUE", "atDecision = TRUE", 'answer = "commit"'],
+        ),
+        ("DropClient", "Drained", "Release", ["held = 0", 'clients = {"']),
+        ("LeakChannel", "Released", "Release", ['role = "root"', "held = 1"]),
+    ],
+)
+def test_handoff_fault(
+    tmp_path: Path, config: str, violation: str, step: str, fields: list[str]
+) -> None:
+    run = run_tlc(OWNER, tmp_path, "LocalHandoff", config)
+    expect_invariant(run, violation)
+    last = run.stdout.rsplit("State ", 1)[-1]
+    assert f"<{step} " in last
+    assert all(field in last for field in fields), last
+
+
 def test_model_inventory() -> None:
     assert {p.stem for p in (OWNER / "verification").glob("*.cfg")} == set(MODELS) | {
         "RunAdmission",
@@ -153,4 +228,12 @@ def test_model_inventory() -> None:
         "DrainWithoutStop",
         "LeaseWithoutStop",
         "ContinueExpired",
+        "LocalHandoff",
+        "EarlyListener",
+        "UnboundEpoch",
+        "UnboundLaunch",
+        "ServeBeforeFence",
+        "StaleForward",
+        "DropClient",
+        "LeakChannel",
     }
