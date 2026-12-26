@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -11,6 +12,7 @@ from xml.etree import ElementTree as ET
 from repo.scripts import ci, native_locations, trx
 from repo.scripts.trace_input import unique
 
+from . import settlement
 from .test_inputs import ROOT, SCENARIOS
 
 LABEL = "LiteAgensh.Tests"
@@ -94,6 +96,7 @@ def execute(app: Path, filters: list[str], tmp_path: Path) -> int:
             tmp_path,
         ],
         cwd=ROOT,
+        env={**os.environ, "LITE_V2_TEST_CHECK_CAPTURE": str(tmp_path / "check-tree")},
         check=False,
     )
     return result.returncode
@@ -220,10 +223,21 @@ def run(
 
         receipt["stage"] = "execution"
         assert digest(app.read_bytes()) == receipt["assemblyHash"]
+        samples = work.resolve() / "check-tree"
+        samples.mkdir()
         code = execute(app, filters, work)
         receipt["exit"] = code
         job.exit(LABEL, code)
         receipt["stage"] = "report"
+        tree: dict[str, dict] = {}
+        receipt["checkTree"] = tree
+        for method in settlement.METHODS:
+            observation = settlement.read(samples, method)
+            if observation is None:
+                job.gaps.add(f"{LABEL} observation {method}")
+            else:
+                tree[method] = observation
+
         report = (work / "controlled.trx").read_bytes()
         receipt["trxHash"] = digest(report)
         cleaned, repeated = projection(report, app)
@@ -231,6 +245,13 @@ def run(
         job.gaps.update(f"{LABEL} duplicate result {uid}" for uid in repeated)
         trx.project(job, LABEL, app, "mtp", ids, report)
         receipt["stage"] = "reconcile"
+        for method, observation in tree.items():
+            uids = [uid for uid in ids if rows[uid] == f"CheckTreeTests.{method}"]
+            if len(uids) != 1 or (
+                job.outcomes[LABEL].get(uids[0]) == ["passed"]
+                and not settlement.matches(observation)
+            ):
+                job.gaps.add(f"{LABEL} observation {method}")
         assert not job.failures and not job.gaps, (code, job.failures, job.gaps)
         receipt["stage"] = "retention"
         assert digest(app.read_bytes()) == receipt["assemblyHash"]
