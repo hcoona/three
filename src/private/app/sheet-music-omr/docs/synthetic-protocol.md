@@ -1064,6 +1064,35 @@ development examples as new works.
   A bad reference discovered after sealing stops the affected inference;
   a bad reading stays in the denominator. Keep all material private.
 
+### Write new pieces for a follow-up
+
+For the [frozen practice readers](training-protocol.md#check-ordinary-piano-reading-after-training),
+use a separate, prospective **post-fit** set. The original pre-fit freeze
+still governs the training study. Do not extend it, revisit its readings
+with a model or pool the results. This new question concerns ordinary
+piano notation, not just passages selected for a second-voice edit.
+An untied repeated note can be wrong even when the number of heads is
+right. Original scores let us specify both attacks and check the absence
+of a connecting arc. Another edition of an existing work cannot establish
+that answer for the page in hand.
+
+Before generating these pieces, privately fix independent authors and
+musical rules, family and work counts, placement, the comparison and
+exclusion rules. Keep authors away from earlier music and predictions.
+Use **one** edition per new work, without requiring a mate. Retain the
+page, notation, image and isolation checks above. Screen against the
+previous fitting and reading sources and within the new set in a separate
+role. Hold unresolved links, ambiguous marks and incomplete works with
+reasons. Do not replace them. Count shared templates as families.
+
+Freeze the qualified pages, order, answers, family groups and reference
+addresses before any reader sees a piece. Include single- and two-page
+works, both hands, ordinary single voices and chords, real reattacks and
+ties both within and across systems. Include a separate second-voice
+check. Count opportunities by **work** as well as by member and verify
+that every required support threshold is attainable on the designated
+works. Printed opportunities are not evidence that a reader got them right.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

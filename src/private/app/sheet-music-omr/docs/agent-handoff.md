@@ -45,6 +45,9 @@ For [synthetic training](training-protocol.md#train-on-matched-piano-practice),
 start with the [separate fitting and reading sets](synthetic-protocol.md#compose-the-training-and-reading-sets).
 Trust applicable recorded results; check new assumptions rather than
 requiring historical replay. A frozen reader check is not a prerequisite.
+For the two trained synthetic readers, use the separate [ordinary reading
+follow-up](training-protocol.md#check-ordinary-piano-reading-after-training)
+on [new pieces](synthetic-protocol.md#write-new-pieces-for-a-follow-up).
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).

@@ -2225,6 +2225,56 @@ of first choices before revealing answers. A missing arm means no comparison.
   and the existing privacy checks before any aggregate publication.
   No automatic promotion, deployment or real-page evaluation follows.
 
+### Check ordinary piano reading after training
+
+For [#2283](https://github.com/hcoona/three/issues/2283), retain the locked
+final ordinary and enhanced practice readers for a separate exploratory
+comparison on [new pieces](synthetic-protocol.md#write-new-pieces-for-a-follow-up).
+Use the offline [local CPU](#w9c-development-backends) only. Bind the cached
+base, both synthetic adapters, processor, code, limits and prior evidence.
+No fitting, model selection, reuse of old questions for inference or
+change to any earlier decision. The question is whether the enhanced
+reader preserves ordinary notation the control reads correctly. A second
+question is whether emphasizing the page helps during generation, rather
+than just when the correct prefix is supplied.
+
+1. Before generating the set, fix the sample design, qualification rules,
+   minimum useful gain, required support per class and family, harm bounds,
+   first-choice policies, diagnostics and stopping rules. Use the same
+   [blind first reading](#decide-from-new-readings) and whole-work criteria
+   as above. Compare the two readers under the same native greedy rule.
+   Score ordinary works separately from the second-voice check.
+2. Separately compare the enhanced reader with and without
+   [visual contrast](../src/sheet_music_omr/training/visual_contrast.py).
+   Keep the same batch geometry. At every step use the true page and a
+   white page of the same size, the same prompt, positions, allowed tokens
+   and that policy's own generated prefix. Keep visual states separate.
+   For page score `p` and white score `w`, retain legal tokens within two
+   logit units of the page maximum and maximize `p + 0.5 * (p - w)` in
+   FP32. For example, scores `(5, 4)` against `(5, 0)` change the choice
+   from the first token to the second. Never promote a distant or masked
+   alternative. Take the first maximum in token ID order. Advance both
+   contexts with that one choice. The control uses the page maximum alone.
+   Preserve native limits, forced stops and rejection. Check synchronized
+   histories, neutral controls and mask parity on non-study examples first.
+   Stop on drift, incompatible masks, nonfinite legal scores or an empty
+   choice. The white page is not another reading or a test of one glyph.
+3. Seal all planned first choices before revealing answers. Retain the
+   failed stage and unfinished work on interruption. No selective retries.
+   Count a comparison only with both arms complete. Report the paired
+   work outcomes and sensitivity above, first differences, downstream
+   differences, blocked pages and actual cost. For each protection class
+   show reference, comparable and control-correct counts, repairs, new
+   errors and support lost from correct positions. Count that loss as
+   possible harm, not retention. Repairs do not cancel harm.
+4. Only after sealing, test sensitivity to an earlier wrong pitch by
+   comparing next-token choices at fixed later positions with and without
+   a single substitution in a supplied correct history. Keep the image,
+   positions and remaining history fixed. Report unsupported cases.
+   Neither these conditional choices nor co-occurring errors establish
+   propagation in the autonomous reading. Retain the independent recount,
+   review, private custody and limits on conclusions above.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
