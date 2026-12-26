@@ -326,6 +326,7 @@ internal static class EffectScopes
 internal sealed class ScopedProcess : IAsyncDisposable
 {
     private readonly string endpoint = Guid.NewGuid().ToString("N");
+    private readonly LocalPipeName pipes;
     private readonly NamedPipeServerStream stdin;
     private readonly NamedPipeServerStream stdout;
     private readonly NamedPipeServerStream stderr;
@@ -336,12 +337,21 @@ internal sealed class ScopedProcess : IAsyncDisposable
 
     internal ScopedProcess()
     {
-        stdin = Server(endpoint + "-i", PipeDirection.Out);
-        stdout = Server(endpoint + "-o", PipeDirection.In);
-        stderr = Server(endpoint + "-e", PipeDirection.In);
-        StandardInput = new StreamWriter(stdin, PlatformChild.Utf8);
-        StandardOutput = new StreamReader(stdout, PlatformChild.Utf8, leaveOpen: true);
-        StandardError = new StreamReader(stderr, PlatformChild.Utf8, leaveOpen: true);
+        pipes = LocalPipeName.Child(endpoint);
+        try
+        {
+            stdin = Server(pipes.Name + "-i", PipeDirection.Out);
+            stdout = Server(pipes.Name + "-o", PipeDirection.In);
+            stderr = Server(pipes.Name + "-e", PipeDirection.In);
+            StandardInput = new StreamWriter(stdin, PlatformChild.Utf8);
+            StandardOutput = new StreamReader(stdout, PlatformChild.Utf8, leaveOpen: true);
+            StandardError = new StreamReader(stderr, PlatformChild.Utf8, leaveOpen: true);
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
     }
 
     internal StreamWriter StandardInput { get; }
@@ -492,11 +502,15 @@ internal sealed class ScopedProcess : IAsyncDisposable
     internal void Release()
     {
         // Closing the job first also terminates any process left by a failed stop.
-        job?.Dispose();
-        process?.Dispose();
-        stdin.Dispose();
-        stdout.Dispose();
-        stderr.Dispose();
+        // Partial construction may leave streams null. Release the address last.
+        using (pipes)
+        using (stderr)
+        using (stdout)
+        using (stdin)
+        using (process)
+        {
+            job?.Dispose();
+        }
     }
 
     public async ValueTask DisposeAsync()

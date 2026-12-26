@@ -113,6 +113,100 @@ distinguish the following refinements:
   of the verify scope. Finite host delays and an owned process tree are
   assumptions, not guarantees about unrelated or escaping processes.
 
+## Local pipe lifetime
+
+[LocalHandoff](../../specs/LocalHandoff.tla) starts after ownership and
+recovery checks. A new, paused or interrupted eligible run begins
+unbound. The model covers one coordinator listener or three root
+channels, including partial acquisition, refusal after binding and
+one explicit new call after a bind failure. Hard exit is not orderly
+release. The next controller can replace its stale socket only under
+the [usual host assumptions](../04-contracts/runtime.md#local-pipes).
+There is no persisted ready flag.
+
+- `Bind` reserves a slot. `Ready` means the set exists, not that a
+  peer has connected. The coordinator constructs its first server
+  synchronously. `Admit` for a run is [Activate](../../src/Runtime/EpochState.cs)'s
+  SQLite commit, including the predecessor fence. Until then a queued
+  connection cannot reach a handler. A rejected activation disposes
+  the unused listener.
+- For a root, all three streams in [ScopedProcess](../../src/Platform/EffectScopes.cs)
+  precede entry into the existing launch protocol. The journal and
+  [OS exit checks](../../specs/OsScopeRefinement.tla) remain necessary.
+  Closing stdin after startup need not keep its socket visible. The
+  directory lease remains until the last stream is disposed.
+- `Accept` hands off a connection. For one otherwise valid peer
+  operation, `Decide` observes the fence **at the transaction**, not
+  at connection or reply. A later fence cannot undo a commit. The
+  [coordinator](../../src/Transport/CoordinatorPipe.cs) still holds
+  the prepared Git guard across [Call](../../src/Coordination/Collaboration.cs).
+  A disconnected caller need not receive the result.
+- The controller observes the serving task alongside runtime work.
+  On stop it cancels waits and joins the accept loop and clients,
+  including a silent client, before releasing their address. A
+  completed task can stop using a stream before the modeled `Join`.
+  Binding and release alone stutter with respect to the epoch;
+  neither replaces settlement. `Concludes` assumes finite service,
+  terminating I/O or cancellation and weak fairness of the next
+  step. This is not a bound on OS latency or a proof of live SDK
+  recovery.
+
+[LocalPipeName](../../src/Platform/LocalPipeName.cs) preserves the
+[.NET 11.0.1 leaf](https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs#L185-L227).
+For Linux x64, count UTF-8 bytes in the temp path with separator,
+`CoreFxPipe_`, the full stem and suffix, plus a NUL. Direct addressing
+requires at most 108 bytes **and** a path unchanged by lexical
+normalization: binding follows physical links, but [socket cleanup](https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/src/libraries/System.Net.Sockets/src/System/Net/Sockets/UnixDomainSocketEndPoint.cs#L149-L156)
+also uses a full path. Otherwise each process opens the original
+directory with `O_PATH | O_CLOEXEC` and addresses that same leaf via
+`/proc/self/fd/<fd>/` (at most 80 bytes including the leaf, before
+NUL). This is a static identity and length condition; descriptor
+numbers need not agree. All listeners for one coordinator share
+one lease because the runtime shares its listening socket by path
+string. Keep the descriptor open through disposal so its number
+cannot be reused for a different directory during cleanup.
+
+## Final check settlement
+
+For [LA-REQ-015](../03-requirements/organization.md#la-req-015),
+[CommandSettlement](../../verification/CommandSettlement.tla) starts
+after a controlled descendant of the first command has taken the lease.
+Assume a paused quiescent epoch, exact metering, no unrelated effects or
+crashes, a timely successful second command if admitted after settlement,
+and eventual teardown. Weak fairness of the next step under these
+finite schedules implies publication; it does not bound OS latency.
+
+On Windows, [the wrapper](../../src/Platform/PlatformChild.cs) waits
+for command return **and** both output pumps. [The runner](../../src/Platform/VerificationRunner.cs)
+stops the command job before returning its result. A timely drain permits
+success; a retained writer, a blocked parent and late observation can all
+yield the same timeout. A drain after timeout cannot reverse that result.
+POSIX can clear descendants before finishing capture. Do not transfer
+that order to Windows. The [controlled comparison](https://github.com/hcoona/three/actions/runs/51897986801/job/160454549152)
+showed a first-command timeout with default Windows redirection but
+two successes with [restricted inheritance](https://github.com/dotnet/runtime/blob/ee358105ac01d75539f3b08a5afd8230664af4ff/src/libraries/System.Diagnostics.Process/src/System/Diagnostics/ProcessStartInfo.cs#L248-L293).
+Redirecting the child's standard streams alone does not exclude
+other inheritable handles. Isolate the returning-parent fixture,
+not arbitrary user checks.
+
+`ObserveEmpty` and `ObserveFree` separate absence of the child and
+availability of its lease; the model does not prescribe an OS order
+between those observations. `Continue` means admitting a successor:
+[RunChecksAsync](../../src/Workspace/WorkspaceIntegrator.cs) inserts a
+second final row before running it. The `continued` marker instead
+requires the successor to have acquired the lease. An early failed open
+can leave a row without a marker. The scope state sampled after
+publication is not a timestamp for either event.
+
+The child lifetime follows the pattern in [process scopes](../../specs/OsScopeRefinement.tla);
+this is not a replay of an open epoch. Command steps stutter between
+`BeginVerifyFinal` and `CompleteVerifyFinal` in the [lifecycle](../../specs/EpochLifecycle.tla).
+Only the guarded SQLite verdict commit implements publication.
+The [finite check and controls](../../tests/test_models.py) distinguish
+return without drain, drain or lease release without settlement, and
+continuation after expiry. Compare the [native observations](../06-acceptance/verification.md#command-observations)
+separately; these schedules do not explain a particular host failure.
+
 ## Distinguishing failures
 
 In [the equality control](../../verification/UseTip.cfg), two independent

@@ -11,6 +11,9 @@
   "CollaborationScenarioTests.ContextReplacementPreservesSearchableHistoryAndFullDetail": [
     "1c657894-3c63-8617-aa4e-14e6e1c67a01"
   ],
+  "CoordinatorPipeTests.ForwardingChecksTheTurnAndDrainsSilentClients": [
+    "11268fb3-0eaa-8829-90b7-0bff52497d8a"
+  ],
   "CopilotJournalTests.QualifiesTheOriginalDispatchAcrossJournalPages": [
     "137895b9-1b45-845d-a914-3555474067ec"
   ],
@@ -122,6 +125,15 @@
   ],
   "CheckTreeTests.ParentExitAloneCannotAdmitTheNextCommand": [
     "1f691650-caae-849b-8585-2ec277008c93"
+  ],
+  "CheckTreeTests.ExplicitIsolationSettlesBeforeTheNextCommand": [
+    "14ecdb4b-77b1-812c-91a9-79de666a8af3"
+  ],
+  "CheckTreeTests.OutputOwnershipIsIndependentOfTheChildLease": [
+    "19346cc0-d101-8819-b455-f7b965dc75dc"
+  ],
+  "CheckTreeTests.ReleaseFailureStillWaitsForOwnedWork": [
+    "164789a5-3b44-8735-a8ce-67fcf31efdc6"
   ],
   "PrecommitCancellationTests.CancellationAtTheWriteCannotStrandPublishedWork": [
     "1400ab87-9fe0-8474-a2e8-9dedb2eea992"

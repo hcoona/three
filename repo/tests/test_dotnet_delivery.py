@@ -109,6 +109,7 @@ def test_dotnet_delivery_oracle(
             trace=output,
         ),
         240,
+        branches=1,
     )
     remaining = set(
         "ok failed build discovery helper lost missing other wrongExit prior selection bytes foreign partial both noTool".split()

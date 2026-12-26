@@ -96,7 +96,7 @@ def observations(tmp_path, model, expected):
     """Read fresh terminal rows, including empty input."""
     trace = tmp_path / "rows"
     result = run_tlc(OWNER, tmp_path, model, model, trace=trace)
-    expect_states(result, expected)
+    expect_states(result, expected, branches=1)
     assert "temporal properties for the complete state space" in result.stdout
     for line in trace.read_text().splitlines():
         assert line.startswith("<<")

@@ -46,7 +46,7 @@ def test_published_output(app: list[str], tmp_path: Path) -> None:
     """Compare the CLI and filesystem with the complete DOC-001 projection."""
     trace = tmp_path / "outcomes.txt"
     result = run_tlc(OWNER, tmp_path, "OutputOracle", "OutputOracle", trace=trace)
-    expect_states(result, 26)
+    expect_states(result, 26, branches=1)
     required = {
         (source, original, force)
         for source in ("protected", "invalid", "blocked")

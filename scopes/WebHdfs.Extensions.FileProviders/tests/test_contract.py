@@ -91,7 +91,11 @@ def test_provider_semantics(
         OWNER, tmp_path, model, config, workers=4 if polling else 1
     )
     if isinstance(expected, int):
-        expect_states(result, expected)
+        expect_states(
+            result,
+            expected,
+            branches=6 if config == "PollingChangeTokenLiveness" else 0,
+        )
         if config == "PollingChangeTokenLiveness":
             assert (
                 "Checking 6 branches of temporal properties for the complete state space"

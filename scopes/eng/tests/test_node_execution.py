@@ -179,6 +179,7 @@ def test_node_oracle(eng_assembly: Path, tmp_path: Path):
             participants=(ROOT / "repo",),
         ),
         148,
+        branches=1,
     )
     remaining = {
         "lint",

@@ -306,6 +306,24 @@ class Discovery(Session):
             self.report.write_text(json.dumps(self.selection), encoding="utf-8")
 
 
+def worker_hints(ticket: str, assigned: list[str]) -> dict[tuple[str, str], bytes]:
+    """Sample positions in the assignment, not a count of successful tests."""
+    if not assigned or not re.fullmatch(
+        r"[0-9a-f]{32}:(repository|independent|models|companion)", ticket
+    ):
+        return {}
+    size = len(assigned)
+    hints = {}
+    for index in {i * (size - 1) // 63 for i in range(64)}:
+        node = assigned[index]
+        digest = hashlib.sha256(node.encode("utf-8", "surrogatepass")).hexdigest()
+        for phase in ("setup", "teardown"):
+            hints[node, phase] = (
+                f"\npytest hint {ticket} {phase} {index + 1}/{size} sha256={digest}\n"
+            ).encode("ascii")
+    return hints
+
+
 class Execution(Session):
     def __init__(self, ticket: str, report: Path) -> None:
         super().__init__(ticket, report)
@@ -313,6 +331,7 @@ class Execution(Session):
         self.cases: list[str] = []
         self.modules: list[str] = []
         self.digest = hashlib.sha256()
+        self.hints: dict[tuple[str, str], bytes] | None = None
 
     @pytest.hookimpl(trylast=True)
     def pytest_collection_modifyitems(
@@ -340,6 +359,8 @@ class Execution(Session):
             )
         ):
             pytest.exit("Worker collection differs from selection.", returncode=4)
+        if self.hints is None:
+            self.hints = worker_hints(self.ticket, expected)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         row = {
@@ -351,8 +372,18 @@ class Execution(Session):
         }
         data = (json.dumps(row) + "\n").encode()
         with self.report.open("ab") as stream:
-            stream.write(data)
+            written = stream.write(data)
         self.digest.update(data)
+
+        if self.hints and written == len(data) and not row["child"]:
+            hint = self.hints.pop((report.nodeid, report.when), None)
+            if hint is not None:
+                # One optional log write, even on a short write. Never retry
+                # or let a missing hint suppress the actual session evidence.
+                try:
+                    os.write(2, hint)
+                except OSError:
+                    pass
 
     def publish(self, returned: int) -> None:
         session = {

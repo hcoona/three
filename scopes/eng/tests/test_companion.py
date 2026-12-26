@@ -228,7 +228,7 @@ def test_companion_oracle(tmp_path: Path, eng_assembly: Path):
         trace=trace,
         participants=(ROOT / "repo",),
     )
-    expect_states(result, 1173)
+    expect_states(result, 1173, branches=1)
     assert "complete state space with 1173 total distinct states" in result.stdout
     assert "Finished checking temporal properties" in result.stdout
     denied = {"oldOnly", "wrongWave", "mixedGrant", "changed", "subset", "swapped"}

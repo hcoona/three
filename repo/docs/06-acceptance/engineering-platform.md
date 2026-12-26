@@ -162,6 +162,12 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    worker without changing its logical suite. Compare the actual CLI,
    assignments, selection, outcomes, elapsed intervals and job records.
    No overlap, pass or speedup follows merely from a successful launch.
+4. Compare the [hint histories](../../verification/README.md#worker-handoff)
+   with [actual callbacks](../../tests/test_worker_hints.py). Check the
+   first write against the journal and digest, then reorder, repeat,
+   lose or truncate output. Keep failed phases and children unchanged.
+   Compare normal capture with [uncaptured and installed execution](../../../scopes/eng/tests/test_execution.py).
+   Even a final hint beside a clean exit must not hide a missing finish.
 
 ## PLATFORM-006
 
@@ -325,12 +331,28 @@ a deadlock. Check a temporal counterexample with four TLC workers.
 Keep [participant lookup and output traces](../../tests/test_ownership.py)
 and compare the full selection and configuration links on acceptance.
 
+Check the [actual JVM arguments](../../tests/test_tlc_inputs.py) for
+ordinary runs, faults, trace output and replay. Require exactly one
+positive factor of two before the classpath with one TLC worker,
+and no scaling with two through four workers. Keep the heap, compiler
+tiers, inputs and timeout unchanged. Compare CPU and elapsed cost
+separately from the native verdicts and observed configurations.
+
+A case that requires liveness must check the final scan on its own
+result. Supply the expected branch count to [expect_states](../../tests/tlc.py)
+or check the corresponding start, total and finish before success
+directly. An action property alone does not require such a scan.
+Keep the same state count but remove the finish, move it past success
+or substitute a partial check; none can qualify.
+
 For each case in `PARALLEL_SEARCHES`, compare one and four
 [TLC workers](../05-design/pytest.md#tlc-inputs) on the same inputs.
 Require the same number of distinct states and an empty queue.
 For the [CI](../../verification/CheckCIProtocol.cfg) and
 [command](../../../scopes/eng/verification/CheckProtocol.cfg) protocols,
-require a completed temporal check over the full state space. Remove only
+require a completed temporal check over the full state space, as for
+[local queries](../../../scopes/eng/verification/CheckLocal.cfg) and
+[input changes](../../verification/CheckInputProtocol.cfg). Remove only
 `Completion` in a disposable copy: the counts still match but the case
 must fail. In `test_tlc`, keep the deliberate stalls and other faults
 single-threaded.

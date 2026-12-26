@@ -115,7 +115,7 @@ def test_companion_verdict(tmp_path: Path, eng_assembly: Path):
         trace=trace,
         participants=(ROOT / "repo",),
     )
-    expect_states(result, 1544)
+    expect_states(result, 1544, branches=1)
     assert "complete state space with 1544 total distinct states" in result.stdout
     assert "Finished checking temporal properties" in result.stdout
     remaining = {"ok", "missing", "failed", "both"}

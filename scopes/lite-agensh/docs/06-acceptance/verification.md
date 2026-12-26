@@ -16,10 +16,15 @@ mise exec -- uv run --locked pytest scopes/lite-agensh/tests/supplemental.py::te
 mise exec -- uv run --locked -m repo.scripts test-dotnet
 ```
 
+Use a short, private, normalized absolute process `TMPDIR` for test
+tools. Microsoft.Testing.Platform has a separate 103-byte monitor path
+limit on this host. That limit does not define the [product contract](../04-contracts/runtime.md#local-pipes).
+
 The first command includes SANY, whitespace, locked restore, delivery,
-all seven [model checks](../../tests/test_models.py), admission and recovery
-controls, and Git/SQLite replay. The second runs just this component's
-controlled .NET scenarios. The third runs all native .NET suites through
+all seven [original model checks](../../tests/test_models.py), admission,
+command, local pipe and recovery controls, and Git/SQLite replay. The second runs
+just this component's controlled .NET scenarios. The third runs all
+native .NET suites through
 the [repository adapter](../../../../repo/tests/README.md#native-net-suites).
 The application, scenario project and replay host must all build.
 Compare discovery identities with the executed TRX rows; a skipped
@@ -53,6 +58,72 @@ For a focused Linux crash case:
 ```sh
 mise exec -- uv run --locked pytest 'scopes/lite-agensh/tests/lite_workspace/test_trace.py::test_workspace_trace[after_cas_retry]'
 ```
+
+### Local pipe observations
+
+Exercise the Linux [delivery cases](../../tests/test_delivery.py)
+with private temporary directories of 51, 52, 53, 61 and 62 bytes,
+a 51-character 52-byte path, a longer path and a short spelling
+where a symlink followed by `..` distinguishes physical from lexical
+resolution. A blocked listener must leave the pending pause and
+epoch intact; remove the blocker and check explicit recovery. Also
+hold the SQLite writer through an activation refusal. A connection
+may queue at the OS, but no request may receive a reply. Require
+the real check log, target, stopped scope and verdict.
+
+Independently inspect socket names, owner and mode at the physical
+directory. Require all three channels during the first final check
+and at the [controlled runtime barrier](../../tests/LiteAgensh.WorkspaceTrace/Program.cs)
+before releasing stdin. At that barrier, match all three names to the
+full bootstrap ID of the active root. Check its parent and start tick
+in Linux procfs before reading its arguments. Retain only the comparison
+result. Require child echo and exit.
+
+The inert runtime in the published `run` case can see stdin already
+closed; require the other two channels and coordinator reply. It never
+publishes an SDK listener, so require fault settlement, not a healthy
+epoch. Require removal after teardown and preservation of same-named
+controls in the other directory. These checks use no live Copilot.
+
+### Command observations
+
+The [command scenarios](../../tests/LiteAgensh.Tests/CheckTreeTests.cs)
+use a new run per case. Inspect `receipt.json` → `checkTree`, keyed by
+method within `CheckTreeTests`. Match each with its discovered UID and
+TRX outcome. Before the verdict assertion, record readiness, the first
+three final command rows in ID order (the third already contradicts
+the two-command fixture), the continuation marker, final verdict, verify
+scope and lease availability. Require readiness, `Stopped` and a released
+lease in all three cases:
+
+- With the first parent blocked, require one `TimedOut` row with null
+  exit, no continuation and a failed verdict.
+- With the first parent returning, require two `Passed` rows with exit
+  zero, continuation and a passed verdict. The descendant must hold
+  the lease but not the parent's output pipes. Redirect its output
+  and error; on Windows also set `InheritedHandles` to an empty list.
+  Linux keeps its default launch. Apply the same assertions to a
+  separate run with explicit isolation on both platforms.
+
+The [pipe probe](../../tests/LiteAgensh.Tests/CheckTreeProbe.cs) takes
+its own wait handle for the live descendant before letting the parent
+exit. After the parent exits, sample stdout and stderr EOF in that order
+while the child still holds its exclusive lease. Require both with
+explicit isolation and neither when deliberately connected. Record the
+default pair without predicting it. Release the child, wait for both
+processes and both streams, and check the lease again. A failed signal still requires
+a bounded wait. `ReleaseFailureStillWaitsForOwnedWork` uses an
+unwritable destination and a pending join to require the original,
+signal and wait failures together, without starting a child.
+
+On Windows the two positive finalizer cases now use the same isolation.
+Compare default and restricted inheritance in the pipe probe, not
+between those two runs. A pending read after two seconds alone cannot
+identify a writer. A second-command timeout or failed verdict alone
+cannot explain first-command settlement. No sample excuses a failed UID.
+The [receipt reader](../../tests/settlement.py) accepts only bounded
+fields. Missing or invalid observations and disagreement with a
+passing case are gaps, not substitutes for native outcomes.
 
 ## Candidate checks
 
@@ -163,8 +234,10 @@ Check `EventualCausalConvergence` separately in the same
 ## Deductive checks
 
 These remain separate [project proof jobs](../../../../.github/workflows/lite-agensh-deductive-proofs.yml)
-on changes to their inputs. They require Linux x64, access to the pinned
-public tools, and the .NET 10 consumer runtime for the scalar verifier.
+on changes to their inputs. Both require Linux x64 and access to the
+pinned public tools. The pinned `tlapm` binary needs `GLIBC_2.42`;
+use Ubuntu 26.04 or a compatible host for model proofs. The scalar
+verifier needs the .NET 10 consumer runtime.
 Run either explicitly; the default pytest selection does not make these
 downloads or count the jobs as passed.
 

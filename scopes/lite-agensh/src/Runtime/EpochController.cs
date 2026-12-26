@@ -57,8 +57,8 @@ internal sealed class EpochController(
         using var ownership = run.AcquireController();
         await EffectScopes.RecoverAsync(run, token).ConfigureAwait(false);
         integrator.Reconcile();
-        var epoch = state.Activate();
         await using var forwarder = new CoordinatorPipe(run);
+        var epoch = state.Activate();
         using var lifetime = new CancellationTokenSource();
         var peers = run.Config.PeerIds.Select((name, index) => new Peer(name, index)).ToList();
         var started = run.Now;
@@ -69,10 +69,13 @@ internal sealed class EpochController(
         bool fault = false;
         try
         {
+            var serving = forwarder.Start();
             // Only outstanding activities keep a draining epoch alive. Probe the stop
             // boundary during host/session startup just as during normal execution.
             while (true)
             {
+                if (serving.IsCompleted)
+                    await serving.ConfigureAwait(false);
                 bool busy = evaluation != null || peers.Any(p => p.Active != null);
                 var observation = state.Observe(busy, token.IsCancellationRequested);
                 if (observation.Phase == "Settling")
@@ -168,7 +171,7 @@ internal sealed class EpochController(
                         }
                     }
                 }
-                var pending = new List<Task>();
+                var pending = new List<Task> { serving };
                 if (runtime == null)
                     pending.Add(startup);
                 if (evaluation != null)
@@ -249,6 +252,15 @@ internal sealed class EpochController(
             }
             if (runtime != null)
                 await runtime.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await forwarder.StopAsync().ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                fault = true;
+                run.Store.Write(db => db.SetMeta("last_fault", error.Message));
+            }
             integrator.Reconcile();
             state.Settle(fault);
         }

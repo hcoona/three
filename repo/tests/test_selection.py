@@ -27,7 +27,9 @@ def reconcile(job, entry, directory):
 def test_plan_oracle(tmp_path: Path, eng_assembly: Path):
     output = tmp_path / "rows"
     expect_states(
-        run_tlc(ROOT / "repo", tmp_path, "PlanOracle", "PlanOracle", trace=output), 1436
+        run_tlc(ROOT / "repo", tmp_path, "PlanOracle", "PlanOracle", trace=output),
+        1436,
+        branches=1,
     )
     remaining = {
         "framework",

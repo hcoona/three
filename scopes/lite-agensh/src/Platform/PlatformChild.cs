@@ -53,9 +53,10 @@ internal static class PlatformChild
         }
 
         using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        await using var input = Client(endpoint + "-i", PipeDirection.In);
-        await using var output = Client(endpoint + "-o", PipeDirection.Out);
-        await using var error = Client(endpoint + "-e", PipeDirection.Out);
+        using var pipes = LocalPipeName.Child(endpoint);
+        await using var input = Client(pipes.Name + "-i", PipeDirection.In);
+        await using var output = Client(pipes.Name + "-o", PipeDirection.Out);
+        await using var error = Client(pipes.Name + "-e", PipeDirection.Out);
         await Task.WhenAll(
                 input.ConnectAsync(connect.Token),
                 output.ConnectAsync(connect.Token),

@@ -110,6 +110,8 @@ to distinguish a stopped parent from a settled subtree. Exercise the
 [runner](../../src/Platform/VerificationRunner.cs) through `finalize`.
 Require a released child lease before the next command; a timed-out
 command instead forbids the next command and yields a failed verdict.
+Check both admission and acquisition against the [command model](../05-design/settlement.md#final-check-settlement)
+and [controlled observations](verification.md#command-observations).
 
 ## LA-REQ-016
 
@@ -120,3 +122,16 @@ Predicate: given the same configuration and distribution, accept only deny or tr
 
 Refines [LA-REQ-017](../03-requirements/organization.md#la-req-017) via [Initialize](../../src/Storage/RunContext.cs): validate [configuration](../../src/Configuration/RunConfig.cs) before reserving state, resolve the Git base and commit the inputs before creating worktrees or starting runtimes. Also check the [example](../../examples/run.yaml) and the [schema](../../schemas/run.schema.json).
 TLA+: [Bind](../../specs/RunAdmission.tla) → [SnapshotFirst](../../verification/RunAdmission.cfg)
+
+## LA-REQ-019
+
+Refines [LA-REQ-019](../03-requirements/local-ipc.md#la-req-019) via [RunAsync](../../src/Runtime/EpochController.cs): reserve the [listener](../../src/Transport/CoordinatorPipe.cs) before activation and serve only after the fence. Match [both](../../src/Platform/EffectScopes.cs) [ends](../../src/Platform/PlatformChild.cs) to the [same directory](../../src/Platform/LocalPipeName.cs).
+TLA+: [Admit](../../specs/LocalHandoff.tla) → [Admitted](../../verification/LocalHandoff.cfg)
+
+Compare the [finite outcomes and faults](../../tests/test_models.py)
+with the [published CLI](../../tests/test_delivery.py) and
+[live root observations](verification.md#local-pipe-observations).
+Require a real [forwarded transaction and drain](../../tests/LiteAgensh.Tests/CoordinatorPipeTests.cs),
+[helper identity](../../tests/LiteAgensh.Tests/McpStdioTests.cs)
+and [both prepared-guard races](../../tests/LiteAgensh.Tests/ProposalInterleavingTests.cs).
+A passing command alone does not establish socket ownership.

@@ -83,7 +83,7 @@ def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
     result = run_tlc(
         ROOT / "repo", tmp_path, "WindowOracle", "WindowOracle", trace=trace
     )
-    expect_states(result, 131)
+    expect_states(result, 131, branches=1)
     assert "Checking temporal properties for the complete state space" in result.stdout
     remaining = {
         "ready",

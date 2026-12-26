@@ -30,7 +30,11 @@ def test_arithmetic() -> None:
     [("PhiAccrualFailureDetector", 202552), ("PhiSnapshotHistory", 22107)],
 )
 def test_state_space(tmp_path: Path, model: str, count: int) -> None:
-    expect_states(run_tlc(OWNER, tmp_path, model, model), count)
+    expect_states(
+        run_tlc(OWNER, tmp_path, model, model),
+        count,
+        branches=3 if model == "PhiAccrualFailureDetector" else 0,
+    )
 
 
 @pytest.mark.tlc

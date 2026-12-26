@@ -90,6 +90,29 @@ Dynamic fixture access, shared output and dependence on prior cases
 cannot be ruled out by names or a digest. Use [independent review](../02-architecture/adr/0012-review-verification-changes-independently.md),
 not a claim that the adapter proves isolation of arbitrary test code.
 
+## Worker hints
+
+In a shared execution, look for `pytest hint` on the log channel.
+For example, `models setup 17/64` (with `:models` following the
+invocation ID) refers to position 17 of the 64 assigned cases, not
+17 passing tests. Compare the SHA-256 with the exact UTF-8 pytest
+node ID. The digest is a lookup hint, not authentication or secrecy.
+A setup report may record failure. The last teardown does not establish
+session completion. Even an unqualified diagnostic run can print hints.
+
+After matching collection, the [plugin](../../tests/ci_pytest.py)
+samples at most 64 assigned IDs, including both ends. For a list of
+size `n`, take the distinct zero-based positions
+`floor(i * (n - 1) / 63)` for `i = 0..63`. This covers every case for
+`n <= 64`. Use the assignment, not the order of callbacks. For each
+sampled parent, after writing, closing and hashing a setup or teardown
+row, consume that phase's key and try one stderr write. No child
+reports, raw IDs or outcomes. Allow at most 128 writes of at most 192
+bytes per worker. Loss or a short write of this optional message does
+not retry it. The [normal drain](../../../scopes/eng/src/ProcessRunner.cs)
+still applies, including gaps on stream failure. This is not a
+heartbeat: long intervals and interleaved logs are possible.
+
 ## Closure
 
 Match the actual receipt to the selection and invocation before
@@ -179,6 +202,14 @@ large exhaustive checks `workers=2` through `4` use that many native
 threads with `-lncheck final`, still checking temporal properties. Keep
 the normal TLC defaults otherwise. Neither option starts a pytest
 session or expands enrollment.
+
+For a single TLC worker, including faults, trace producers and replays,
+pass `-XX:CompileThresholdScaling=2.0` to that JVM only. This
+[delays compilation](https://github.com/adoptium/jdk25u/blob/1513e3f76ff3526c24d7d8610b38872fd653ab1f/src/java.base/share/man/java.md#L1830-L1838)
+on the locked HotSpot VM. Short processes can spend less CPU on JIT
+work; a long search can take longer. Keep all tiers available. Do not
+choose the profile by case or expected duration. Multiple TLC workers
+keep the default thresholds.
 
 Only the isolated TLC process uses `-XX:UserThreadWaitAttemptsAtExit=0`.
 On the locked Temurin 25 JVM this removes a [final wait for user threads in native code](https://github.com/adoptium/jdk25u/blob/1513e3f76ff3526c24d7d8610b38872fd653ab1f/src/hotspot/share/runtime/vmOperations.cpp#L497-L596).

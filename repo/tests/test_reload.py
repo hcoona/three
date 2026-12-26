@@ -22,7 +22,7 @@ pytestmark = pytest.mark.tlc
 
 def test_service(tmp_path: Path) -> None:
     result = run_tlc(ROOT, tmp_path, "ConfigReload", "ConfigReload")
-    expect_states(result, 32)
+    expect_states(result, 32, branches=1)
 
 
 @pytest.mark.parametrize(
@@ -33,7 +33,7 @@ def test_composition(tmp_path: Path, config: str, states: int) -> None:
     result = run_tlc(
         ROOT, tmp_path, "ReloadProtocol", config, participants=PARTICIPANTS
     )
-    expect_states(result, states)
+    expect_states(result, states, branches=7 if config == "LocalReload" else 1)
 
 
 def test_stale_open(tmp_path: Path) -> None:
@@ -166,7 +166,7 @@ def test_watched_options(tmp_path: Path, subtests: pytest.Subtests) -> None:
         trace=trace,
         participants=PARTICIPANTS,
     )
-    expect_states(result, 872)
+    expect_states(result, 872, branches=1)
     plans = [
         (first, second, cut, outage)
         for first, second in product(("A", "B"), repeat=2)

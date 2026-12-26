@@ -67,6 +67,10 @@ the item it covers, the outcome and a reference to the run or artifact.
 Include the effective selection in the check inputs. Record unavailable
 observations explicitly when known. The order of reports has no meaning.
 
+[Worker hints](../05-design/pytest.md#worker-hints) in the log are not
+reports. They can be lost, mixed with other output or imitated. Never
+use them to complete a selection, infer a result or authorize a retry.
+
 - Exclude observations from other subjects. An unidentified current
   attempt cannot borrow a result from another run.
 - For the current subject, keep a verifiable failure even when another

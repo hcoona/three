@@ -418,6 +418,10 @@ def test_model_inventory() -> None:
             "StopOnFailure",
         )
     )
+    selected.extend(
+        (".", name)
+        for name in ("HintOracle", "EarlyHint", "RepeatHint", "SwapHint", "TrustHint")
+    )
     # ENG-010 and PLATFORM-005 compare physical and logical observations.
     selected.extend(
         ("eng", name)
@@ -544,7 +548,12 @@ def test_tlc(
     workers = 4 if ordinary and (scope, model) in PARALLEL_SEARCHES else 1
     result = run_tlc(ASSETS[scope], tmp_path, model, config, workers=workers)
     if isinstance(expected, int):
-        expect_states(result, expected)
+        temporal = PROTOCOLS | {(".", "CheckInputProtocol"), ("eng", "CheckLocal")}
+        expect_states(
+            result,
+            expected,
+            branches=1 if ordinary and (scope, model) in temporal else 0,
+        )
         if ordinary and (scope, model) in PROTOCOLS:
             # Dropping Completion leaves the same reachable states.
             complete = (

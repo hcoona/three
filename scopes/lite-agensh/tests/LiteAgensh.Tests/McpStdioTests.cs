@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -155,6 +156,7 @@ public sealed class McpStdioTests
                 fixture.Scalar("SELECT author FROM tasks WHERE title = 'Active helper task'")
             );
 
+            await ObserveForwardAsync(root, run, deadline.Token).ConfigureAwait(false);
             run.Store.Write(CausalLog.FenceAll);
             await root
                 .StandardInput.WriteLineAsync(
@@ -190,6 +192,51 @@ public sealed class McpStdioTests
                 await root.WaitForExitAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private static async Task ObserveForwardAsync(
+        Process root,
+        RunContext run,
+        CancellationToken token
+    )
+    {
+        // A local execution of the same tool cannot supply this wire observation.
+        using var address = LocalPipeName.Coordinator(run);
+        await using var server = new NamedPipeServerStream(
+            address.Name,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
+        await root
+            .StandardInput.WriteLineAsync(
+                """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":"""
+                    + """{"name":"proposal_mutate","arguments":{"action":"open","title":"Forward"}}}"""
+            )
+            .ConfigureAwait(false);
+        await server.WaitForConnectionAsync(token).ConfigureAwait(false);
+        using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+        var line = await reader.ReadLineAsync(token).ConfigureAwait(false);
+        Assert.IsNotNull(line);
+        Assert.IsTrue(
+            JsonNode.DeepEquals(
+                JsonNode.Parse("""
+                    {"actor":"worker1","channel":1,"name":"proposal_mutate",
+                     "input":{"action":"open","title":"Forward"}}
+                    """),
+                JsonNode.Parse(line)
+            )
+        );
+        var rejection = Encoding.UTF8.GetBytes(
+            """{"ok":false,"code":"stale","message":"Rejected by probe.","data":{}}""" + "\n"
+        );
+        await server.WriteAsync(rejection, token).ConfigureAwait(false);
+        var result = (await ReadReplyAsync(root, 5, token).ConfigureAwait(false))["result"]!;
+        Assert.IsTrue(result["isError"]!.GetValue<bool>());
+        var reply = JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!;
+        Assert.AreEqual("stale", reply["code"]!.GetValue<string>());
+        Assert.AreEqual("Rejected by probe.", reply["message"]!.GetValue<string>());
     }
 
     private static async Task<JsonNode> ReadReplyAsync(

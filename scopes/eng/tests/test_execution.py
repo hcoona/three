@@ -180,7 +180,7 @@ def collect(
     )
     ticket = uuid.uuid4().hex
     selection = work / "selection.json"
-    subprocess.run(
+    listing = subprocess.run(
         [
             sys.executable,
             "-m",
@@ -199,6 +199,7 @@ def collect(
         check=True,
         capture_output=True,
     )
+    assert b"pytest hint " not in listing.stderr + listing.stdout
     inventory = json.loads(selection.read_bytes())
     assert sorted(inventory["cases"]) == sorted(
         [[case, slot] for slot, cases in expected.items() for case in cases]
@@ -245,6 +246,7 @@ def test_worker_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -
             participants=(ROOT / "repo",),
         ),
         876,
+        branches=1,
     )
     expected = {
         "ok",
@@ -295,6 +297,8 @@ def test_worker_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -
             assert workers[1 if kind in ("cancel", "finishExit") else 0]["failed"]
         if gaps:
             assert workers[1]["gaps"]
+        if kind in ("ok", "early", "failure", "mixed", "cancel"):
+            check_hints(order, result)
         if kind == "ok":
             (root / "prior").symlink_to(work / "independent", target_is_directory=True)
             assert workers[1]["session"]["finish"] == 0
@@ -345,6 +349,14 @@ def test_occupied_slots_and_drain(
     assert sorted((root / "ran").read_text().splitlines()) == sorted(ASSIGNED)
 
 
+def check_hints(order: dict, result: subprocess.CompletedProcess[bytes]) -> None:
+    assert b"pytest hint " not in result.stdout
+    for slot in order["assignments"]:
+        ticket = order["invocation"] + ":" + slot
+        for phase in ("setup", "teardown"):
+            assert f"pytest hint {ticket} {phase} ".encode() in result.stderr
+
+
 def test_installed_execution(git_worktree: Path, tmp_path: Path) -> None:
     root = git_worktree
     workspace(root)
@@ -355,6 +367,7 @@ def test_installed_execution(git_worktree: Path, tmp_path: Path) -> None:
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert json.loads(result.stdout)["execution"]["order"] == order
 
+    check_hints(order, result)
     # Exercise both agreements through the same installed tool.
     from scopes.eng.tests.test_companion import ROLES, prepare
 
@@ -364,6 +377,7 @@ def test_installed_execution(git_worktree: Path, tmp_path: Path) -> None:
     batch = json.loads(result.stdout)["execution"]
     assert batch["order"] == order
     assert sorted(w["slot"] for w in batch["workers"]) == sorted(ROLES)
+    check_hints(order, result)
 
 
 def test_reject_before_launch(

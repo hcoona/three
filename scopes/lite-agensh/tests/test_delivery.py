@@ -6,13 +6,16 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
 from .lite_workspace.capture import install_proxy
 from .lite_workspace.evidence import OWNER
+from .pipe_cases import IDENTITIES, PipeCase
 
 
 @pytest.fixture(scope="module")
@@ -116,6 +119,62 @@ def test_published_init(tmp_path: Path, output: Path, policy: str) -> None:
             "SELECT value FROM meta WHERE key='init_state'"
         ).fetchone() == ("ready",)
         assert db.execute("SELECT COUNT(*) FROM session_meters").fetchone() == (0,)
+
+
+@pytest.fixture
+def pipes(request: pytest.FixtureRequest, output: Path) -> Iterator[PipeCase]:
+    # A short private parent makes the exact byte boundaries reproducible.
+    with TemporaryDirectory(prefix="la-", dir="/tmp") as root:
+        yield PipeCase(Path(root), output, request.param)
+
+
+@pytest.mark.parametrize("pipes", IDENTITIES, indirect=True)
+def test_pipe_admission(pipes: PipeCase) -> None:
+    pipes.admission()
+
+
+@pytest.mark.parametrize("pipes", ["51"], indirect=True)
+def test_listener_before_activation(pipes: PipeCase) -> None:
+    pipes.blocked_activation()
+
+
+@pytest.mark.parametrize(
+    "pipes", [*IDENTITIES, "52", "53", "utf8", "slash", "61", "62"], indirect=True
+)
+def test_verification_pipes(pipes: PipeCase) -> None:
+    pipes.verify()
+
+
+@pytest.mark.parametrize("pipes", IDENTITIES, indirect=True)
+def test_inert_runtime(pipes: PipeCase) -> None:
+    pipes.inert()
+
+
+@pytest.fixture(scope="module")
+def pipe_driver(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    work = tmp_path_factory.mktemp("pipes")
+    project = OWNER / "tests/LiteAgensh.WorkspaceTrace/LiteAgensh.WorkspaceTrace.csproj"
+    subprocess.run(
+        [
+            "dotnet",
+            "build",
+            project,
+            "-c",
+            "Release",
+            "-p:RestoreLockedMode=true",
+            "--artifacts-path",
+            work / "build",
+            "-o",
+            work / "bin",
+        ],
+        check=True,
+    )
+    return work / "bin/LiteAgensh.WorkspaceTrace.dll"
+
+
+@pytest.mark.parametrize("pipes", [*IDENTITIES, "61", "62"], indirect=True)
+def test_runtime_pipes(pipes: PipeCase, pipe_driver: Path) -> None:
+    pipes.hold_runtime(pipe_driver)
 
 
 def test_demo_paths() -> None:

@@ -35,6 +35,7 @@ def test_handoff_oracle(
             ROOT / "repo", tmp_path, "HandoffOracle", "HandoffOracle", trace=output
         ),
         110,
+        branches=1,
     )
     kinds = set(
         "pass fail gap both noTool lost lostFailure wrongExit stale body order damaged retry candidate history commits payload publish".split()

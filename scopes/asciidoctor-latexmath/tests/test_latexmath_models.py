@@ -137,7 +137,7 @@ def test_product_oracle(
 ) -> None:
     trace = tmp_path / "histories" if fixture else None
     result = run_tlc(OWNER, tmp_path, model, model, trace=trace, fingerprint=0)
-    expect_states(result, states)
+    expect_states(result, states, branches=1)
     assert (
         f"Checking temporal properties for the complete state space with {states} total distinct states"
         in result.stdout

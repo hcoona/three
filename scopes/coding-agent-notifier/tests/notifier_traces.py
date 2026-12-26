@@ -175,7 +175,7 @@ def check_worker(tmp_path: Path, age: str, samples: list[str], *, legacy: bool) 
 
 def check_upgrade(tmp_path: Path, rows: list[dict]) -> None:
     run = upgrade(tmp_path, rows)
-    expect_states(run, 16)
+    expect_states(run, 16, branches=1)
     assert "Checking temporal properties for the complete state space" in run.stdout
 
 
