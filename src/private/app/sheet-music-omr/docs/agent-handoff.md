@@ -51,9 +51,10 @@ not the pages or model. The exercises are not unseen works.
 is separate and does not permit loading. For [CPU readiness](training-protocol.md#check-cpu-readiness-without-opening-the-piano-exercises),
 check installed software first. Keep any separately approved preparation
 away from private inputs. Readiness is not permission to open the panel.
-For [paired first readings](training-protocol.md#read-both-printed-versions-on-the-local-cpu),
-verify the separate authority and procedure before accessing inputs.
-Check the active Wave for the specific operation.
+For [paired first readings](training-protocol.md#read-both-printed-versions),
+choose one backend before opening the panel. Check the active Wave and
+[private inference boundary](requirements.md#additional-w9c-development-backends);
+neither a cloud budget nor local readiness authorizes a transfer.
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),

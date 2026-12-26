@@ -1021,6 +1021,12 @@ independent review of the local disposition. No other music, installation,
 acquisition, model, training, GPU, cloud, paid work or run material upload.
 Keep results and failures private, including aggregate outcomes.
 
+Neither offline exercise check permits uploads. Subsequent use of the
+sealed K strips for [paired first readings](training-protocol.md#read-both-printed-versions)
+is governed separately, including the
+[private inference boundary](requirements.md#additional-w9c-development-backends).
+This does not reopen either check or release its run directory.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

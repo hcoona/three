@@ -1269,8 +1269,10 @@ l1_converged_only=True)`, leaving groups with `0` unmasked elements
     - **Stop conditions, model locality & retention:** stops immediately (exit
       `2`) on dirty git tree (formal runs), `SHA-256` lock/ledger drift, kernel
       fallback warning in `w8-gpu-venv`, worker timeout, or cap exhaustion.
-      Weights adapted on real data remain strictly local and unpublished; all
-      public reports pass standalone `scan-public-report` (`OMR-REQ-015`).
+      W8 kept real-adapted weights strictly local and unpublished. See the
+      [private inference boundary](requirements.md#additional-w9c-development-backends)
+      for subsequent use outside W8. All public reports pass standalone
+      `scan-public-report` (`OMR-REQ-015`).
       Settled `w8-download-ledger.json` and `w8-run-ledger.jsonl` are retained
       permanently without reset or deletion alongside W1–W7 ledgers; `RUNS/w8-*`
       directories are retained unless explicitly deleted by the owner after
@@ -1523,8 +1525,9 @@ fetches or private-input runs.
         with zero refunds), freezes blind flags before `Reveal` on the `7` `TEST`
         pieces (`23` pages, `111` systems, `432` measures), reports strictly
         aggregate `TEST` metrics, and passes `scan-public-report` (`OMR-REQ-015`)
-        before publication. Real-data-adapted weights remain strictly local and
-        unpublished; `w9-download-ledger.json` and `w9-pilot-ledger.jsonl` are
+        before publication. Real-adapted weights remain unpublished and local
+        subject to the [private inference boundary](requirements.md#additional-w9c-development-backends).
+        `w9-download-ledger.json` and `w9-pilot-ledger.jsonl` are
         retained permanently alongside W1–W8 ledgers.
 
 ## W9c matched data comparisons
@@ -1857,10 +1860,10 @@ inference, panel access, scoring or training.
 
 For [#2283](https://github.com/hcoona/three/issues/2283), check **one**
 [preselected reader](#identify-one-reader-not-a-family-of-models) on the
-owner's local CPU. Require a specific active [Wave](../../../../../docs/delivery-wave.md)
-and each applicable procedure independently reviewed and accepted on
-`main` before implementation, access or execution at that stage. The
-procedures here end at readiness. Neither [file recovery](#recover-one-frozen-reader-without-loading-it)
+owner's local CPU. Require specific active [Wave](../../../../../docs/delivery-wave.md)
+coverage and this independently reviewed procedure on `main` before
+private access, acquisition or execution. These checks end at readiness.
+Neither [file recovery](#recover-one-frozen-reader-without-loading-it)
 nor a successful import proves that the trained reader runs.
 
 This is a development check, not W6 provisioning, a W8 replay, a W9 model
@@ -1972,21 +1975,44 @@ steps. No automatic retry. Isolate incomplete outputs. Keep all evidence,
 results and failures private, including aggregates. Public discussion
 covers only method and authority.
 
-Require independent review of readiness and a **separate accepted comparison
-procedure** before opening the exercise panel. No other music, detector
-work, scoring, training, `TEST`, GPU, cloud, paid work or uploads here.
+Require independent review of readiness and the accepted
+[comparison procedure](#read-both-printed-versions) before opening the
+panel. No other music, detector work, scoring, training, `TEST`, GPU,
+cloud, paid work or uploads here.
 Do not change the default reader or any prior result.
 
-## Read both printed versions on the local CPU
+## Read both printed versions
 
 For [#2283](https://github.com/hcoona/three/issues/2283), does the
 [preselected reader](#identify-one-reader-not-a-family-of-models) follow
-the printed edit **and** get both versions right? This separate development
-comparison requires a specific active [Wave](../../../../../docs/delivery-wave.md),
-independently verified [CPU readiness](#check-cpu-readiness-without-opening-the-piano-exercises)
-and independent review and acceptance of the grant and this procedure on
-`main` before implementation, panel access or execution. A short native
-control does not demonstrate that a full system fits or is readable.
+the printed edit **and** get both versions right? Require a specific active
+[Wave](../../../../../docs/delivery-wave.md) and independent review and
+acceptance of the scope and protocol on `main` before private access or
+execution. This is one comparison, not one per backend. Local development
+and invented checks follow [standing authority](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency).
+
+Choose the backend before opening the panel. Never switch after seeing
+a response or restart the comparison on another device. Reuse verified
+evidence for unchanged inputs and assumptions; review the affected checks
+when they change. A short native control does not establish capacity for
+a full system or accuracy.
+
+- **Offline local CPU:** Require independently verified
+  [CPU readiness](#check-cpu-readiness-without-opening-the-piano-exercises).
+  No credentials, network, installation or new downloads.
+- **Private Azure ML inference:** Require the
+  [private inference exception](requirements.md#additional-w9c-development-backends)
+  and all [serverless safeguards](#w9c-development-backends), including
+  cost reservation before staging. Before any transfer, document owner
+  approval and rights for the exact adapter, its training sources as they
+  affect that use, the strips, destination and purpose. Keep source checks,
+  keys, answers, pairings, scoring and review local. Only verified runtime
+  and reader dependencies, minimal code, the adapter and anonymous K strips may go
+  to the job. Retrieve sealed blind outputs privately. Require independent
+  verification of identity and isolation before loading, then of the
+  actual GPU path before panel use. Apply the same non-panel input,
+  adapter, repeatability, cache and decoding checks. Pin precision and
+  kernels in the reviewed plan. CPU readiness does not transfer.
 
 ### Fix the population and separate the roles
 
@@ -2018,8 +2044,9 @@ control does not demonstrate that a full system fits or is readable.
 
 1. Recheck the reviewed inputs, method, safety, isolation and runtime.
    Require independent pre-load verification bound to the comparison code
-   and controls. Keep CPU FP32 and the verified frozen adapter, processor
-   and non-thinking template. Recheck all loaded parameters as in readiness.
+   and controls. Use FP32 on CPU. Keep the verified frozen adapter,
+   processor and non-thinking template on either backend. Recheck all
+   loaded parameters as in readiness.
    Begin every edition with empty header and carry. At each position start
    a fresh generation cache; only the preceding accepted first reading
    of this edition may supply state and open-measure budget. Use the
@@ -2093,23 +2120,31 @@ Before opening the panel, run invented positive and refusal controls for
 the input and reference bindings, changed processor input, blind boundary,
 cache, first choice, gap, whole assembly, edit direction, protected member,
 counting, timeout and cleanup. Bind unchanged controls only where their
-assumptions still hold. Preserve the readiness resource and isolation
-checks. For **this comparison**, supervise initialization before reading
+assumptions still hold. Preserve isolation. Before access, justify and
+freeze resource bounds from the workload, observed peaks and available
+capacity, including host and process limits and safety margins. A virtual
+address ceiling is not a resident memory requirement. Monitor actual usage
+and headroom; stop if protection cannot be maintained. A preflight refusal
+does not consume a reading. After resolving the cause, recheck within
+scope without a new grant. Do not relax safeguards to pass a failed check.
+
+On either backend, supervise initialization before reading
 pixels (252 seconds), each system from intake through decision (300 seconds
 each) and final verification and exit (120 seconds) independently, without
 borrowing time. Limit the edition worker to 1,272 seconds in total. Record
 progress and enforce the predeclared overall cutoff. Limit auxiliary
-workers to 300 seconds each.
+workers to 300 seconds each. On Spot also enforce the shorter applicable
+worker, reservation and job deadlines.
 
-Use read-only inputs, offline local CPU, no credentials and fresh private
+Use read-only inputs, credential-free reading workers and fresh private
 outputs outside worktrees. No automatic retries or rereading. Distinguish
 a normal decoder refusal from a tool or supervision failure. On the latter,
 a timeout, a failed control or uncertain provenance, isolation, integrity
 or cleanup, stop the comparison, kill and reap the tree, preserve the first
 failure and unchecked positions and do not score a partial run. No new
-acquisition, training, detector work, other music, `TEST`, GPU, cloud,
-paid work, uploads or changes to prior records. Independently review the
-local disposition. All evidence, failures and results including aggregates
+acquisition, training, detector work, other music, `TEST`, changes to
+prior records or external effects outside the selected route. Independently
+review the local disposition. All evidence, failures and results including aggregates
 remain private; public discussion covers only method and authorization.
 
 ## W9c development backends
@@ -2117,7 +2152,7 @@ remain private; public discussion covers only method and authorization.
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
 [additional backend requirement](requirements.md#additional-w9c-development-backends),
 this protocol, the [paired qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
-and an active [Wave](../../../../../docs/delivery-wave.md) expressly covering
+for W9c material and an active [Wave](../../../../../docs/delivery-wave.md) expressly covering
 this extension, independently reviewed and accepted on `main` before use.
 This is not a launch instruction. It does not extend the pilot, reopen
 [stopped comparisons](https://github.com/hcoona/three/issues/686#issuecomment-7979661162)
@@ -2135,9 +2170,12 @@ local RTX 4090 route available on its existing terms.
   This does not authorize paid cloud CPU jobs or a different local GPU.
 - **Azure Machine Learning.** Only synthetic diagnostics, fitting and
   synthetic evaluation with the pinned `Qwen3.5-2B`, plus the no-data
-  check below. Keep source admission, rendering, all private repertoire,
-  real-adapted weights, historical ledgers, mappings, drafts, real-page
-  evaluation and calibration local. No `TEST` data or derived material,
+  check below. The sole exception is the separately authorized
+  [paired first reading](#read-both-printed-versions): its sealed exercise
+  checks replace W9c corpus qualification for those strips only. Keep
+  all other real-adapted weights, source admission, rendering, private
+  repertoire, historical ledgers, mappings, drafts, real-page evaluation
+  and calibration local. No `TEST` data or derived material,
   archive mounts or transfers between account domains. Use the existing
   designated personal OMR workspace and its job storage, not a team
   workspace or the owner's recovery container. No workspace, network,
@@ -2219,8 +2257,9 @@ and the reserved window. A result from a new backend is not a replacement W8 anc
    expected output role, size bounds, rights, retention and destination.
    Record output hashes at creation and check them on retrieval. Use only
    minimal reviewed code, a licensed pinned runtime and dependencies,
-   verified cached weights with no real adaptation and eligible synthetic
-   derivatives. Verify cloud-use rights separately: a local-only exception
+   verified cached weights and eligible synthetic derivatives. Exclude
+   real adaptation except for the [specific inference exception](requirements.md#additional-w9c-development-backends).
+   Verify cloud-use rights separately: a local-only exception
    for a runtime library or a permissive underlying work is insufficient.
    Do not copy a worktree, raw corpus or virtual environment.
    Check the effective uploaded inventory, not just ignore lists. Enforce
