@@ -123,6 +123,12 @@
   "CheckTreeTests.ParentExitAloneCannotAdmitTheNextCommand": [
     "1f691650-caae-849b-8585-2ec277008c93"
   ],
+  "CheckTreeTests.ExplicitIsolationSettlesBeforeTheNextCommand": [
+    "14ecdb4b-77b1-812c-91a9-79de666a8af3"
+  ],
+  "CheckTreeTests.OutputOwnershipIsIndependentOfTheChildLease": [
+    "19346cc0-d101-8819-b455-f7b965dc75dc"
+  ],
   "PrecommitCancellationTests.CancellationAtTheWriteCannotStrandPublishedWork": [
     "1400ab87-9fe0-8474-a2e8-9dedb2eea992"
   ],

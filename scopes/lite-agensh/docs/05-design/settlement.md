@@ -113,6 +113,42 @@ distinguish the following refinements:
   of the verify scope. Finite host delays and an owned process tree are
   assumptions, not guarantees about unrelated or escaping processes.
 
+## Final check settlement
+
+For [LA-REQ-015](../03-requirements/organization.md#la-req-015),
+[CommandSettlement](../../verification/CommandSettlement.tla) starts
+after a controlled descendant of the first command has taken the lease.
+Assume a paused quiescent epoch, exact metering, no unrelated effects or
+crashes, a timely successful second command if admitted after settlement,
+and eventual teardown. Weak fairness of the next step under these
+finite schedules implies publication; it does not bound OS latency.
+
+On Windows, [the wrapper](../../src/Platform/PlatformChild.cs) waits
+for command return **and** both output pumps. [The runner](../../src/Platform/VerificationRunner.cs)
+stops the command job before returning its result. A timely drain permits
+success; a retained writer, a blocked parent and late observation can all
+yield the same timeout. A drain after timeout cannot reverse that result.
+POSIX can clear descendants before finishing capture. Do not transfer
+that order to Windows.
+
+`ObserveEmpty` and `ObserveFree` separate absence of the child and
+availability of its lease; the model does not prescribe an OS order
+between those observations. `Continue` means admitting a successor:
+[RunChecksAsync](../../src/Workspace/WorkspaceIntegrator.cs) inserts a
+second final row before running it. The `continued` marker instead
+requires the successor to have acquired the lease. An early failed open
+can leave a row without a marker. The scope state sampled after
+publication is not a timestamp for either event.
+
+The child lifetime follows the pattern in [process scopes](../../specs/OsScopeRefinement.tla);
+this is not a replay of an open epoch. Command steps stutter between
+`BeginVerifyFinal` and `CompleteVerifyFinal` in the [lifecycle](../../specs/EpochLifecycle.tla).
+Only the guarded SQLite verdict commit implements publication.
+The [finite check and controls](../../tests/test_models.py) distinguish
+return without drain, drain or lease release without settlement, and
+continuation after expiry. Compare the [native observations](../06-acceptance/verification.md#command-observations)
+separately; these schedules do not explain a particular host failure.
+
 ## Distinguishing failures
 
 In [the equality control](../../verification/UseTip.cfg), two independent

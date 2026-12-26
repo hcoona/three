@@ -110,6 +110,8 @@ to distinguish a stopped parent from a settled subtree. Exercise the
 [runner](../../src/Platform/VerificationRunner.cs) through `finalize`.
 Require a released child lease before the next command; a timed-out
 command instead forbids the next command and yields a failed verdict.
+Check both admission and acquisition against the [command model](../05-design/settlement.md#final-check-settlement)
+and [controlled observations](verification.md#command-observations).
 
 ## LA-REQ-016
 
