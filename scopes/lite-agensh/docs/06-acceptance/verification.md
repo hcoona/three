@@ -163,8 +163,10 @@ Check `EventualCausalConvergence` separately in the same
 ## Deductive checks
 
 These remain separate [project proof jobs](../../../../.github/workflows/lite-agensh-deductive-proofs.yml)
-on changes to their inputs. They require Linux x64, access to the pinned
-public tools, and the .NET 10 consumer runtime for the scalar verifier.
+on changes to their inputs. Both require Linux x64 and access to the
+pinned public tools. The pinned `tlapm` binary needs `GLIBC_2.42`;
+use Ubuntu 26.04 or a compatible host for model proofs. The scalar
+verifier needs the .NET 10 consumer runtime.
 Run either explicitly; the default pytest selection does not make these
 downloads or count the jobs as passed.
 
