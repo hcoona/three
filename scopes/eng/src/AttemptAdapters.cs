@@ -41,11 +41,21 @@ internal sealed partial class Assessment
 
     private static bool WorkerSchedule(JsonElement[] workers, bool shared)
     {
-        var models = workers.FirstOrDefault(w => w.Field("slot").Text() == "models");
-        var barrier = models.Field("startedMs").Number();
-        return workers.All(w => w.Field("startedMs").Number() is int start && start >= 0
-            && w.Field("endedMs").Number() is int end && end >= start
-            && (!shared || w.Field("slot").Text() == "models" || end <= barrier));
+        var barrier = 0;
+        foreach (var worker in workers)
+        {
+            if (worker.Field("startedMs").Number() is not int start || start < 0
+                || worker.Field("endedMs").Number() is not int end || end < start)
+            {
+                return false;
+            }
+            if (PytestSlots.First.Contains(worker.Field("slot").Text()))
+            {
+                barrier = Math.Max(barrier, end);
+            }
+        }
+        return !shared || workers.Where(w => PytestSlots.Second.Contains(w.Field("slot").Text()))
+            .All(w => w.Field("startedMs").Number() >= barrier);
     }
 
     private void PythonBatches()
@@ -76,7 +86,8 @@ internal sealed partial class Assessment
                 || !record.Field("workers").Sealed(order.Deliveries.GetValueOrDefault(name))
                 || !WorkerSchedule(workers, shared)
                 || (enrollment.ValueKind == JsonValueKind.Undefined
-                    ? slots.Field("independent").Names().Any(n => !ModelEnrollment.Original(n))
+                    ? slots.Keys().Contains("companion")
+                        || slots.Field("independent").Names().Any(n => !ModelEnrollment.Original(n))
                     : !shared || !enrollment.IsDigest())
                 || runtime.Field("directory").Text() != (shared ? order.Checkout : Path.Join(order.Checkout, project))
                 || !Path.IsPathFullyQualified(runtime.Field("executable").Text())
@@ -91,19 +102,15 @@ internal sealed partial class Assessment
                 || record.Field("status").Text() != (failed ? "failed" : "ok")
                 || !closed.Keys().SetEquals(slots.Keys()) || slots.Keys().Count != workers.Length
                 || !slots.Keys().SetEquals(workers.Select(w => w.Field("slot").Text()))
-                || !(shared ? slots.Keys().SetEquals(["repository", "models"])
-                    || slots.Keys().SetEquals(["repository", "models", "independent"])
-                    : slots.Keys().SetEquals(["isolated"])))
+                || !PytestSlots.Valid(shared, slots.Keys()))
             {
                 batch.Gaps.Add(name);
             }
 
-            var phases = new Dictionary<string, List<string>>();
             foreach (var worker in workers)
             {
                 var slot = worker.Field("slot").Text();
                 var process = shared ? slot : "python " + project;
-                var suite = slot == "independent" ? "models" : process;
                 var session = worker.Field("session");
                 var code = worker.Field("exit").Number();
                 var ticket = request.Field("invocation").Text() + ":" + slot;
@@ -116,6 +123,8 @@ internal sealed partial class Assessment
                     || !SameFields(request, session, ["runtime"])
                     || session.Field("finish").Number() != code || session.Field("returned").Number() != code
                     || !slots.Field(slot).NonemptyNames() || !slots.Field(slot).SameSet(session.Field("cases"))
+                    || (slot == "companion" && !ModelEnrollment.CompanionModules(order.Checkout,
+                        slots.Field(slot).Names(), session.Field("modules").Names()))
                     || !worker.Field("phaseHash").IsDigest() || !worker.Field("configurationHash").IsDigest()
                     || worker.Field("phaseHash").Text() != session.Field("phaseHash").Text()
                     || worker.Field("phaseHash").Text() != closed.Field(slot).Field("phaseHash").Text()
@@ -123,13 +132,24 @@ internal sealed partial class Assessment
                 {
                     batch.Gaps.Add(process + " session");
                 }
-                if (!phases.ContainsKey(suite))
+            }
+
+            // Even a wholly missing assignment owes a comparison. Neither
+            // the surviving keys nor the replies define the logical suites.
+            Dictionary<string, List<string>> phases = shared
+                ? new() { ["repository"] = [], ["models"] = [] }
+                : new() { ["python " + project] = [] };
+            foreach (var (slot, nodes) in slots.Fields())
+            {
+                var suite = shared ? (PytestSlots.Peer(slot) ? "models" : slot) : "python " + project;
+                if ((!shared && slot != "isolated") || !phases.TryGetValue(suite, out var expected))
                 {
-                    phases.Add(suite, []);
+                    Unknown(suite + " selection");
+                    continue;
                 }
-                foreach (var id in slots.Field(slot).Names())
+                foreach (var id in nodes.Names())
                 {
-                    phases[suite].AddRange([id + " setup", id + " call", id + " teardown"]);
+                    expected.AddRange([id + " setup", id + " call", id + " teardown"]);
                 }
             }
             foreach (var (suite, cases) in phases)

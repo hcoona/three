@@ -36,3 +36,21 @@ to claim one unapproved case. Change the root input without changing
 the approved set. Reject a missing digest, linked manifest, malformed
 entry, duplicate enrollment or changed assignment. Preserve the
 [worker controls](#eng-010) and [native cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-010).
+
+## ENG-017
+
+Refines [ENG-017](../03-requirements/pytest.md#eng-017) via [ExecuteAsync](../../src/PytestExecution.cs): [validate the grants](../../src/ModelEnrollment.cs), join both first workers before either second dispatch, then join both late observations. Check [their timing](../../src/AttemptAdapters.cs), [exits](../../src/AttemptPlan.cs) and [issuing sessions](../../src/AttemptBindings.cs).
+TLA+: [Ordered](../../specs/WorkerBatch.tla) → [Isolation](../../verification/CompanionOracle.cfg)
+
+[Compare the actual command](../../tests/test_companion.py) with the
+[bounded examples](../../verification/README.md#second-wave). Use
+`ExactPair` for publication, including failures beside gaps. Require
+both pairs to meet at explicit synchronization points. Refuse even
+mutually consistent discovery and assignment with a first-wave-only
+grant. Block a launch in either wave. Fail either late worker and keep
+the other result. Lose just the companion finish beside a failed
+ordered test. Change eligibility after sealing. Substitute a companion
+module that leaves the project union unchanged, including for a
+configuration whose named test is elsewhere. Compare the [caller](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-010)
+and [verdict](assessment.md#eng-013) with the physical results.
+The default and isolated controls in ENG-010 and ENG-014 still apply.

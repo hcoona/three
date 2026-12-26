@@ -11,6 +11,7 @@ import tomllib
 from collections import Counter
 from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 import pluggy
 import pytest
@@ -27,33 +28,51 @@ def runtime() -> dict[str, str]:
     }
 
 
+ORIGINAL = "repo/tests/test_ownership.py::test_tlc"
+MODEL_SLOTS = ("models", "independent", "companion")
 FAMILY = re.compile(
     r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+tests/test_[A-Za-z0-9_]+\.py::test_[A-Za-z0-9_]+"
 )
 
 
-def enrollment() -> tuple[frozenset[str], str | None]:
+class Enrollment(NamedTuple):
+    independent: frozenset[str] = frozenset()
+    companion: frozenset[str] = frozenset()
+    digest: str | None = None
+
+
+def enrollment() -> Enrollment:
     """Native discovery proposes slots. The supervisor checks the grant separately."""
     path = Path("pyproject.toml")
     try:
         mode = path.lstat().st_mode
     except FileNotFoundError:
-        return frozenset(), None
+        return Enrollment()
     if not stat.S_ISREG(mode):
         raise pytest.UsageError("Expected a regular shared pytest manifest.")
     raw = path.read_bytes()
     try:
         table = tomllib.loads(raw.decode("utf-8")).get("tool", {}).get("eng", {})
-        names = table.get("independent-tlc", [])
+        approved = table.get("independent-tlc", [])
+        late = table.get("companion-tlc", [])
     except (ValueError, AttributeError) as error:
         raise pytest.UsageError("Invalid shared pytest manifest.") from error
-    if (
-        not isinstance(names, list)
-        or not all(isinstance(v, str) and FAMILY.fullmatch(v) for v in names)
-        or len(names) != len(set(names))
-    ):
-        raise pytest.UsageError("Expected distinct independent TLC families.")
-    return frozenset(names), hashlib.sha256(raw).hexdigest() if names else None
+    for names in (approved, late):
+        if (
+            not isinstance(names, list)
+            or not all(isinstance(v, str) and FAMILY.fullmatch(v) for v in names)
+            or len(names) != len(set(names))
+        ):
+            raise pytest.UsageError("Expected distinct independent TLC families.")
+    if ORIGINAL in late or not set(late).issubset(approved):
+        raise pytest.UsageError(
+            "Expected companion families from explicit additional approvals."
+        )
+    return Enrollment(
+        frozenset(approved),
+        frozenset(late),
+        hashlib.sha256(raw).hexdigest() if approved else None,
+    )
 
 
 def private_parameters(item: pytest.Function) -> bool:
@@ -92,7 +111,7 @@ def private_parameters(item: pytest.Function) -> bool:
     return all(type(active(p)) is python.DirectParamFixtureDef for p in params)
 
 
-def assignment(item: pytest.Item, approved: frozenset[str]) -> str:
+def assignment(item: pytest.Item, approved: Enrollment) -> str:
     if not item.get_closest_marker("tlc"):
         return "repository"
     if not isinstance(item, pytest.Function) or "eng_assembly" in item.fixturenames:
@@ -100,20 +119,17 @@ def assignment(item: pytest.Item, approved: frozenset[str]) -> str:
     family, parameter, _ = item.nodeid.partition("[")
     if not parameter or not item.nodeid.endswith("]"):
         return "models"
-    if (
-        family == "repo/tests/test_ownership.py::test_tlc"
-        and item.originalname == "test_tlc"
-    ):
+    if family == ORIGINAL and item.originalname == "test_tlc":
         return "independent"
     if (
-        family in approved
+        family in approved.independent
         and isinstance(item.parent, pytest.Module)
         and item.path == Path.cwd() / family.partition("::")[0]
         and item.originalname == family.partition("::")[2]
         and hasattr(item, "callspec")
         and private_parameters(item)
     ):
-        return "independent"
+        return "companion" if family in approved.companion else "independent"
     return "models"
 
 
@@ -235,11 +251,9 @@ class Session:
         self.report = report
         self.finish: int | None = None
         self.identity = runtime()
-        self.approved: frozenset[str] = frozenset()
-        if not ticket.endswith(":isolated"):
-            self.approved, digest = enrollment()
-            if digest:
-                self.identity["enrollmentHash"] = digest
+        self.approved = Enrollment() if ticket.endswith(":isolated") else enrollment()
+        if self.approved.digest:
+            self.identity["enrollmentHash"] = self.approved.digest
 
 
 class Discovery(Session):
@@ -304,7 +318,7 @@ class Execution(Session):
     def pytest_collection_modifyitems(
         self, config: pytest.Config, items: list[pytest.Item]
     ) -> None:
-        if self.slot not in ("independent", "models"):
+        if self.slot not in MODEL_SLOTS:
             return
         kept, others = [], []
         for item in items:
@@ -320,7 +334,7 @@ class Execution(Session):
         self.modules = sorted({str(item.path) for item in session.items})
         expected = json.loads(self.report.with_name("assigned.json").read_bytes())
         if Counter(self.cases) != Counter(expected) or (
-            self.slot in ("models", "independent")
+            self.slot in MODEL_SLOTS
             and any(
                 assignment(item, self.approved) != self.slot for item in session.items
             )

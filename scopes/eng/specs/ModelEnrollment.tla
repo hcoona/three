@@ -1,9 +1,12 @@
 --------------------------- MODULE ModelEnrollment ------------------------
 EXTENDS WorkerBatch
 
-\* ENG-014. One immutable discovery plus a proposal for the existing
-\* independent slot. The checkout, never discovery, grants extra families.
+\* ENG-014/017. The checkout, never discovery, grants extra families.
+\* In the two-pair instance permissions and requests are (slot,family)
+\* pairs. The implicit original family is never a companion.
 CONSTANT Profile(_)
+WaveGrants(approved, late) ==
+    ({"independent"} \X (approved \ late)) \cup ({"companion"} \X late)
 Current(p) == p.current
 Listed(p) == p.extra \subseteq p.approved
 Agrees(p) == p.agrees

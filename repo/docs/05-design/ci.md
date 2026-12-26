@@ -133,9 +133,9 @@ commit object is a failure, not an exit for an unstarted message hook.
 
 The [execution adapter](pytest.md) supervises these phases. Check
 `pytestExecutions` for the sealed assignments, command and native
-session records, including the additional independent model process.
-The `models` exit belongs to the ordered model worker alone. Check the
-independent exit too. The case and configuration bindings remain in
+session records, including each [optional model process](pytest.md#model-enrollment).
+The `models` exit belongs to the ordered model worker alone. Check each
+additional exit separately. The case and configuration bindings remain in
 the original logical suites.
 
 Pytest emits a `SubtestReport` with the same node ID and phase as its

@@ -16,10 +16,15 @@ if TYPE_CHECKING:
     from .ci import Verdict
 
 
+FIRST = ("repository", "independent")
+SECOND = ("models", "companion")
+PEERS = ("independent", "companion")
+
+
 def suite_for(slot: str, project: str) -> str:
     if slot == "isolated":
         return "python " + project
-    return "models" if slot == "independent" else slot
+    return "models" if slot in PEERS else slot
 
 
 def select(verdict: Verdict, project: str, cases: list) -> dict[str, list[str]]:
@@ -40,9 +45,7 @@ def select(verdict: Verdict, project: str, cases: list) -> dict[str, list[str]]:
         ):
             raise ValueError("Invalid pytest case.")
         node, slot = row
-        if node in seen or (
-            slot not in assignments and not (shared and slot == "independent")
-        ):
+        if node in seen or (slot not in assignments and not (shared and slot in PEERS)):
             raise ValueError(f"Ambiguous pytest assignment: {row}")
         seen.add(node)
         assignments.setdefault(slot, []).append(node)
@@ -54,6 +57,11 @@ def select(verdict: Verdict, project: str, cases: list) -> dict[str, list[str]]:
         verdict.select(suite, phases)
         if not phases or verdict.selections.get(suite) != phases:
             verdict.gaps.add(suite + " selection")
+    # Do not even start unqualified diagnostics for a partial late pair.
+    if "companion" in assignments and not all(
+        assignments.get(s) for s in FIRST + SECOND
+    ):
+        raise ValueError("A companion needs all four pytest slots.")
     return assignments
 
 
@@ -159,6 +167,13 @@ def matched(work: Path, order: dict, row: dict, phases: bytes) -> bool:
         and isinstance(cases, list)
         and all(isinstance(node, str) for node in cases)
         and Counter(cases) == Counter(order["assignments"][slot])
+        and (
+            slot != "companion"
+            or set(session["modules"])
+            == {
+                str(Path(order["checkout"]) / node.partition("::")[0]) for node in cases
+            }
+        )
         and type(session["finish"]) is int
         and type(session["returned"]) is int
         and session["finish"] == session["returned"] == code
@@ -232,11 +247,11 @@ def receive(verdict: Verdict, work: Path, record: dict, answer: bytes) -> None:
     if not complete or slots.keys() != expected.keys():
         raise ValueError("Incomplete pytest worker closure.")
     if project == "." and any(
-        slots[s]["endedMs"] > slots["models"]["startedMs"]
-        for s in slots
-        if s != "models"
+        slots[first]["endedMs"] > slots[second]["startedMs"]
+        for first in slots.keys() & set(FIRST)
+        for second in slots.keys() & set(SECOND)
     ):
-        raise ValueError("Overlapping pytest CLI consumers.")
+        raise ValueError("Overlapping pytest waves.")
     diagnostics = response.get("diagnostics")
     if (
         response.keys() != {"execution", "diagnostics", "status"}
@@ -367,7 +382,11 @@ def diagnose(
     verdict: Verdict, work: Path, order: dict, command: list[str], env: dict[str, str]
 ) -> None:
     """Only before dispatch, without a selected tool. Never qualifies a batch."""
-    for slot, nodes in order["assignments"].items():
+    # Keep the existing serial diagnostic order unless a companion
+    # requires both predecessors first.
+    assignments = order["assignments"]
+    for slot in FIRST + SECOND if "companion" in assignments else assignments:
+        nodes = assignments[slot]
         if not nodes:
             continue
         project = order["project"]

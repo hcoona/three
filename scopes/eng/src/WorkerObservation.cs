@@ -50,7 +50,8 @@ internal sealed record WorkerObservation(string Slot, string Ticket, long Starte
             }
             if (session.Cases.Length != nodes.Length || !nodes.ToHashSet().SetEquals(session.Cases)
                 || session.Modules.Length == 0 || session.Modules.Any(p => string.IsNullOrEmpty(p) || !Path.IsPathFullyQualified(p))
-                || session.Modules.Distinct().Count() != session.Modules.Length)
+                || session.Modules.Distinct().Count() != session.Modules.Length
+                || (slot == "companion" && !ModelEnrollment.CompanionModules(runtime.Directory, nodes, session.Modules)))
             {
                 gaps.Add("collection");
             }

@@ -11,6 +11,21 @@ internal sealed record PytestDiscovery(string Invocation, PytestRuntime Runtime,
     string[] Gaps, int Finish, int Returned);
 internal sealed record PytestBatch(PytestOrder Order, WorkerObservation[] Workers);
 
+// The order, not the workers that happened to reply, selects a layout.
+internal static class PytestSlots
+{
+    internal static IReadOnlyList<string> First { get; } = ["repository", "independent"];
+    internal static IReadOnlyList<string> Second { get; } = ["models", "companion"];
+
+    internal static bool Peer(string slot) => slot is "independent" or "companion";
+
+    internal static bool Valid(bool shared, HashSet<string> slots) => shared
+        ? slots.SetEquals(["repository", "models"])
+            || slots.SetEquals(["repository", "independent", "models"])
+            || slots.SetEquals(First.Concat(Second))
+        : slots.SetEquals(["isolated"]);
+}
+
 internal static class PytestExecution
 {
     internal static async Task<Result> RunAsync(Stream input)
@@ -42,15 +57,10 @@ internal static class PytestExecution
     {
         var shared = order.Project == ".";
         var slots = order.Assignments.Keys.ToHashSet();
-        var expected = shared ? new HashSet<string> { "repository", "models" } : ["isolated"];
-        if (shared && slots.Contains("independent"))
-        {
-            expected.Add("independent");
-        }
 
         var tool = typeof(PytestExecution).Assembly.Location;
         if (string.IsNullOrWhiteSpace(order.Attempt) || !Guid.TryParseExact(order.Invocation, "N", out _)
-            || !expected.SetEquals(slots) || tool != order.Tool
+            || !PytestSlots.Valid(shared, slots) || tool != order.Tool
             || WorkerObservation.Hash(File.ReadAllBytes(tool)) != order.AssemblyHash)
         {
             throw new InvalidDataException("Invalid pytest subject, assignments or tool.");
@@ -143,21 +153,16 @@ internal static class PytestExecution
                 start, clock.ElapsedMilliseconds, process);
         }
 
-        // The independent lane cannot use the shared CLI. Finish and drain
-        // both before the second CLI consumer checks the selected payload.
+        Task<WorkerObservation[]> Wave(IReadOnlyList<string> slots) =>
+            Task.WhenAll(slots.Where(order.Assignments.ContainsKey).Select(Observe));
+
+        // Join terminal observations, not successful exits. No worker in
+        // the second wave may start while either first channel is draining.
         var workers = new List<WorkerObservation>();
         if (order.Project == ".")
         {
-            var regular = Observe("repository");
-            if (order.Assignments.ContainsKey("independent"))
-            {
-                workers.AddRange(await Task.WhenAll(regular, Observe("independent")));
-            }
-            else
-            {
-                workers.Add(await regular);
-            }
-            workers.Add(await Observe("models"));
+            workers.AddRange(await Wave(PytestSlots.First));
+            workers.AddRange(await Wave(PytestSlots.Second));
         }
         else
         {

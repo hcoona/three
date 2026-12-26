@@ -29,9 +29,14 @@ plugin observations with the execution.
 | `repository` | All regular cases. First shared CLI consumer. |
 | `independent` | Optional, only explicit independent TLC cases. No CLI handoff. |
 | `models` | Remaining TLC cases or the entire model suite without a split. Second CLI consumer. |
+| `companion` | Optional, separately enrolled independent TLC cases. No CLI handoff. |
 | `isolated` | All cases in a separately locked pytest project. Runs alone. |
 
-Only the first two slots may overlap. Give each process private pytest
+Shared work starts with `repository` and any `independent`. After
+both terminal observations, including handling of both output streams,
+start `models` and any `companion`. Only slots in the same wave may
+overlap. A companion requires the full four-slot layout. Publish after
+joining the last wave. Give each process private pytest
 cache, temporary storage, phase report and model report when applicable.
 Attempt every assigned process once, including after a failed neighbor.
 Do not consider a worker complete before observing its native session
@@ -78,7 +83,11 @@ additional permissions.
 [ENG-014](../03-requirements/pytest.md#eng-014) requires a matching
 manifest for additional independent work. Verify the root input and
 literal family membership before launch, as well as the existing
-discovery agreement. Only the parameter suffix is opaque. Refuse an
+discovery agreement. Only the parameter suffix is opaque. Check the
+[wave-specific grant](../../../../repo/docs/05-design/pytest.md#model-enrollment)
+for every additional non-CLI case. A companion family cannot also be
+assigned to the first non-CLI slot. A different fixture can disqualify
+a case from both; the model then stays in `models`. Refuse an
 invalid order without issuing a worker. A failure after launch cannot
 be retried as a different partition. Retain the session and actual
 exit observations of the other workers.

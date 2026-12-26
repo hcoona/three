@@ -27,9 +27,9 @@ execution ID to the attempt, candidate or local workspace, project and
 interpreter. Check the job tool again at use. Do not require a valid
 catalog for independent checks.
 
-The ordinary and model consumers must not race each other. The one
-additional lane may run only explicitly isolated model checks without a
-CLI fixture. Its JVMs already have private temporary and state directories.
+The two [shared CLI consumers](../../../scopes/eng/docs/04-contracts/pytest.md#operation)
+must not race each other. Each may overlap at most one non-CLI process
+with explicitly isolated models and private JVM state.
 Do not split an isolated project. This is bounded overlap, not a cache
 or a permission to skip tests.
 The full caller may [overlap native work](ci.md#native-overlap) with
@@ -39,7 +39,7 @@ isolated projects or standalone `test-python`.
 ## Model enrollment
 
 [PLATFORM-010](../03-requirements/engineering-platform.md#platform-010)
-uses the existing independent worker. The original parameterized
+uses `independent` by default. The original parameterized
 `repo/tests/test_ownership.py::test_tlc` family still requires no
 `eng_assembly` fixture. For additional families use the root
 [shared manifest](../../../pyproject.toml), not a component manifest
@@ -51,6 +51,15 @@ under `tests/` with at least one enclosing directory. No parameter
 labels, patterns, arguments or programs. Absence
 grants no extra overlap. A malformed list or linked input cannot
 authorize a batch.
+
+An optional `companion-tlc` list under the same table names a subset
+of `independent-tlc` using the same syntax. It cannot include the
+original family above. An absent or empty list changes nothing.
+For an eligible additional family in that subset choose `companion`
+**instead of** `independent`. A first-wave grant alone never authorizes
+a second-wave neighbor. No eligible companion means no such process.
+A nonempty companion requires all four shared slots; a rejected order
+is not a reason to try another layout.
 
 Use the [native plugin](../../tests/ci_pytest.py) at discovery and
 again in each worker. An additional family needs the TLC marker, the
@@ -72,8 +81,11 @@ IDs for selection, including any parameters. In the evidence compare
 session and the configuration journal from that physical slot. No
 registration substitutes for actual execution.
 
-Review the test body, helpers, fixtures and every parameter of each
-enrolled family on changes. Only use private, independent checks.
+Review the test body, imports, helpers, fixtures and every parameter of
+each enrolled family on changes. Check both pairs: for example, a test
+may safely share the first wave but depend on a file that an ordered
+model writes. Moving it can also advance expensive searches into
+native builds. Only use private, independent checks.
 Dynamic fixture access, shared output and dependence on prior cases
 cannot be ruled out by names or a digest. Use [independent review](../02-architecture/adr/0012-review-verification-changes-independently.md),
 not a claim that the adapter proves isolation of arbitrary test code.
@@ -124,10 +136,13 @@ Compare the native `item.path` set at discovery, sealed in
 run), with the union of that project's worker `session.modules`. A
 module can contribute to multiple slots. Require every planned module
 in the appropriate project. Do not infer the files from displayed IDs.
+For the companion also compare its own reported module set with the
+[explicit family paths](../../../scopes/eng/docs/05-design/pytest.md#second-wave).
+An ordered sibling may report the same file but cannot supply it.
 
 For shared work compare `repository`, `models` and any `independent`
-native exits; for isolated work compare `python PROJECT`. The last two
-shared partitions feed the same logical model suite. Compare their
+and `companion` exits; for isolated work compare `python PROJECT`.
+All model slots feed the same logical suite. Compare their
 separate `configurations` pairs (configuration path, native case)
 with the required inventory and the declared model bindings.
 Unqualified sessions may retain phase findings but cannot supply

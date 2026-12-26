@@ -336,6 +336,19 @@ def test_model_inventory() -> None:
             "IgnoreWork",
         )
     )
+    # ENG-017 keeps the original three-slot controls as well.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "CompanionOracle",
+            "ForgetWave",
+            "RaceCompanion",
+            "CloseBeforeDrain",
+            "PublishWithoutPeer",
+            "CompanionVerdict",
+            "LoseCompanionExit",
+        )
+    )
     # ENG-014 checks admission before the existing worker protocol.
     selected.extend(
         ("eng", name)

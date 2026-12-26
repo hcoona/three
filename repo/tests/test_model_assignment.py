@@ -6,11 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci
+from repo.scripts import ci, pytest_execution
 from repo.tests.ci_pytest import enrollment
 from repo.tests.worktrees import ROOT
-from scopes.eng.tests.test_enrollment import CONFIG, EXTRA, FAMILY, SIBLING, sample
-from scopes.eng.tests.test_execution import MODEL, PLAIN, REGULAR
+from scopes.eng.tests.test_companion import ROLES, assignment, enable, prepare
+from scopes.eng.tests.test_enrollment import (
+    CONFIG,
+    EXTRA,
+    FAMILY,
+    SIBLING,
+    override,
+    sample,
+)
+from scopes.eng.tests.test_execution import MODEL, PLAIN, REGULAR, execute
 
 
 def test_model_assignment(
@@ -157,7 +165,7 @@ def test_independent_result(
 def test_invalid_approval(bad: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.chdir(tmp_path)
     path = tmp_path / "pyproject.toml"
-    assert enrollment() == (frozenset(), None)
+    assert enrollment() == (frozenset(), frozenset(), None)
     values = {
         "duplicate": [FAMILY, FAMILY],
         "pattern": [FAMILY + "*"],
@@ -170,5 +178,266 @@ def test_invalid_approval(bad: str, tmp_path: Path, monkeypatch: pytest.MonkeyPa
     if bad == "key":
         with path.open("a") as out:
             print("independent-tlc = []", file=out)
+    with pytest.raises(pytest.UsageError):
+        enrollment()
+
+
+@pytest.mark.parametrize("mode", ["normal", "failed", "diagnose", "lost"])
+def test_companion_assignment(
+    mode: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    sample(root)
+    enable(root)
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    tool = (eng_assembly, ci.build_info(eng_assembly))
+    if mode != "normal":
+        (root / "fail").touch()
+    if mode == "diagnose":
+        (root / "diagnose").touch()
+        tool = None
+    if mode == "lost":
+        exchange = pytest_execution.exchange
+
+        def lose(*args):
+            exchange(*args)
+            raise OSError("Lost after dispatch")
+
+        monkeypatch.setattr(pytest_execution, "exchange", lose)
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, tool)
+    batch = job.pytest_executions["."]
+    assert batch["order"]["assignments"] == assignment()
+    assert (root / "issued").read_text() == batch["order"]["invocation"] + ":companion"
+    assert sorted((root / "ran").read_text().splitlines()) == sorted(ROLES[:3])
+    assert job.outcomes["models"][SIBLING + " call"] == ["passed"]
+    assert job.outcomes["models"][EXTRA + " call"] == [
+        "passed" if mode == "normal" else "failed"
+    ]
+    assert set(job.selections) == {"repository", "models"}
+    assert job.selections["models"] == [
+        f"{node} {phase}"
+        for node in (PLAIN, MODEL, EXTRA, SIBLING)
+        for phase in ("setup", "call", "teardown")
+    ]
+    if mode != "normal":
+        assert "models " + EXTRA + " call" in job.failures
+    if mode == "lost":
+        assert batch["exit"] == 1 and len(job.exits) == 2
+        assert not batch["admitted"] and "pytest execution" in job.gaps
+        assert not batch["configurations"]
+        return
+    assert (
+        job.exits["repository"] == job.exits["independent"] == job.exits["models"] == 0
+    )
+    assert job.exits["companion"] == int(mode != "normal")
+    if mode == "diagnose":
+        assert (root / "ran").read_text().splitlines() == list(ROLES[:3])
+        assert not batch["admitted"] and not batch["configurations"]
+        assert "pytest execution" in job.gaps and "pytest execution" not in job.exits
+    else:
+        assert not job.gaps and batch["admitted"]
+        assert job.failures == (
+            {"companion", "pytest execution", "models " + EXTRA + " call"}
+            if mode == "failed"
+            else set()
+        )
+        assert batch["configurations"] == {"companion": [[CONFIG, EXTRA]] * 2}
+        assert job.model_cases[CONFIG] == [("models", EXTRA + " call")] * 2
+
+
+@pytest.mark.parametrize("mode", ["empty", "ineligible", "refused"])
+def test_no_late_peer(
+    mode: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    sample(root)
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    manifest = root / "pyproject.toml"
+    if mode == "empty":
+        with manifest.open("a") as stream:
+            stream.write("companion-tlc = []\n")
+    else:
+        enable(root)
+    if mode == "ineligible":
+        override(root)
+    if mode == "refused":
+        start = pytest_execution.start
+
+        def change(*args):
+            with manifest.open("a") as stream:
+                stream.write("# after selection\n")
+            return start(*args)
+
+        monkeypatch.setattr(pytest_execution, "start", change)
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
+    batch = job.pytest_executions["."]
+    if mode == "refused":
+        assert batch["order"]["assignments"] == assignment()
+        assert not batch["admitted"] and "pytest execution" in job.gaps
+        assert job.exits == {"pytest selection": 0, "pytest execution": 1}
+        assert not (root / "ran").exists() and not (root / "issued").exists()
+        assert not any((tmp_path / "python-0" / s).exists() for s in ROLES)
+        return
+    assert not job.gaps and not job.failures and batch["admitted"]
+    assert sorted(w["slot"] for w in batch["workers"]) == sorted(ROLES[:3])
+    expected = "models" if mode == "ineligible" else "independent"
+    assert (root / "issued").read_text() == batch["order"][
+        "invocation"
+    ] + ":" + expected
+    assert batch["configurations"] == {expected: [[CONFIG, EXTRA]] * 2}
+
+
+def test_no_partial_pair():
+    cases = [[node, slot] for slot, group in assignment().items() for node in group]
+    for missing in ROLES[:3]:
+        with pytest.raises(ValueError, match="four pytest slots"):
+            pytest_execution.select(
+                ci.Verdict(), ".", [r for r in cases if r[1] != missing]
+            )
+    with pytest.raises(ValueError, match="Ambiguous"):
+        pytest_execution.select(ci.Verdict(), "example/tests", [[EXTRA, "companion"]])
+
+
+def test_both_joins(tmp_path: Path, eng_assembly: Path):
+    root, work, order, env = prepare(tmp_path, eng_assembly, "receiver")
+    response = execute(root, order, env)
+    assert response.returncode == 0
+    for fault in ("reverse", "missing", "ticket", "duplicate", "incomplete", "cross"):
+        answer = json.loads(response.stdout)
+        rows = answer["execution"]["workers"]
+        rows.sort(key=lambda w: ROLES.index(w["slot"]))
+        if fault == "missing":
+            rows.pop()
+        if fault == "duplicate":
+            rows[-1] = rows[-2]
+        if fault == "ticket":
+            rows[-1]["ticket"] = rows[-2]["ticket"]
+        if fault == "incomplete":
+            rows[-1]["drained"] = False
+        if fault == "cross":
+            rows[-1]["session"]["cases"] = rows[-2]["session"]["cases"]
+        job = ci.Verdict()
+        record = {"order": order, "admitted": False, "exit": 0}
+        rows.reverse()
+        with job.checking("pytest execution"):
+            pytest_execution.receive(job, work, record, json.dumps(answer).encode())
+        assert record["admitted"] == (fault == "reverse")
+        assert bool(job.gaps) == (fault != "reverse")
+    for first in ROLES[:2]:
+        for second in ROLES[2:]:
+            answer = json.loads(response.stdout)
+            for w in answer["execution"]["workers"]:
+                slot = w["slot"]
+                if slot in ROLES[:2]:
+                    w.update(startedMs=0, endedMs=5 if slot == first else 4)
+                else:
+                    w.update(startedMs=4 if slot == second else 5, endedMs=7)
+            with pytest.raises(ValueError, match="Overlapping"):
+                pytest_execution.receive(
+                    ci.Verdict(),
+                    work,
+                    {"order": order, "exit": 0},
+                    json.dumps(answer).encode(),
+                )
+
+
+def test_late_child_survives_peer_gap(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    sample(root)
+    enable(root)
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    filename = "repo/tests/test_ownership.py"
+    with (root / filename).open("a") as stream:
+        stream.write("""
+@pytest.mark.tlc
+def test_children(subtests):
+    with subtests.test(): assert True
+    with subtests.test(): assert False
+""")
+    project = pytest_execution.observations
+
+    def damage(job, work, record, configs, used):
+        assert record["admitted"]
+        child = work / "models/phases.jsonl"
+        rows = child.read_bytes().splitlines(True)
+        child.write_bytes(b"".join(row for row in rows if not json.loads(row)["child"]))
+        (work / "companion/tlc.jsonl").unlink()
+        project(job, work, record, configs, used)
+
+    monkeypatch.setattr(pytest_execution, "observations", damage)
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
+    call = filename + "::test_children call"
+    assert job.exits["models"] == 1 and job.exits["companion"] == 0
+    assert job.outcomes["models"][call] == ["failed"]
+    assert job.outcomes["models"][EXTRA + " call"] == ["passed"]
+    assert job.subtests["models"][call] == {"passed": 1, "failed": 1}
+    assert "models " + call in job.failures
+    assert {
+        "models . changed phase journal",
+        "TLC configuration report",
+        "TLC configuration " + CONFIG,
+    } <= job.gaps
+    assert not job.model_cases and not job.pytest_executions["."]["admitted"]
+
+
+def test_lent_companion_module(tmp_path: Path, eng_assembly: Path):
+    root, work, order, env = prepare(tmp_path, eng_assembly, "receiver")
+    response = execute(root, order, env)
+    assert response.returncode == 0
+    answer = json.loads(response.stdout)
+    rows = {w["slot"]: w for w in answer["execution"]["workers"]}
+    session = rows["companion"]["session"]
+    assert set(session["modules"]) <= set(rows["models"]["session"]["modules"])
+    session["modules"] = rows["repository"]["session"]["modules"]
+    # Even mutually consistent delivery and terminal file are insufficient.
+    (work / "companion/session.json").write_text(json.dumps(session))
+    job = ci.Verdict()
+    record = {"order": order, "admitted": False, "exit": 0}
+    with job.checking("pytest execution"):
+        pytest_execution.receive(job, work, record, json.dumps(answer).encode())
+    assert not record["admitted"] and "companion session" in job.gaps
+    closed = record["closed"]
+    assert isinstance(closed, dict) and set(closed) == set(ROLES[:3])
+
+
+@pytest.mark.parametrize(
+    "fault", ["duplicate", "subset", "original", "pattern", "parameter", "string"]
+)
+def test_invalid_companion_manifest(
+    fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.chdir(tmp_path)
+    original = PLAIN.partition("[")[0]
+    late = {
+        "duplicate": [FAMILY, FAMILY],
+        "subset": [FAMILY + "_other"],
+        "original": [original],
+        "pattern": [FAMILY + "*"],
+        "parameter": [EXTRA],
+        "string": FAMILY,
+    }[fault]
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.eng]\nindependent-tlc = "
+        + json.dumps([FAMILY, original])
+        + "\ncompanion-tlc = "
+        + json.dumps(late)
+        + "\n"
+    )
     with pytest.raises(pytest.UsageError):
         enrollment()

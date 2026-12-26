@@ -72,6 +72,66 @@ public class WorkerTests
     }
 
     [TestMethod]
+    [DataRow("repository", "models")]
+    [DataRow("independent", "companion")]
+    public async Task BothWavesWaitForTheLastDrain(string first, string second)
+    {
+        // Observe the joins independently of wall time or the order of the replies.
+        var work = Directory.CreateTempSubdirectory();
+        using var early = new Delayed();
+        using var late = new Delayed();
+        try
+        {
+            string[] slots = ["repository", "independent", "models", "companion"];
+            var order = new PytestOrder("/repo", ".", "local", "test", "batch", "tool", "hash",
+                Runtime, slots.ToDictionary(s => s, s => new[] { s }));
+            var started = new List<string>();
+            var paired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var joined = false;
+            var pending = PytestExecution.ExecuteAsync(order, work.FullName, async start =>
+            {
+                var slot = start.Environment["CI_PYTEST_TICKET"]!.Split(':')[1];
+                started.Add(slot);
+                Assert.AreEqual(slot is "repository" or "models", start.Environment.ContainsKey("CI_ENG_LOG"));
+                if (slot == first)
+                {
+                    joined = await ProcessRunner.DrainAsync(early, Stream.Null);
+                    return new(1, joined);
+                }
+                if (slot is "models" or "companion")
+                {
+                    Assert.IsTrue(joined);
+                    if (started.Count == 4)
+                    {
+                        paired.SetResult();
+                    }
+                }
+                return new(0, slot != second || await ProcessRunner.DrainAsync(late, Stream.Null));
+            });
+            CollectionAssert.AreEquivalent(slots[..2], started);
+            Assert.IsFalse(pending.IsCompleted);
+            early.Release.SetResult();
+            await paired.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            CollectionAssert.AreEquivalent(slots, started);
+            Assert.IsFalse(pending.IsCompleted);
+            late.Release.SetResult();
+            var result = await pending;
+            // No session files in this probe. Keep all exits including the early failure.
+            Assert.AreEqual("incomplete", result.Status);
+            Assert.AreEqual(4, result.Execution!.Workers.Length);
+            foreach (var row in result.Execution.Workers)
+            {
+                Assert.IsTrue(row.Drained);
+                Assert.AreEqual(row.Slot == first ? 1 : 0, row.Exit);
+            }
+        }
+        finally
+        {
+            work.Delete(true);
+        }
+    }
+
+    [TestMethod]
     public async Task NoSuccessFromAnUnfinishedDrain()
     {
         using var log = new MemoryStream();

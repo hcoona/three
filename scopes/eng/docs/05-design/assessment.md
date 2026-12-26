@@ -20,6 +20,12 @@ its order stutter before the abstract decision.
    pytest match each project's sealed discovery modules with the union
    of its physical session modules. Require coverage of the project's
    plan with no modules borrowed from a different environment.
+   Compare the nonempty selection of each required logical suite
+   (`repository` and `models`, or `python PROJECT`) with its assigned
+   phases. Neither surviving assignment keys nor replies define that
+   roster. Missing assigned work makes `Know` false even with all
+   results present. A missing reply alone leaves a delivery gap,
+   not a lost selection, if assignments and module coverage remain intact.
 2. Match observations to the selected request and tool. Use the native
    adapters' admitted evidence and reported case identities. Compare
    assignment, delivery, exit and source links, not a second parser for
@@ -34,7 +40,12 @@ its order stutter before the abstract decision.
    obligations must survive with their reasons, not automatic approvals.
    For a Python witness, identify the physical assignment for the native
    node. Its session must report both that case and its declared module,
-   including when two physical slots supply the logical model suite.
+   even when three slots supply the model suite. Expect optional exits
+   from the sealed assignments, not from the workers that replied.
+   Compare both late starts against each first-wave end on the batch
+   clock. Require the [supervisor's grant check](pytest.md#admission-refinement)
+   and matching enrollment digest through every session, not a new
+   interpretation of live fixtures.
    For Node, match the suite against the selected member on each runtime.
    Require the direct delivery file in the admitted order and the
    corresponding successful exit, or the matching Vitest observations.

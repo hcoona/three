@@ -528,6 +528,25 @@ ChangePartition must all violate NoEarlyLaunch. The model abstracts
 checkout validation, fixture identity and private execution. It does
 not predict costs or prove test code side effects absent.
 
+## Second wave
+
+[CompanionOracle](CompanionOracle.tla) instantiates the same gate
+and worker protocol with a second non-CLI slot. Explore both pairs
+(1,173 states, six refusals and nine admitted scenarios). Check
+`Isolation`, `ExactPair` and eventual completion. `Emit` records
+reachable simultaneous dispatches and terminal failure and gap masks
+in repository, independent, models, companion order. Compare with
+[actual processes](../tests/test_companion.py), not their combined
+exit. ForgetWave, RaceCompanion and CloseBeforeDrain must violate
+Isolation. PublishWithoutPeer violates ExactPair.
+
+[CompanionVerdict](CompanionVerdict.tla) uses the same
+[attempt protocol](../specs/AttemptVerdict.tla) with three model cases
+and exits. Compare four closed verdicts (1,544 states) including a
+missing companion exit and an ordered failure in the same attempt.
+LoseCompanionExit violates ExactExits. These cases supplement the
+three-slot examples above; they do not certify the safety of test bodies.
+
 ## Node steps
 
 [NodeStep](../specs/NodeStep.tla) reuses the [handoff vocabulary](../../../repo/specs/WorkerHandoff.tla).
