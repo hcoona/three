@@ -46,6 +46,27 @@ def finish(process: subprocess.Popen[bytes], release: bytes | None = None) -> by
     return output
 
 
+def matches_launch(driver: int, pid: int, ticks: int, entries: dict) -> bool:
+    # Pin this synthetic root through both reads. Never log the command line.
+    proc = os.open(f"/proc/{pid}", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with os.fdopen(os.open("stat", os.O_RDONLY, dir_fd=proc), "rb") as stream:
+            fields = stream.read().rsplit(b")", 1)[1].split()
+        # Fields 4 and 22 after the parenthesized name in field 2.
+        if int(fields[1]) != driver or int(fields[19]) != ticks:
+            return False
+        with os.fdopen(os.open("cmdline", os.O_RDONLY, dir_fd=proc), "rb") as stream:
+            args = stream.read().split(b"\0")
+    finally:
+        os.close(proc)
+    if len(args) < 4 or args[-3] != b"__lite-platform-child" or args[-1]:
+        return False
+    if not re.fullmatch(rb"[a-f0-9]{32}", args[-2]):
+        return False
+    endpoint = args[-2].decode("ascii")
+    return entries.keys() == {f"CoreFxPipe_{endpoint}-{s}" for s in "ioe"}
+
+
 class PipeCase:
     def __init__(self, root: Path, output: Path, size: str):
         self.root = root
@@ -312,12 +333,15 @@ class PipeCase:
         ) as process:
             try:
                 ready(process)
-                ((pid,),) = self.rows(
-                    "SELECT pid FROM effect_scopes WHERE scope_id='runtime' AND state='Active'"
+                ((pid, ticks),) = self.rows(
+                    "SELECT pid,start_ticks FROM effect_scopes "
+                    "WHERE scope_id='runtime' AND state='Active'"
                 )
                 assert pid > 1
                 entries = snapshot(self.directory, self.other, closing_input=False)
+                matched = matches_launch(process.pid, pid, ticks, entries)
             finally:
                 output = finish(process, b"release\n")
             assert process.returncode == 0 and output == b"echoed\n"
         self.check_entries(entries)
+        assert matched, "Root sockets did not preserve the bootstrap ID"

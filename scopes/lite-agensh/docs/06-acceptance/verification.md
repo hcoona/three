@@ -74,9 +74,13 @@ the real check log, target, stopped scope and verdict.
 Independently inspect socket names, owner and mode at the physical
 directory. Require all three channels during the first final check
 and at the [controlled runtime barrier](../../tests/LiteAgensh.WorkspaceTrace/Program.cs)
-before releasing stdin. Require child echo and exit. The inert
-runtime in the published `run` case can see stdin already closed;
-require the other two channels and coordinator reply. It never
+before releasing stdin. At that barrier, match all three names to the
+full bootstrap ID of the active root. Check its parent and start tick
+in Linux procfs before reading its arguments. Retain only the comparison
+result. Require child echo and exit.
+
+The inert runtime in the published `run` case can see stdin already
+closed; require the other two channels and coordinator reply. It never
 publishes an SDK listener, so require fault settlement, not a healthy
 epoch. Require removal after teardown and preservation of same-named
 controls in the other directory. These checks use no live Copilot.
@@ -101,13 +105,13 @@ lease in all three cases:
   Linux keeps its default launch. Apply the same assertions to a
   separate run with explicit isolation on both platforms.
 
-The [pipe probe](../../tests/LiteAgensh.Tests/CheckTreeProbe.cs) joins
-the descendant independently before the parent may exit. After parent
-exit, sample stdout and stderr EOF in that order while the child still
-holds its exclusive lease. Require both with explicit isolation and
-neither when deliberately connected. Record the default pair without
-predicting it. Release the child, wait for both processes and both
-streams, and check the lease again. A signal write error still requires
+The [pipe probe](../../tests/LiteAgensh.Tests/CheckTreeProbe.cs) takes
+its own wait handle for the live descendant before letting the parent
+exit. After the parent exits, sample stdout and stderr EOF in that order
+while the child still holds its exclusive lease. Require both with
+explicit isolation and neither when deliberately connected. Record the
+default pair without predicting it. Release the child, wait for both
+processes and both streams, and check the lease again. A failed signal still requires
 a bounded wait. `ReleaseFailureStillWaitsForOwnedWork` uses an
 unwritable destination and a pending join to require the original,
 signal and wait failures together, without starting a child.
