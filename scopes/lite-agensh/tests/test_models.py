@@ -1,4 +1,4 @@
-"""Exhaust the original scopes and check admission and recovery faults."""
+"""Exhaust the original scopes and check admission, recovery and command faults."""
 
 import re
 from pathlib import Path
@@ -83,6 +83,63 @@ def test_abandoned_request(tmp_path: Path) -> None:
     assert 'status |-> "committing"' in last and "Stuttering" in last
 
 
+@pytest.mark.tlc
+def test_command_settlement(tmp_path: Path) -> None:
+    trace = tmp_path / "observations"
+    result = run_tlc(
+        OWNER, tmp_path, "CommandSettlement", "CommandSettlement", trace=trace
+    )
+    expect_states(result, 29)
+    assert re.search(
+        r"Checking temporal properties for the complete state space with 29 total distinct states at .*\n"
+        r"Finished checking temporal properties in .*\n"
+        r"Model checking completed\. No error has been found\.",
+        result.stdout,
+    ), result.stdout
+    rows = sorted(trace.read_text().splitlines())
+    assert rows == [
+        '<<"blocked", FALSE, "TimedOut", FALSE, "Failed">>',
+        '<<"clear", TRUE, "Passed", TRUE, "Passed">>',
+        '<<"late", FALSE, "TimedOut", FALSE, "Failed">>',
+        '<<"writer", FALSE, "TimedOut", FALSE, "Failed">>',
+    ]
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    ("config", "violation", "result", "drained", "child", "held"),
+    [
+        ("ParentWithoutDrain", "NoEarlySuccess", "Passed", False, True, True),
+        ("DrainWithoutStop", "SafeAdmission", "Passed", True, True, True),
+        ("LeaseWithoutStop", "SafeAdmission", "Passed", True, True, False),
+        ("ContinueExpired", "SafeAdmission", "TimedOut", False, False, False),
+    ],
+)
+def test_command_fault(
+    tmp_path: Path,
+    config: str,
+    violation: str,
+    result: str,
+    drained: bool,
+    child: bool,
+    held: bool,
+) -> None:
+    run = run_tlc(OWNER, tmp_path, "CommandSettlement", config)
+    expect_invariant(run, violation)
+    advanced = violation == "SafeAdmission"
+    last = run.stdout.rsplit("State ", 1)[-1]
+    assert ("<Continue " if advanced else "<Finish ") in last
+    assert f'result = "{result}"' in last
+    for name, flag in {
+        "parent": False,
+        "drained": drained,
+        "child": child,
+        "held": held,
+        "advanced": advanced,
+    }.items():
+        assert f"{name} = {str(flag).upper()}" in last
+
+
 def test_model_inventory() -> None:
     assert {p.stem for p in (OWNER / "verification").glob("*.cfg")} == set(MODELS) | {
         "RunAdmission",
@@ -91,4 +148,9 @@ def test_model_inventory() -> None:
         "WorkspaceTrace",
         "UseTip",
         "AbandonPending",
+        "CommandSettlement",
+        "ParentWithoutDrain",
+        "DrainWithoutStop",
+        "LeaseWithoutStop",
+        "ContinueExpired",
     }

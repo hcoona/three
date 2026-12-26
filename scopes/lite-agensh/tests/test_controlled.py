@@ -10,7 +10,7 @@ import pytest
 
 from repo.scripts import ci, trx
 
-from . import controlled
+from . import controlled, settlement
 
 
 def test_platform_discovery(tmp_path: Path) -> None:
@@ -26,6 +26,71 @@ def test_platform_discovery(tmp_path: Path) -> None:
         "1c7f00a5-fa0e-8ead-b460-985b9cac954a",
         "109c02c6-5d2e-84ee-b2d8-72531e6bc8f8",
     }
+
+
+FIRST = "ParentExitAloneCannotAdmitTheNextCommand"
+STOP = "DeadlineStopsTheTreeAndTheAttempt"
+ISOLATED = "ExplicitIsolationSettlesBeforeTheNextCommand"
+PROBE = "OutputOwnershipIsIndependentOfTheChildLease"
+
+
+def observations(work: Path, fault: str) -> None:
+    passed = {"status": "Passed", "exit": 0}
+    expired = {"status": "TimedOut", "exit": None}
+    normal: dict[str, object] = {
+        "ready": True,
+        "scope": "Stopped",
+        "released": True,
+        "continued": True,
+        "verdict": "Passed",
+        "commands": [passed, passed],
+    }
+    timeout: dict[str, object] = {
+        "commands": [expired],
+        "verdict": "Failed",
+        "continued": False,
+    }
+    records: dict[str, dict[str, object]] = {
+        FIRST: {"method": FIRST, **normal},
+        STOP: {"method": STOP, **normal, **timeout},
+        ISOLATED: {"method": ISOLATED, **normal},
+        PROBE: {
+            "method": PROBE,
+            "default": [False, True],
+            "isolated": [True, True],
+            "connected": [False, False],
+        },
+    }
+    mutations: dict[str, tuple[str, dict[str, object]]] = {
+        "busy": (ISOLATED, {"scope": "Active"}),
+        "lease-missing": (ISOLATED, {"released": False}),
+        "no-marker": (ISOLATED, {"continued": False}),
+        "bad-command": (
+            ISOLATED,
+            {"commands": [passed, {"status": "Passed", "exit": 3}]},
+        ),
+        "attempted": (STOP, {"commands": [expired, {"status": "Failed", "exit": 3}]}),
+        "connected": (PROBE, {"connected": [False, True]}),
+        "private": (FIRST, {"path": "private"}),
+        "substituted": (FIRST, {"method": ISOLATED}),
+        "first-timeout": (FIRST, timeout),
+        "first-failed": (FIRST, timeout),
+        "second-timeout": (FIRST, {**timeout, "commands": [passed, expired]}),
+        "false-exit": (
+            FIRST,
+            {"commands": [passed, {"status": "Passed", "exit": False}]},
+        ),
+    }
+    if fault in mutations:
+        subject, fields = mutations[fault]
+        records[subject].update(fields)
+    if fault in {"command-missing", "combined"}:
+        del records[FIRST]
+    for name, record in records.items():
+        body = json.dumps(record)
+        if fault == "repeated" and name == FIRST:
+            body = '{"ready":false,' + body[1:]
+        (work / (name + ".json")).write_text(body, encoding="utf-8")
 
 
 @pytest.mark.parametrize("platform", ["linux", "win32"])
@@ -48,6 +113,21 @@ def test_platform_discovery(tmp_path: Path) -> None:
         "failed",
         "exit",
         "changed",
+        "command-missing",
+        "private",
+        "repeated",
+        "substituted",
+        "first-timeout",
+        "second-timeout",
+        "false-exit",
+        "connected",
+        "combined",
+        "first-failed",
+        "busy",
+        "lease-missing",
+        "no-marker",
+        "attempted",
+        "bad-command",
     ],
 )
 def test_platform_delivery(
@@ -58,6 +138,10 @@ def test_platform_delivery(
     assembly.write_bytes(b"assembly")
     monkeypatch.setattr(controlled, "build", lambda work: assembly)
     expected = controlled.required(platform)
+    if fault == "first-failed":
+        uid = "1f691650-caae-849b-8585-2ec277008c93"
+        assert expected[uid] == "CheckTreeTests." + FIRST
+        expected[uid] = expected.pop(uid)  # The TRX fixture fails its last case.
     cases = [
         {
             "uid": uid,
@@ -86,8 +170,24 @@ def test_platform_delivery(
         if fault == "changed":
             (output / "discovery.json").write_bytes(b"{}")
         if fault not in {"missing", "missing-failed"}:
-            report(app, expected, fault, work / "controlled.trx")
-        return int(fault in {"failed", "exit", "missing-failed", "duplicate-failure"})
+            report(
+                app,
+                expected,
+                "failed" if fault in {"combined", "first-failed"} else fault,
+                work / "controlled.trx",
+            )
+        observations(work / "check-tree", fault)
+        return int(
+            fault
+            in {
+                "failed",
+                "exit",
+                "missing-failed",
+                "duplicate-failure",
+                "combined",
+                "first-failed",
+            }
+        )
 
     monkeypatch.setattr(controlled, "execute", execute)
     if fault == "none":
@@ -105,10 +205,19 @@ def test_platform_delivery(
         return
     assert calls == [controlled.options(platform)]
     assert record["exit"] == int(
-        fault in {"failed", "exit", "missing-failed", "duplicate-failure"}
+        fault
+        in {
+            "failed",
+            "exit",
+            "missing-failed",
+            "duplicate-failure",
+            "combined",
+            "first-failed",
+        }
     )
     if fault in {"missing", "missing-failed"}:
         assert record["stage"] == "report"
+        assert set(record["checkTree"]) == {FIRST, STOP, ISOLATED, PROBE}
         assert record["gaps"] == ["LiteAgensh.Tests report"]
         assert record["failures"] == (
             ["LiteAgensh.Tests"] if fault == "missing-failed" else []
@@ -122,6 +231,7 @@ def test_platform_delivery(
     trx.project(recovered, label, Path(assembly.name), "mtp", list(expected), evidence)
     assert record["outcomes"] == recovered.outcomes[label]
     last = list(expected)[-1]
+    check_observations(record, fault, label, last)
     if fault in {"failed", "duplicate-failure"}:
         assert label + " " + last in record["failures"]
     if fault in {"duplicate-result", "duplicate-failure"}:
@@ -149,6 +259,67 @@ def test_platform_delivery(
             assert not list(marker) and not marker.attrib
     if fault == "skip":
         assert label + " " + last in record["gaps"]
+
+
+def check_observations(record: dict, fault: str, label: str, last: str) -> None:
+    if fault in {
+        "command-missing",
+        "combined",
+        "private",
+        "repeated",
+        "substituted",
+        "false-exit",
+    }:
+        assert FIRST not in record["checkTree"]
+        assert label + " observation " + FIRST in record["gaps"]
+        assert "private" not in json.dumps(record)
+    if fault in {"combined", "first-failed"}:
+        assert record["failures"] == [label, label + " " + last]
+    if fault == "first-failed":
+        assert not record["gaps"] and record["stage"] == "reconcile"
+        assert record["checkTree"][FIRST]["commands"] == [
+            {"status": "TimedOut", "exit": None}
+        ]
+    if fault == "none":
+        assert set(record["checkTree"]) == {FIRST, STOP, ISOLATED, PROBE}
+        assert record["checkTree"][PROBE]["default"] == [False, True]
+    if fault in {"first-timeout", "second-timeout", "connected"}:
+        method = PROBE if fault == "connected" else FIRST
+        assert label + " observation " + method in record["gaps"]
+        if method == FIRST:
+            rows = record["checkTree"][FIRST]["commands"]
+            assert len(rows) == (1 if fault == "first-timeout" else 2)
+            assert rows[-1] == {"status": "TimedOut", "exit": None}
+
+    if fault in {"busy", "lease-missing", "no-marker", "attempted", "bad-command"}:
+        method = STOP if fault == "attempted" else ISOLATED
+        assert record["gaps"] == [label + " observation " + method]
+        assert not record["failures"]
+        if fault == "attempted":
+            assert len(record["checkTree"][STOP]["commands"]) == 2
+            assert not record["checkTree"][STOP]["continued"]
+
+
+@pytest.mark.parametrize(
+    "malformed", ["too-long", "invalid", "unknown", "wrong-type", "extra-field"]
+)
+def test_discard_malformed_sample(tmp_path: Path, malformed: str) -> None:
+    observations(tmp_path, "none")
+    path = tmp_path / (FIRST + ".json")
+    data = json.loads(path.read_bytes())
+    if malformed == "too-long":
+        path.write_bytes(path.read_bytes().ljust(1025))
+    elif malformed == "invalid":
+        path.write_bytes(b"\xff")
+    else:
+        if malformed == "unknown":
+            data["commands"][0]["status"] = "private"
+        elif malformed == "wrong-type":
+            data["released"] = 1
+        else:
+            data["commands"][0]["message"] = "private"
+        path.write_text(json.dumps(data))
+    assert settlement.read(tmp_path, FIRST) is None
 
 
 def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):

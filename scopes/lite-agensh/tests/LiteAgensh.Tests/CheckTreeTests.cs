@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace LiteAgensh.Tests;
 
 [TestClass]
-public sealed class CheckTreeTests
+public sealed partial class CheckTreeTests
 {
     private const string Work = "LITE_V2_TEST_CHECK_DIR";
     private const string Child = "LITE_V2_TEST_CHECK_DESCENDANT";
@@ -18,6 +18,10 @@ public sealed class CheckTreeTests
     [TestMethod]
     public Task ParentExitAloneCannotAdmitTheNextCommand() =>
         ExerciseAsync(nameof(ParentExitAloneCannotAdmitTheNextCommand), false);
+
+    [TestMethod]
+    public Task ExplicitIsolationSettlesBeforeTheNextCommand() =>
+        ExerciseAsync(nameof(ExplicitIsolationSettlesBeforeTheNextCommand), false);
 
     private static string[] Arguments(string method, string results) =>
         [
@@ -90,6 +94,7 @@ public sealed class CheckTreeTests
         Assert.AreEqual(0, process.ExitCode, $"{raw} {detail}");
         using var response = JsonDocument.Parse(raw);
         var result = response.RootElement.GetProperty("data");
+        var saved = TrySave(method, () => Observe(fixture, method, result));
         Assert.IsTrue(File.Exists(Path.Combine(fixture.State, "ready")));
         Assert.AreEqual(timeout ? "Failed" : "Passed", result.GetProperty("verdict").GetString());
         Assert.AreEqual(run.BaseCommit, result.GetProperty("targetOid").GetString());
@@ -111,6 +116,39 @@ public sealed class CheckTreeTests
         );
         Assert.AreEqual(!timeout, File.Exists(Path.Combine(fixture.State, "continued")));
         using var released = File.Open(Path.Combine(fixture.State, "lease"), FileMode.Open);
+        Assert.AreEqual(
+            timeout ? 0L : 2L,
+            fixture.Scalar(
+                "SELECT COUNT(*) FROM verification_runs WHERE stage='final' "
+                    + "AND status='Passed' AND exit_code=0"
+            )
+        );
+        Assert.IsTrue(saved);
+    }
+
+    private static ProcessStartInfo Descendant(
+        string directory,
+        string method,
+        bool isolated,
+        bool connected = false
+    )
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = !connected,
+            RedirectStandardError = !connected,
+        };
+        if (isolated)
+        {
+            start.InheritedHandles = [];
+        }
+        foreach (var arg in Arguments(method, Path.Combine(directory, "descendant")))
+        {
+            start.ArgumentList.Add(arg);
+        }
+        start.Environment[Child] = "yes";
+        return start;
     }
 
     private static async Task CommandAsync(string directory, string method, bool timeout)
@@ -133,19 +171,11 @@ public sealed class CheckTreeTests
             return;
         }
 
-        // The child does not retain the command's output pipes. Draining the
-        // command is not sufficient evidence that its child has terminated.
-        var start = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var arg in Arguments(method, Path.Combine(directory, "descendant")))
-        {
-            start.ArgumentList.Add(arg);
-        }
-        start.Environment[Child] = "yes";
+        var start = Descendant(
+            directory,
+            method,
+            method == nameof(ExplicitIsolationSettlesBeforeTheNextCommand)
+        );
         using var child = Process.Start(start)
             ?? throw new InvalidOperationException("Could not launch check descendant.");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(9));

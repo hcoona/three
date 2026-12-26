@@ -17,8 +17,8 @@ mise exec -- uv run --locked -m repo.scripts test-dotnet
 ```
 
 The first command includes SANY, whitespace, locked restore, delivery,
-all seven [model checks](../../tests/test_models.py), admission and recovery
-controls, and Git/SQLite replay. The second runs just this component's
+all seven [original model checks](../../tests/test_models.py), admission,
+command and recovery controls, and Git/SQLite replay. The second runs just this component's
 controlled .NET scenarios. The third runs all native .NET suites through
 the [repository adapter](../../../../repo/tests/README.md#native-net-suites).
 The application, scenario project and replay host must all build.
@@ -53,6 +53,42 @@ For a focused Linux crash case:
 ```sh
 mise exec -- uv run --locked pytest 'scopes/lite-agensh/tests/lite_workspace/test_trace.py::test_workspace_trace[after_cas_retry]'
 ```
+
+### Command observations
+
+The [command scenarios](../../tests/LiteAgensh.Tests/CheckTreeTests.cs)
+use a new run per case. Inspect `receipt.json` → `checkTree`, keyed by
+method within `CheckTreeTests`. Match each with its discovered UID and
+TRX outcome. Before the verdict assertion, record readiness, the first
+three final command rows in ID order (the third already contradicts
+the two-command fixture), the continuation marker, final verdict, verify
+scope and lease availability. Require readiness, `Stopped` and a released
+lease in all three cases:
+
+- With the first parent blocked, require one `TimedOut` row with null
+  exit, no continuation and a failed verdict.
+- With the first parent returning, require two `Passed` rows with exit
+  zero, continuation and a passed verdict. Apply the same assertions
+  both to default redirection and to a separate run with an empty
+  `InheritedHandles` list at the descendant launch.
+
+The [pipe probe](../../tests/LiteAgensh.Tests/CheckTreeProbe.cs) joins
+the descendant independently before the parent may exit. After parent
+exit, sample stdout and stderr EOF in that order while the child still
+holds its exclusive lease. Require both with explicit isolation and
+neither when deliberately connected. Record the default pair without
+predicting it. Release the child, wait for both processes and both
+streams, and check the lease again.
+
+A pending read after two seconds alone cannot identify a writer.
+If default behaves like connected, the isolated contrasts pass and
+the returning default case instead shows exactly the blocked case's
+observations, redirection alone is suspect. A second-command timeout,
+an unsettled lease or a failed verdict alone is inconclusive. This
+comparison cannot excuse a failed UID or prove a previous run's cause.
+The [receipt reader](../../tests/settlement.py) accepts only bounded
+fields. Missing or invalid observations and disagreement with a
+passing case are gaps, not substitutes for native outcomes.
 
 ## Candidate checks
 
@@ -163,8 +199,10 @@ Check `EventualCausalConvergence` separately in the same
 ## Deductive checks
 
 These remain separate [project proof jobs](../../../../.github/workflows/lite-agensh-deductive-proofs.yml)
-on changes to their inputs. They require Linux x64, access to the pinned
-public tools, and the .NET 10 consumer runtime for the scalar verifier.
+on changes to their inputs. Both require Linux x64 and access to the
+pinned public tools. The pinned `tlapm` binary needs `GLIBC_2.42`;
+use Ubuntu 26.04 or a compatible host for model proofs. The scalar
+verifier needs the .NET 10 consumer runtime.
 Run either explicitly; the default pytest selection does not make these
 downloads or count the jobs as passed.
 
