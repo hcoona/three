@@ -104,8 +104,10 @@ for when a grant is needed and how it ends.
   [training](../src/private/app/sheet-music-omr/docs/training-protocol.md)
   protocols. Require their independent review and acceptance on `main` before
   running this extension. Implement offline paired rendering, augmentation,
-  label visibility checks and matched development comparisons. Permit a
-  separate fresh intake and repartition of the staged PDMX archive under
+  label visibility checks and matched development comparisons, including
+  [original synthetic piano practice](../src/private/app/sheet-music-omr/docs/training-protocol.md#train-on-matched-piano-practice)
+  with separate fitting and reading sets. Permit a separate fresh intake
+  and repartition of the staged PDMX archive under
   independently reviewed protocols accepted on `main` before that run.
 - **Permitted effects:** for fresh intake only, allow an isolated exclusion
   check against the pinned exclusion manifest and non-notation work
@@ -132,8 +134,9 @@ for when a grant is needed and how it ends.
   for development with the pinned Qwen3.5-2B. Require independently reviewed
   requirements and protocols on `main` before any extended execution. Allow
   offline preparation, diagnostics, fitting and evaluation on the owner's
-  local CPU, including fold-isolated read-only `TRAIN_DEV`. Keep private
-  scores, real-adapted weights, source admission and rendering local.
+  local CPU, including fold-isolated read-only `TRAIN_DEV`. Both backends
+  may use the original practice sets above. Keep private scores, real-adapted
+  weights, source admission and rendering local.
 - **Permitted effects:** Use the owner's existing Entra session for the
   designated personal OMR Azure ML workspace and its job storage. Allow
   scoped read-only preflight and cost checks, no-data checks and synthetic-only
@@ -145,8 +148,8 @@ for when a grant is needed and how it ends.
   preemptions and retries. Stop new work on either limit or uncertain cost,
   balance, identity, provenance, isolation, job status or split integrity.
 - **Exclusions and closure:** No on-demand fallback, infrastructure, quota or
-  access changes, new corpora or models, `TEST`, releases, archive access via
-  Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
+  access changes, other new corpora, new models, `TEST`, releases, archive
+  access via Azure ML or prior ledger changes. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
 
 ### Retain four private OMR reproducibility snapshots
