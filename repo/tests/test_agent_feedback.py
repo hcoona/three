@@ -175,6 +175,7 @@ def test_feedback_oracle(tmp_path: Path, eng_assembly: Path):
             trace=trace,
         ),
         54,
+        branches=1,
     )
     remaining = set(
         "idle existing commit message index untracked duplicate resumed missing hidden active cancelled sameTurn review recorded".split()

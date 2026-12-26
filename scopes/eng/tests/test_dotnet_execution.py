@@ -210,6 +210,7 @@ def test_dotnet_oracle(eng_assembly: Path, tmp_path: Path):
             participants=(ROOT / "repo",),
         ),
         120,
+        branches=1,
     )
     remaining = set(
         "mtp vstest failed absent both interrupted badLog launch tool host checkout project framework runner payload listing discovery execution marker report helper".split()

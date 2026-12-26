@@ -143,7 +143,7 @@ def test_enrollment_oracle(tmp_path: Path, eng_assembly: Path):
         participants=(ROOT / "repo",),
         trace=trace,
     )
-    expect_states(result, 381)
+    expect_states(result, 381, branches=1)
     remaining = set(
         "original enrolled fixture failure drift other mixed unbound changed linked duplicate malformed swapped".split()
     )

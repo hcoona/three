@@ -25,7 +25,7 @@ def test_ruby_oracle(eng_assembly: Path, tmp_path: Path, git_worktree: Path):
         trace=trace,
         participants=(ROOT / "repo",),
     )
-    expect_states(result, 176)
+    expect_states(result, 176, branches=1)
     assert (
         "Checking temporal properties for the complete state space with 176 total distinct states"
         in result.stdout

@@ -2123,7 +2123,7 @@ class AuditPublicationScenarioTests(unittest.TestCase):
             model,
             trace=trace,
         )
-        expect_states(result, 29)
+        expect_states(result, 29, branches=1)
         remaining = {
             ("pass", "none"),
             ("pass", "first"),

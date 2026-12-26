@@ -54,6 +54,7 @@ def test_node_delivery_oracle(
             trace=trace,
         ),
         105,
+        branches=1,
     )
     expected = {
         "ok",

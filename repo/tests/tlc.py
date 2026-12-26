@@ -160,6 +160,8 @@ def run_tlc(
                 # TLA+ Tools 1.7.4 shares module files outside -metadir (tlaplus/tlaplus#378).
                 f"-Djava.io.tmpdir={tmp_path.absolute()}",
                 f"-DTLA-Library={library}",
+                # Defer JIT work in every single-worker VM without limiting tiers.
+                *(["-XX:CompileThresholdScaling=2.0"] if workers == 1 else []),
                 "-cp",
                 str(tla_jar()),
                 "tlc2.TLC",
@@ -193,10 +195,34 @@ def run_tlc(
     return result
 
 
-def expect_states(result: subprocess.CompletedProcess[str], expected: int) -> None:
+def expect_states(
+    result: subprocess.CompletedProcess[str], expected: int, *, branches: int = 0
+) -> None:
+    """The caller supplies the temporal obligation, independently of TLC output."""
     assert result.returncode == 0, result.stdout
     summary = f", {expected} distinct states found, 0 states left on queue."
     assert summary in result.stdout, result.stdout
+    if branches:
+        label = "" if branches == 1 else f"{branches} branches of "
+        start = (
+            f"Checking {label}temporal properties for the complete state space "
+            f"with {branches * expected} total distinct states at ("
+        )
+        before, success, _ = result.stdout.partition(
+            "Model checking completed. No error has been found."
+        )
+        scans = [
+            line
+            for line in before.splitlines()
+            if "temporal properties" in line
+            and line.startswith(("Checking ", "Finished checking "))
+        ]
+        assert (
+            success
+            and len(scans) >= 2
+            and scans[-2].startswith(start)
+            and scans[-1].startswith("Finished checking temporal properties in ")
+        ), f"Expected {start}... and its finish before success, got {scans[-2:]}"
 
 
 def expect_invariant(

@@ -93,6 +93,12 @@ A missing executable cannot suppress independent diagnostics or enable
 another path to success. Unrelated failures remain findings. Keep all
 previously required cases, automatic and manual obligations and model
 configuration links. Measure elapsed cost separately from coverage.
+
+If a shared run is interrupted, interleaved percentages alone do not
+identify the worker. Provide [bounded hints](../05-design/pytest.md#worker-hints)
+about selected phases without exposing case names in those messages.
+This diagnostic is an engineering choice, not another source of results.
+Even a complete set of hints cannot establish a pass or repair a gap.
 See [acceptance](../06-acceptance/engineering-platform.md#platform-005).
 
 ## PLATFORM-006

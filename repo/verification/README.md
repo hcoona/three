@@ -379,6 +379,19 @@ closure, not a bag of outcomes. Repeated identical phase findings
 within it still count once. AcceptPreviousBatch, UseExitAlone,
 TrustWorkerCount and AllowDiagnostic must violate ExactReceipt.
 
+[HintOracle](HintOracle.tla) projects one wave onto two streams
+with one sampled parent each. A journal append and hash is `Row`;
+consuming the phase key and attempting the optional log write is
+`Hint`. This leaves the real session and verdict unchanged. `Close`
+observes completion or its absence. Assume responsive storage and
+fair scheduling for eventual completion; cancellation can leave
+a prefix. [Check](../tests/test_worker_hints.py) all six interleavings
+of two ordered setup/teardown pairs in each of eight combinations
+of loss, missing finish and failure. EarlyHint, RepeatHint, SwapHint
+and TrustHint must violate Timely, Bound, AfterRow and Exact respectively.
+The [sampling rule](../docs/05-design/pytest.md#worker-hints) and
+actual writer errors need separate native tests.
+
 ## Node delivery
 
 [NodeDelivery](../specs/NodeDelivery.tla) follows the

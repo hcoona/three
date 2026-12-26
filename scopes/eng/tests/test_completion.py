@@ -73,6 +73,7 @@ def test_completion_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Pat
             trace=trace,
         ),
         58,
+        branches=1,
     )
     profiles = "recorded missing retry edit newHead wrongBase parents tree bytes exit receipt noReview reviewPair reviewHash open failure gap both"
     remaining = {(s, 0) for s in profiles.split()} | {("retry", 1), ("edit", 1)}

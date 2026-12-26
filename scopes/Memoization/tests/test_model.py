@@ -18,7 +18,7 @@ MODEL = "SerialCache"
 @pytest.mark.tlc
 def test_protocol(tmp_path: Path) -> None:
     """Verify safety and completion with the documented bounds."""
-    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 10)
+    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 10, branches=1)
 
 
 @pytest.mark.tlc
@@ -80,7 +80,7 @@ def test_packaged_retry_history(tmp_path: Path) -> None:
     """Every overload must agree with the oracle after every call, not only on return."""
     trace = tmp_path / "retry.txt"
     result = run_tlc(OWNER, tmp_path, "RetryOracle", "RetryOracle", trace=trace)
-    expect_states(result, 15)
+    expect_states(result, 15, branches=1)
     expected = {}
     for row in trace.read_text().splitlines():
         assert row.startswith("<<") and row.endswith(">>")

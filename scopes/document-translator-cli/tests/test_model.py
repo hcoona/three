@@ -13,7 +13,7 @@ MODEL = "OutputCommit"
 @pytest.mark.tlc
 def test_protocol(tmp_path: Path) -> None:
     """Verify safety and completion with the documented bounds."""
-    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 17)
+    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 17, branches=1)
 
 
 @pytest.mark.tlc

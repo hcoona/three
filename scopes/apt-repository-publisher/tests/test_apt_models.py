@@ -31,7 +31,7 @@ pytestmark = pytest.mark.tlc
 )
 def test_publication(tmp_path: Path, module: str, config: str, states: int) -> None:
     run = run_tlc(OWNER, tmp_path, module, config, fingerprint=0)
-    expect_states(run, states)
+    expect_states(run, states, branches={"FairReplace": 1, "Batch": 2}.get(config, 0))
     if config in {"FairReplace", "Batch"}:
         assert "temporal properties for the complete state space" in run.stdout
 

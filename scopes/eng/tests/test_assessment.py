@@ -72,6 +72,7 @@ def test_assessment_oracle(tmp_path: Path, eng_assembly: Path):
             participants=(ROOT / "repo",),
         ),
         2534,
+        branches=1,
     )
     remaining = set(
         "pass failure missing skipped repeat conflict extra extraFailure noExit badExit badAndMissing noMessage history noPlan lostSelection stale receipt manual unlinked".split()

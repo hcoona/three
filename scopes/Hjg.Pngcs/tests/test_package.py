@@ -151,7 +151,7 @@ def test_chunk_oracle(tmp_path: Path) -> None:
         trace=trace,
         fingerprint=0,
     )
-    expect_states(result, 63)
+    expect_states(result, 63, branches=1)
     assert (
         "Checking temporal properties for the complete state space "
         "with 63 total distinct states" in result.stdout

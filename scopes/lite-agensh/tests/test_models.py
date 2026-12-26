@@ -36,7 +36,9 @@ def test_exhaustive(tmp_path: Path, config: str) -> None:
 
 @pytest.mark.tlc
 def test_admission(tmp_path: Path) -> None:
-    expect_states(run_tlc(OWNER, tmp_path, "RunAdmission", "RunAdmission"), 12)
+    expect_states(
+        run_tlc(OWNER, tmp_path, "RunAdmission", "RunAdmission"), 12, branches=1
+    )
 
 
 @pytest.mark.tlc
@@ -144,7 +146,7 @@ def test_command_fault(
 def test_local_handoff(tmp_path: Path) -> None:
     trace = tmp_path / "handoff"
     run = run_tlc(OWNER, tmp_path, "LocalHandoff", "LocalHandoff", trace=trace)
-    expect_states(run, 121)
+    expect_states(run, 121, branches=1)
     assert re.search(
         r"Checking temporal properties for the complete state space with 121 total distinct states at .*\n"
         r"Finished checking temporal properties in .*\n"

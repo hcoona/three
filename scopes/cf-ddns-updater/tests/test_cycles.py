@@ -15,7 +15,7 @@ OWNER = Path(__file__).resolve().parents[1]
 def test_cycle_projection(tmp_path: Path) -> None:
     trace = tmp_path / "cycles"
     result = run_tlc(OWNER, tmp_path, "CycleOracle", "CycleOracle", trace=trace)
-    expect_states(result, 2017)
+    expect_states(result, 2017, branches=1)
     assert "Checking temporal properties for the complete state space" in result.stdout
     rows = []
     for line in trace.read_text().splitlines():

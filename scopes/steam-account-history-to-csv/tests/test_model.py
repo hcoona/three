@@ -15,7 +15,7 @@ MODEL = "ExportButton"
 @pytest.mark.tlc
 def test_protocol(tmp_path: Path) -> None:
     """Verify safety and completion with the documented bounds."""
-    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 7)
+    expect_states(run_tlc(OWNER, tmp_path, MODEL, MODEL), 7, branches=1)
 
 
 @pytest.mark.tlc
@@ -32,7 +32,7 @@ def test_activation_examples(tmp_path: Path) -> None:
     result = run_tlc(
         OWNER, tmp_path, "ActivationOracle", "ActivationOracle", trace=trace
     )
-    expect_states(result, 10)
+    expect_states(result, 10, branches=1)
     prefixes = {
         "".join(events[:step])
         for events in permutations("IICC")

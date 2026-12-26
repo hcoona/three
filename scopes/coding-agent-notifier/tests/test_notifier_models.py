@@ -70,7 +70,7 @@ def test_notifier_inventory() -> None:
 def test_eligible_idle_without_summary(tmp_path: Path, config: str) -> None:
     run = run_tlc(OWNER, tmp_path, "FallbackReplay", config, fingerprint=0)
     if config == "FallbackReplay":
-        expect_states(run, 5)
+        expect_states(run, 5, branches=1)
         assert "Checking temporal properties for the complete state space" in run.stdout
     else:
         assert run.returncode == 13, run.stdout
@@ -118,7 +118,7 @@ def test_notifier_decisions(
     """Compare all terminal rows, including order prefixes without answers."""
     trace = tmp_path / "rows"
     run = run_tlc(OWNER, tmp_path, module, module, trace=trace, fingerprint=0)
-    expect_states(run, states)
+    expect_states(run, states, branches=1)
     assert "Checking temporal properties for the complete state space" in run.stdout
     rows = []
     for line in trace.read_text().splitlines():
