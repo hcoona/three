@@ -133,14 +133,12 @@ for when a grant is needed and how it ends.
   requirements and protocols on `main` before any extended execution. Allow
   offline preparation, diagnostics, fitting and evaluation on the owner's
   local CPU, including fold-isolated read-only `TRAIN_DEV`. Keep private
-  scores, real-adapted weights, source admission and rendering local
-  except as specified for [one reader](#compare-editions-with-the-frozen-piano-reader).
+  scores, real-adapted weights, source admission and rendering local.
 - **Permitted effects:** Use the owner's existing Entra session for the
   designated personal OMR Azure ML workspace and its job storage. Allow
-  scoped read-only preflight and cost checks, no-data checks, synthetic-only
-  jobs and, only while covered below, private inference. Use one serverless
-  A100 Spot node at a time. Permit minimal rights-cleared, hash-bound
-  input uploads, pinned runtime image use, private result
+  scoped read-only preflight and cost checks, no-data checks and synthetic-only
+  jobs on one serverless A100 Spot node at a time. Permit upload of minimal
+  rights-cleared, hash-bound inputs, pinned runtime image use, private result
   retrieval and cancellation and cleanup of this work's jobs and assets.
   Precharge each billable effect in one durable ledger. Limit this Azure
   extension to **USD 100 all-in and 24 GPU-hours**, including failures,
@@ -150,30 +148,6 @@ for when a grant is needed and how it ends.
   access changes, new corpora or models, `TEST`, releases, archive access via
   Azure ML or changes to prior ledgers. Retire after reconciliation, cleanup
   and reviewed disposition in #2283 or on owner stop; retain all charges.
-
-### Compare editions with the frozen piano reader
-
-- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283)
-  under [#686](#design-and-plan-sheet-music-recognition).
-- **Scope:** One [paired first reading](../src/private/app/sheet-music-omr/docs/training-protocol.md#read-both-printed-versions)
-  of the same sealed exercises with the preselected reader and its staged
-  assets and provenance. Require independently reviewed scope and protocol
-  on `main` before private access or execution. Verify backend readiness.
-- **Permitted effects:** Use the owner's offline local CPU without
-  credentials, or the [existing Azure ML route](#extend-w9c-development-to-local-cpu-and-azure-ml-a100-spot)
-  under its active grant, same identity, job storage, Spot restrictions,
-  cumulative ceilings and ledger. Only with explicit owner approval for
-  this private transfer and verified rights may that route also process
-  the frozen adapter and anonymous original-size exercise strips for this
-  comparison. No other exception to local custody. Keep real pages,
-  references, mappings and scoring local. Keep inputs read-only and all
-  evidence, including failures, private outside worktrees.
-- **Exclusions and closure:** Stop on uncertainty. No other transfers,
-  paid work or GPU, installation, acquisition, training, detector work,
-  archive access, `TEST`, publication or changes to prior environments,
-  records or ledgers.
-  Retire after independent review of the local disposition or owner stop;
-  reconcile and clean up any cloud use under the shared grant.
 
 ### Retain four private OMR reproducibility snapshots
 
