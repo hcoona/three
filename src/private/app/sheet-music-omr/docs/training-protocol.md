@@ -2147,12 +2147,91 @@ prior records or external effects outside the selected route. Independently
 review the local disposition. All evidence, failures and results including aggregates
 remain private; public discussion covers only method and authorization.
 
+## Train on matched piano practice
+
+For [#2283](https://github.com/hcoona/three/issues/2283), does replacing
+ordinary practice with second-voice exercises improve the first reading
+of other [synthetic pieces](synthetic-protocol.md#compose-the-training-and-reading-sets)?
+This is a development comparison of **different notation**. An added
+voice changes the correct answer. Do not apply the same-target criterion
+from the engine and scan comparisons, or use a historical reader as an arm.
+
+### Choose the training path
+
+Use the [W9c backends](#w9c-development-backends) under the active
+[Wave](../../../../../docs/delivery-wave.md). Use the designated Serverless
+A100 Spot route only if its original isolation, cost, reservation and
+cleanup conditions are established. Otherwise use the offline local CPU.
+Choose before fitting and use the same backend for both arms. No new
+budget, download, real data, real-adapted weights or `TEST`. Keep sources,
+rendering, reference checking, role assignment and scoring local. Apply
+the exercise-specific qualification above instead of W9c corpus intake.
+
+Use accepted records for facts they establish. A reliable record of a
+previous run is evidence of that run; it does not require another execution.
+Check the identities actually consumed, changed dependencies and claims
+not covered. For example, a known segmentation omission justifies using
+complete single-system pages here. It does not establish that a new
+target contributes to training. Do not rerun the frozen reader or reopen
+a stopped comparison to qualify these arms.
+
+1. Use the pinned cached Qwen3.5-2B base, native non-thinking processor
+   and a fresh LoRA initialization. No previous adapter, optimizer or
+   schedule. Freeze the source, recipe, exact training order, device,
+   resource limits, seeds, final checkpoint rule and decision criteria
+   privately before fitting. Bind both arms to identical starting tensors,
+   work exposure, slot count, optimizer, accumulation and update count.
+   Change only the designated versions. Report actual tokens and compute.
+2. Verify each slot with the [native training path](../src/sheet_music_omr/training/models.py):
+   original image, processed tensors, prompt and assistant boundary,
+   target IDs, loss positions and allowed logits. Use the Verovio masks
+   and keep the required initial clefs. Check that the added voice and
+   both tie ends receive supervision. For shared slots require identical
+   inputs and targets. A skipped row in a two-row update is not a matched
+   update even if the other row supplies nonzero gradients.
+3. Complete the [same-path zero-update diagnostic](#what-a-comparison-establishes)
+   for the chosen training path on a fixed eligible fitting row. Keep
+   that result separate from fitting. Require checkpoint save and reload
+   agreement. Use separate, fresh optimizer states and train to the
+   fixed final step, not the best result on the reading set. Stop for
+   invalid loss, gradients, skipped slots, input drift or broken isolation.
+   Bound each training run by 28,800 seconds, require progress within
+   300 seconds per system or step and respect any shorter deadline.
+   Apply W9 process cleanup, private output and immutable run records.
+
+### Decide from new readings
+
+Give both locked readers the same complete pages, in order within each
+piece. Use one greedy return per system, native W8 token limits and
+lookahead, no draft, reference boxes, answer hints, sampling, salvage
+or second choices. Only earlier accepted predictions of that reader
+on that version can supply state. Keep gaps and failures. Seal both sets
+of first choices before revealing answers. A missing arm means no comparison.
+
+- Count each primary work once. Require all systems, valid unmarked
+  assembly, agreement with the printed measure grid and complete canonical
+  Text Score 2 content. Report raw paired wins and losses, ties, coverage
+  and the difference in fractions correct. Keep both-correct edit pairs
+  and any teacher-forced diagnostics separate. Neither can rescue a miss.
+- Check real reattacks, continuations, chord members, the opposite staff
+  and cross-system endpoints at fixed addresses. Report new and repaired
+  errors separately, with lost support and unknowns. Use control-correct
+  positions as the denominator for harm, not all printed positions.
+  Independently recount and report sensitivity to removing a work or family.
+- Before fitting, fix the minimum useful difference, support and harm
+  bounds. Without sufficient evidence report feasibility only. Interpret
+  the finite set and fixed seed, not a population or real-world effect.
+  Retain failures and discrepancies. Require independent evidence review
+  and the existing privacy checks before any aggregate publication.
+  No automatic promotion, deployment or real-page evaluation follows.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
 [additional backend requirement](requirements.md#additional-w9c-development-backends),
 this protocol, the [paired qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
-for W9c material and an active [Wave](../../../../../docs/delivery-wave.md) expressly covering
+for corpus contrasts or [exercise qualification](synthetic-protocol.md#compose-the-training-and-reading-sets)
+for original practice, and an active [Wave](../../../../../docs/delivery-wave.md) covering
 this extension, independently reviewed and accepted on `main` before use.
 This is not a launch instruction. It does not extend the pilot, reopen
 [stopped comparisons](https://github.com/hcoona/three/issues/686#issuecomment-7979661162)

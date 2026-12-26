@@ -1027,6 +1027,43 @@ is governed separately, including the
 [private inference boundary](requirements.md#additional-w9c-development-backends).
 This does not reopen either check or release its run directory.
 
+## Compose the training and reading sets
+
+For the [practice comparison](training-protocol.md#train-on-matched-piano-practice)
+use original, programmatically written two-staff piano miniatures. Changing
+the template seed of a training piece is not an independent reading test.
+These exercises address controlled notation, not the variety of existing
+editions or camera images. Do not import another corpus or relabel earlier
+development examples as new works.
+
+- Freeze the work groups, generators, coverage and hold rules before
+  fitting. Use one complete grand-staff system per page, with single-
+  and two-page pieces. The latter test cross-system joins without requiring
+  a detector. Do not claim automatic localization. Include single lines,
+  entries and exits, repeated pitches with and without ties, shared-stem
+  chords and independent material on the other staff. Vary placement.
+- Pair ordinary and changed training versions by parent work. Keep all
+  related versions, including transpositions, in one role. Use separate
+  authorship and musical rules for the reading set, without access to
+  fitting material, predictions or selection. Keep the assignment and
+  answers out of training. Generate those works only after locking both
+  readers. Screen work, template and transposition overlap independently.
+  Record unknown pretraining exposure. Quarantine unresolved groups;
+  do not claim independence from an unverified historical corpus.
+- Bind each printed version to its own prior symbolic answer. Check the
+  two staff clocks, member identities, chords, attacks and directed ties
+  against the exported notation, actual breaks and system reassembly.
+  Use the installed, isolated Verovio renderer and verify the actual page
+  and final reader input, including heads, stem direction, both sides of
+  a break and negative cases. Retain the [ink checks](#offline-piano-exercise-check)
+  where applicable. Losing a stem while retaining its head can erase the
+  voice cue. Reject that pair rather than teaching an unsupported answer.
+- Before sealing, keep both sides of each required contrast or hold
+  the group with reasons. Freeze one primary edition per reading work;
+  use its mate for diagnosis only. Do not replace difficult cases.
+  A bad reference discovered after sealing stops the affected inference;
+  a bad reading stays in the denominator. Keep all material private.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

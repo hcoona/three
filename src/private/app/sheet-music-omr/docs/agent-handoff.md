@@ -41,7 +41,11 @@ For synthetic annotation choices, [vary marks within an edition](recognition-des
 For a beat unit or chord member, [compare single edits on the same music](recognition-design.md#compare-single-edits-on-the-same-music).
 For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves)
 and [challenge head and stem shortcuts](../README.md#vary-a-second-voice).
-For programmatically written development pages, see the separate
+For [synthetic training](training-protocol.md#train-on-matched-piano-practice),
+start with the [separate fitting and reading sets](synthetic-protocol.md#compose-the-training-and-reading-sets).
+Trust applicable recorded results; check new assumptions rather than
+requiring historical replay. A frozen reader check is not a prerequisite.
+For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
 For a frozen reader, start with the
