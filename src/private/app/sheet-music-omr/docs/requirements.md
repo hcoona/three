@@ -725,7 +725,8 @@ locked pre-registered W8 candidate strictly beats `w7-traindev-formal-4`
 `EXPECTED_TRAINDEV_PORTABLE_SHA256` `d52fbea0...` under `comb_dp_blind` +
 `partition_oracle_systems` + `_piece_table_from_score(...,
 l1_converged_only=True)`), keeping all real-data-adapted weights strictly local
-and unpublished.
+and unpublished. For subsequent use outside W8, see the
+[private inference boundary](#additional-w9c-development-backends).
 
 ### OMR-REQ-034: W9 recognition and model evaluation
 
@@ -817,7 +818,8 @@ evaluation, and conditional single frozen-`TEST` evaluation shall:
   including the selected reader combination, ranking strategy, per-reader
   calibration and decoding policy. Reject an absent or mismatched binding
   before acquiring the `TEST` lease. Keep all real-data-adapted weights
-  strictly local and unpublished and pass standalone `scan-public-report`
+  local except as specified [below](#additional-w9c-development-backends).
+  Never publish them. Pass standalone `scan-public-report`
   ([OMR-REQ-015](#omr-req-015-privacy-and-fixture-provenance)) before any
   public summary is posted.
 
@@ -828,9 +830,20 @@ covering the [development extension](training-protocol.md#w9c-development-backen
 W9c may also use the owner's local CPU and one Azure Machine Learning
 serverless A100 Spot node. This exception to the workstation and runtime
 binding covers the pinned Qwen3.5-2B and the protocol's no-data check only.
-The CPU path shall remain offline; only the local paths may use read-only,
-fold-isolated `TRAIN_DEV` or real-adapted weights. The cloud path shall
-accept only the approved synthetic workload and its verified dependencies.
+The CPU path shall remain offline. Fold-isolated, read-only `TRAIN_DEV`
+stays local. The cloud path shall accept only the approved synthetic
+workload and its verified dependencies, with one conditional exception.
+
+Private cloud processing is a transfer, not publication. A synthetic image
+does not make a reader trained on real pages synthetic-only. For
+[paired first readings](training-protocol.md#read-both-printed-versions)
+alone, the owner may explicitly approve private inference with the one
+preselected real-adapted adapter and anonymous exercise strips in the
+designated personal workspace. Require specific Wave coverage and verified
+cloud-use rights for both. This narrow exception to local custody under
+OMR-REQ-015, OMR-REQ-033 and OMR-REQ-034 grants no publication or cloud
+use of real pages, references, training records, other adapted weights or
+`TEST`.
 
 Enforce both cumulative Azure limits in the applicable Wave before billable
 work, including staging, unsuccessful attempts and cleanup. A missing or
@@ -860,11 +873,13 @@ inputs, reader versions and protocol.
 
 ### OMR-REQ-015: Privacy and fixture provenance
 
-Private inputs shall be read locally and read-only. No private path, piece
-identity or private content, and nothing derived from them except aggregate
-results and anonymized batch numbers, shall be committed or published. Every
-committed fixture shall be self-authored, public domain or CC0, and shall
-record its provenance. Downloaded public corpora stay outside the repository.
+Private inputs shall be read-only and local, subject only to the
+[private inference exception](#additional-w9c-development-backends).
+No private path, piece identity or private content, and nothing derived
+from them except aggregate results and anonymized batch numbers, shall be
+committed or published. Every committed fixture shall be self-authored,
+public domain or CC0, and shall record its provenance. Downloaded public
+corpora stay outside the repository.
 
 ## Unsupported content
 
