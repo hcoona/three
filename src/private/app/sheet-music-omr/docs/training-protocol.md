@@ -2381,6 +2381,29 @@ study. Keep earlier decisions and all original checks in force.
    limits on conclusions. No new data source, default change, real-page
    evaluation or publication.
 
+### Recheck one printing before fitting
+
+For [#2283](https://github.com/hcoona/three/issues/2283), the owner approved
+one exception to the prohibition on reopening stopped comparisons. It
+covers **only** the mixed-meter [practice rotation](#vary-the-print-across-practice-passes)
+design stopped before either fit or the generation of reading works.
+It does not reopen the earlier duple-only design. Preserve both stops.
+
+Require independent review and acceptance on `main` before using the
+[one spacing revision](synthetic-protocol.md#one-spacing-revision).
+Verify the original private freeze, the stops, the unstarted stages and
+the remaining time. In a new private root record exclusive consumption
+of the exception **before** re-engraving. A missing or ambiguous history
+cannot authorize an attempt. Interruption, failure or completion consumes
+the exception. No second setting, partial retry or substitute work.
+
+Only if the revised print meets the original support and verification
+requirements may the two unstarted fits and three first readings proceed.
+Keep the original order rules, matching, independent checks, scoring,
+protection, resource ceilings and absolute deadline. Do not reset costs
+or clocks. Stop on insufficient time, evidence or support. No new
+backend, budget, input source, access or publication.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the

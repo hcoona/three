@@ -1160,6 +1160,26 @@ is not a valid contrast.
   and its complete set. Verify attainable support and freeze the actual
   pages and answers before any reader sees them.
 
+### One spacing revision
+
+Only under the [one-time printing exception](training-protocol.md#recheck-one-printing-before-fitting),
+use the entire frozen mixed-meter fitting roster and the **same** symbolic
+and MusicXML bytes. Change only Verovio `spacingLinear` from `0.25` to
+`0.12` globally. Keep the canvas, scale, planned breaks, authors, works,
+versions and blocks fixed. Reducing horizontal spacing can prevent a page
+break but can also obscure a stem. Page count alone cannot qualify a page.
+
+Retain every prior failure. The old prints remain ineligible. Only a
+pagination hold may be reconsidered on the new print. Carry all other
+holds forward, including whole blocks with unresolved musical overlap.
+Check the new printing of **every** version, not just failed pages.
+Recheck notation, actual breaks, visible marks, negatives and the actual
+processor inputs and supervision required for the retained sets. Apply
+the original whole-block rejection rule again. Never combine old and new
+prints. Use the same setting for the entire new reading set, generated
+only after all three readers are locked. Do not change its frozen rules
+or replace any hold.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is
