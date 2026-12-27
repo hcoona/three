@@ -2275,6 +2275,60 @@ than just when the correct prefix is supplied.
    propagation in the autonomous reading. Retain the independent recount,
    review, private custody and limits on conclusions above.
 
+### Learn the written octave
+
+For [#2283](https://github.com/hcoona/three/issues/2283), can a different
+allocation of pitches in the same practice budget improve autonomous
+first readings without harming lower notes? Use the offline
+[local CPU](#w9c-development-backends) with the same synthetic piano
+inputs and cached base. This is a **new comparison**. It does not
+change the pre-fit freeze or the decisions of either earlier study.
+
+Use the locked final second-voice practice reader as the control. This
+narrow exception to the historical-arm restriction above applies only
+to that fully recorded synthetic fit, not to a real-adapted reader or
+an earlier evaluation. Trust matching training records instead of
+repeating that fit. Train the challenger from the same fresh initialization,
+**not** from the control checkpoint. Never use a prior reading piece
+for training, selection or another inference.
+
+1. Before training, freeze the [octave practice and reading design](synthetic-protocol.md#pair-written-octaves),
+   generator identities, work groups, holds, order, scoring, minimum
+   useful gain, support, harm limits, resource bounds and stop rules.
+   Verify the control's base and initial adapter tensors, recipe, actual
+   exposure, loss positions and final checkpoint from retained records.
+   Require the same processor, training implementation, numerical path,
+   starting tensors, optimizer and schedule, work and page slots, order,
+   supervised token budget and updates. Record environment differences.
+   Stop the matched study if equivalence on these inputs is not established.
+2. Apply the [training checks](#choose-the-training-path), including the
+   same-path zero-update check on an eligible changed slot, actual pixel
+   and loss checks, fixed last step and reload. Verify the octave digits
+   themselves are supervised. A pitch in a header, a masked target or
+   an unused page is not an exposure. Bind both locked readers before
+   generating the new reading set.
+3. Follow the [blind first-reading rules](#decide-from-new-readings) with
+   identical native greedy decoding and no visual contrast. Seal both
+   full batches before scoring. Count the high edition once per paired
+   work as primary, and report both editions correct, low-edition
+   regressions, missing or unsupported positions and all unchanged
+   controls separately. Always writing the high octave could win on the
+   primary edition while losing every low one. Require improvement in
+   **both** the primary and paired whole-work measures. Neither local
+   pitch accuracy nor gains from recovering output alone suffice.
+4. Check control-correct addresses on both editions and on separate
+   protection pieces. Report upward and downward substitutions, repairs,
+   harms and lost support, including chord members, other staff, second
+   voices, real reattacks and both ends of cross-system ties. Set support
+   and harm bounds by class before fitting. Count lost support from
+   previously correct positions as possible harm, not retention. Repairs
+   cannot offset harm. Require independent recount, work and family
+   sensitivity, measured cost and
+   independent evidence review. Keep failures and rejected work. Do not
+   retry a reading or select a checkpoint by its answers. No pooling
+   with previous results, default change, publication or real-page claim.
+   This tests a finite change of practice, not a unique error mechanism.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
