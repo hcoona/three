@@ -1125,6 +1125,41 @@ A performance file or another edition cannot establish which was printed.
   predictions to decide eligibility. Keep all scores, weights and
   case-level evidence private.
 
+### Cross chord and rhythm edits
+
+For the [practice rotation comparison](training-protocol.md#vary-the-print-across-practice-passes),
+apply the [original miniature checks](#compose-the-training-and-reading-sets)
+to new works with two independent edits. In one staff, change the upper
+member of a shared-stem chord between two written pitches. Keep the lower
+member, duration and stem direction. In a separate measure on the other
+staff, write one half note or two untied quarters at the same pitch.
+Preserve everything else in the notation, including breaks and directed
+relationships. Verify each of the four answers against its own engraving
+and actual processor input. Check the two heads, shared stem, open or
+filled heads, second attack and absence of a connecting tie. Record
+collateral layout changes. A different label without visible evidence
+is not a valid contrast.
+
+- Group fitting works in blocks of four with the same number of pages.
+  Assign the four combinations once per block per pass in **each** arm.
+  One arm keeps each work's assignment for four passes. The other starts
+  with that assignment and visits every combination once per work. For
+  example, alternating only the two diagonal combinations balances both
+  factors over four visits but never varies one without the other.
+  Hold the whole block on a failed version. Do not replace held works.
+- Use separate authors and musical rules for reading. Screen prior and
+  current fitting and reading sources, including held versions, for
+  common works, templates, phrases and transpositions. Do not use old
+  questions for fitting, selection or another inference. Withhold all
+  versions of unresolved works. Include unedited protection pieces,
+  single and multiple voices, single and two-page music, ordinary low
+  and high notes, real reattacks and ties within and across systems.
+  Before training, fix a deterministic primary-version rule by work
+  index, independent of the generated music and holds. After generation
+  and holds, bind the resulting primary version of each retained work
+  and its complete set. Verify attainable support and freeze the actual
+  pages and answers before any reader sees them.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

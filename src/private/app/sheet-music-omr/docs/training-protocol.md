@@ -2329,6 +2329,58 @@ for training, selection or another inference.
    with previous results, default change, publication or real-page claim.
    This tests a finite change of practice, not a unique error mechanism.
 
+### Vary the print across practice passes
+
+For [#2283](https://github.com/hcoona/three/issues/2283), compare repeating
+one version of each work with practicing [all four versions](synthetic-protocol.md#cross-chord-and-rhythm-edits)
+of it. Can the reader follow both the upper note of a chord and a separate
+change of rhythm on new music? This is a new offline [local CPU](#w9c-development-backends)
+study. Keep earlier decisions and all original checks in force.
+
+1. Use the [matched training path](#choose-the-training-path) for **two new
+   fits**. Use the same fresh starting tensors, optimizer, seeds, processor,
+   numerical path and final step. Keep the order of works and pages, number
+   of updates and total supervised tokens per pass equal. Freeze the design,
+   independent generators, groups, eligibility, ordering and primary-version
+   rules, support, scoring, useful gain, protection and resource bounds
+   before training. Verify actual images, targets, loss positions, changed
+   members, durations, ties and reattacks. Confirm each visit in the
+   optimizer record. Stop on an unverified match. Report distinct inputs,
+   exposures and measured cost.
+2. For context only, also bind the recorded final **synthetic** challenger
+   from [written-octave practice](#learn-the-written-octave). Verify its
+   identity, history and reload from existing records. Do not repeat that
+   fit or initialize either new fit from it. This exception permits only
+   a separate first reading on the same new works. Its training budget and
+   material need not match. A gain over this reference cannot establish
+   an effect of rotating the versions.
+3. Lock all three readers before generating the new pieces. Apply the
+   frozen rules after generation and holds. Bind the retained versions,
+   primary assignments, answers and order before inference. Use the same
+   [blind first-reading rules](#decide-from-new-readings), native greedy
+   choice and anonymous order for all three. No visual contrast, teacher
+   forcing, repair, retries or selection by results. Seal all three batches
+   before revealing answers. Retain failures and blocked pages. Stop the
+   comparison if a batch is incomplete.
+4. Compare rotation with repetition. Require useful gains on both the
+   primary whole works and the number of works read correctly in **all
+   four** versions, including corrections of content on an existing grid.
+   Report both ends correct for each single edit with the other factor
+   fixed. Keep local chord and rhythm checks separate from whole works.
+   Report paired gains, regressions and sensitivity to each work and family.
+   Give both comparisons with the earlier reference separately. Do not pool
+   results or pick a different challenger after reading.
+5. For every version and the separate protection pieces, check previously
+   correct content and lost support as in the [octave study](#learn-the-written-octave).
+   Include both chord members, written octaves outside the edit, durations,
+   real attacks, the other staff, second voices and both ends of ties.
+   Missing evidence is not retention. Repairs cannot cancel new harm.
+   Require the prespecified support and protection checks against **both**
+   repetition and the earlier reference for a positive recommendation.
+   Keep the independent recount, evidence review, private custody and
+   limits on conclusions. No new data source, default change, real-page
+   evaluation or publication.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
