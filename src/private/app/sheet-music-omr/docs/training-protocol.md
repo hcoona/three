@@ -2341,11 +2341,12 @@ study. Keep earlier decisions and all original checks in force.
    fits**. Use the same fresh starting tensors, optimizer, seeds, processor,
    numerical path and final step. Keep the order of works and pages, number
    of updates and total supervised tokens per pass equal. Freeze the design,
-   independent generators, groups, eligibility, order, support, scoring,
-   useful gain, protection and resource bounds before training. Verify
-   actual images, targets, loss positions, changed members, durations, ties
-   and reattacks. Confirm each visit in the optimizer record. Stop on an
-   unverified match. Report distinct inputs, exposures and measured cost.
+   independent generators, groups, eligibility, ordering and primary-version
+   rules, support, scoring, useful gain, protection and resource bounds
+   before training. Verify actual images, targets, loss positions, changed
+   members, durations, ties and reattacks. Confirm each visit in the
+   optimizer record. Stop on an unverified match. Report distinct inputs,
+   exposures and measured cost.
 2. For context only, also bind the recorded final **synthetic** challenger
    from [written-octave practice](#learn-the-written-octave). Verify its
    identity, history and reload from existing records. Do not repeat that
@@ -2353,7 +2354,9 @@ study. Keep earlier decisions and all original checks in force.
    a separate first reading on the same new works. Its training budget and
    material need not match. A gain over this reference cannot establish
    an effect of rotating the versions.
-3. Lock all three readers before generating the new pieces. Use the same
+3. Lock all three readers before generating the new pieces. Apply the
+   frozen rules after generation and holds. Bind the retained versions,
+   primary assignments, answers and order before inference. Use the same
    [blind first-reading rules](#decide-from-new-readings), native greedy
    choice and anonymous order for all three. No visual contrast, teacher
    forcing, repair, retries or selection by results. Seal all three batches

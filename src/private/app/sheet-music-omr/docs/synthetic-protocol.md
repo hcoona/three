@@ -1154,9 +1154,11 @@ is not a valid contrast.
   versions of unresolved works. Include unedited protection pieces,
   single and multiple voices, single and two-page music, ordinary low
   and high notes, real reattacks and ties within and across systems.
-  Freeze one primary version per work before training and keep the
-  complete sets for the additional joint requirement. Verify attainable
-  support after holds and before any reader sees the pages.
+  Before training, fix a deterministic primary-version rule by work
+  index, independent of the generated music and holds. After generation
+  and holds, bind the resulting primary version of each retained work
+  and its complete set. Verify attainable support and freeze the actual
+  pages and answers before any reader sees them.
 
 ## W9c paired score and image qualification
 
