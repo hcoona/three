@@ -51,6 +51,10 @@ on [new pieces](synthetic-protocol.md#write-new-pieces-for-a-follow-up).
 For [written octaves](training-protocol.md#learn-the-written-octave), reuse
 the verified **fit**, not old questions. Check [both heights](synthetic-protocol.md#pair-written-octaves)
 and distinguish the written pitch from an octave-shift direction.
+For [varying practice across passes](training-protocol.md#vary-the-print-across-practice-passes),
+check [both edits together](synthetic-protocol.md#cross-chord-and-rhythm-edits).
+Compare the two new fits with each other. The earlier synthetic fit is
+a separate reference, not a matched control or starting point.
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
