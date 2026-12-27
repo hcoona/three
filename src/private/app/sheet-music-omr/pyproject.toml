@@ -14,7 +14,7 @@ classifiers = ["Private :: Do Not Upload"]
 dependencies = ["musicdiff==6.0"]
 
 [dependency-groups]
-dev = ["tokenizers==0.23.3"]
+dev = ["tokenizers==1.0.0"]
 
 [project.scripts]
 sheet-music-omr = "sheet_music_omr.cli:main"
