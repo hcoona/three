@@ -55,6 +55,9 @@ For [varying practice across passes](training-protocol.md#vary-the-print-across-
 check [both edits together](synthetic-protocol.md#cross-chord-and-rhythm-edits).
 Compare the two new fits with each other. The earlier synthetic fit is
 a separate reference, not a matched control or starting point.
+For the [one mixed-meter printing revision](training-protocol.md#recheck-one-printing-before-fitting),
+check the original freeze, deadline and consumption record before acting.
+It is not a standing retry rule.
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
