@@ -1093,6 +1093,38 @@ check. Count opportunities by **work** as well as by member and verify
 that every required support threshold is attainable on the designated
 works. Printed opportunities are not evidence that a reader got them right.
 
+### Pair written octaves
+
+For the [written-octave comparison](training-protocol.md#learn-the-written-octave),
+use the [original miniature checks](#compose-the-training-and-reading-sets)
+with these changes. Test the pitch **written on the staff**, not an
+[ottava direction](text-format.md#category-encodings) or playback. With
+an ordinary treble clef, E5 is in the top space and E4 on the bottom
+line. The letter is the same; either height can be correct for its page.
+A performance file or another edition cannot establish which was printed.
+
+- Keep the control's admitted fitting parents in their original role.
+  Reuse verified unchanged slots. Replace only specified written pitches
+  and their corresponding images and labels. Retain low E and F, spread
+  high E and F across works and positions, and preserve other notes,
+  rhythm, voicing, chords, directed ties, stems, breaks and page count.
+  Verify each changed edition, including the assembled score and the
+  actual staff-relative height of the changed heads. A clipped stem or
+  an accidental new unison invalidates the comparison. Report the actual
+  pitches displaced, not just the pitches added.
+- Independently compose new high and low reading editions that differ
+  only in the specified written octave at a fixed musical address.
+  Keep the clefs fixed, without octave shifts. Check the rendered page,
+  both final inputs and the distinct answer at the changed position.
+  Record collateral engraving changes; these pairs are not proof of a
+  single-pixel cause. Include separate protection works without the
+  octave edit. Confirm attainable reference coverage by work and family.
+- Screen against both fitting versions, earlier reading sources and
+  other new works. Hold both editions on unresolved overlap, incomplete
+  coverage or reference ambiguity. Never replace held cases or use
+  predictions to decide eligibility. Keep all scores, weights and
+  case-level evidence private.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

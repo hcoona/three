@@ -48,6 +48,9 @@ requiring historical replay. A frozen reader check is not a prerequisite.
 For the two trained synthetic readers, use the separate [ordinary reading
 follow-up](training-protocol.md#check-ordinary-piano-reading-after-training)
 on [new pieces](synthetic-protocol.md#write-new-pieces-for-a-follow-up).
+For [written octaves](training-protocol.md#learn-the-written-octave), reuse
+the verified **fit**, not old questions. Check [both heights](synthetic-protocol.md#pair-written-octaves)
+and distinguish the written pitch from an octave-shift direction.
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
