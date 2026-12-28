@@ -61,6 +61,9 @@ It is not a standing retry rule.
 For [joint chord practice](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
 check [the three cues at the same chord](synthetic-protocol.md#cross-three-cues-at-a-chord).
 A tied lower member does not make the upper member a continuation.
+For the separate [upper-member follow-up](training-protocol.md#read-a-tie-into-the-upper-member),
+check [which pitch continues](synthetic-protocol.md#switch-the-anticipated-member)
+on entirely new music. Do not extend an earlier panel.
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
@@ -86,7 +89,8 @@ to the last applicable result and stop decision in the owning Issue.
 Record successes, regressions and stops there, including what would justify
 another attempt. For the known-position comparison, frozen reader check
 (including CPU preparation, readiness and paired first readings), file
-recovery and the [joint chord comparison](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
+recovery, the [joint chord comparison](training-protocol.md#learn-a-chord-and-its-incoming-tie-together)
+and its [upper-member follow-up](training-protocol.md#read-a-tie-into-the-upper-member),
 keep **all** evidence, results and failures, including aggregates,
 private for local review instead of posting them to Issues.
 Public discussion covers only the method and authorization status.
