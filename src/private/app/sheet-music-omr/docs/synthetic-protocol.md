@@ -1235,8 +1235,15 @@ For example, if a single note continues into the upper pitch, repeating
 the lower pitch from the preceding bar instead can leave the same number
 of noteheads, attacks and ties but changes which key to hold. Require
 both durations, both tie states, within-page and cross-page connections,
-and independently written protection works in each family. Screen all
-prior candidates, including held versions, and the new population for
+and independently written protection works in each family. Before
+generation, freeze minimum numbers of tied primary works and families
+for both within-page and cross-page member switches. Require them after
+holds, before inference. Untied primaries alone can show both tie states
+through the third neighbor without ever moving a tie to the lower note.
+Report the tied switches separately; require enough comparable pairs
+to rule out always assigning the tie to the upper note.
+
+Screen all prior candidates, including held versions, and the new population for
 shared works, templates, phrases and transpositions. Hold unresolved
 groups without replacement. Never supplement an earlier panel.
 
