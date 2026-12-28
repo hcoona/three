@@ -798,6 +798,32 @@ Keep the [whole reading and its surroundings](docs/recognition-design.md#test-wh
 as the primary check. The observer does not align, repair or rescore
 predictions. See the [symbolic examples](tests/test_voice_ownership.py).
 
+#### Hold either member of a chord
+
+Select the bar **before** a bass dyad. Both bars need a single bass
+voice, with the preceding note matching one member. The whole piece must
+use G2 and F4 clefs, no key alterations, full 3/4 or 4/4 measures and
+only plain, untied quarter and half notes with explicit stems. Even a
+rest outside the selected pair makes the score ineligible.
+
+```python
+from sheet_music_omr.synthetic.member_contrasts import (
+    bridge_context,
+    member_contrasts,
+)
+
+context = bridge_context(score, first_measure=2)
+editions = member_contrasts(score, first_measure=2)
+```
+
+The [symbolic edits](src/sheet_music_omr/synthetic/member_contrasts.py)
+return lower then upper, each without and with a tie. A tied upper note
+does not make the lower note a continuation. Compare `context.crossing`
+and the rhythms between works, not between these four versions. See the
+[self-authored example](tests/test_member_contrasts.py) and the
+[practice requirements](docs/synthetic-protocol.md#cross-member-and-tie-within-a-work).
+No engraving, training or change to the default generator occurs here.
+
 #### Vary fingering coverage
 
 For [mixed markings](docs/recognition-design.md#vary-marks-within-an-edition),
