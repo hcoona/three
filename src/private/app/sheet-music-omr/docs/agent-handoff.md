@@ -58,6 +58,9 @@ a separate reference, not a matched control or starting point.
 For the [one mixed-meter printing revision](training-protocol.md#recheck-one-printing-before-fitting),
 check the original freeze, deadline and consumption record before acting.
 It is not a standing retry rule.
+For [joint chord practice](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
+check [the three cues at the same chord](synthetic-protocol.md#cross-three-cues-at-a-chord).
+A tied lower member does not make the upper member a continuation.
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
@@ -82,8 +85,9 @@ Follow the [workstation handoff](https://github.com/hcoona/three/issues/686#issu
 to the last applicable result and stop decision in the owning Issue.
 Record successes, regressions and stops there, including what would justify
 another attempt. For the known-position comparison, frozen reader check
-(including CPU preparation, readiness and paired first readings) and file
-recovery, keep **all** evidence, results and failures, including aggregates,
+(including CPU preparation, readiness and paired first readings), file
+recovery and the [joint chord comparison](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
+keep **all** evidence, results and failures, including aggregates,
 private for local review instead of posting them to Issues.
 Public discussion covers only the method and authorization status.
 The historical handoff below does not authorize another run.

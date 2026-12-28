@@ -1180,6 +1180,42 @@ prints. Use the same setting for the entire new reading set, generated
 only after all three readers are locked. Do not change its frozen rules
 or replace any hold.
 
+### Cross three cues at a chord
+
+For the [joint chord comparison](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
+use the [original miniature checks](#compose-the-training-and-reading-sets)
+with new works. A single bass note ends one bar. The next starts with
+a shared-stem dyad whose lower member repeats that pitch. Use three bits:
+
+- **H:** choose the nearer or farther upper member. Fix the lower pitch.
+- **D:** write the dyad as a quarter or half note. Exchange durations
+  with a different single note that follows it to fill the three beats.
+  Keep the dyad onset fixed and verify the following note's new onset.
+- **T:** reattack the lower pitch or tie it across the barline. The upper
+  note always attacks. Verify the tie on the correct member, including
+  both fragments at a system break. Check the absence of a connecting
+  stroke for a reattack.
+
+In each intact block of eight fitting works, keep the same lower pitch,
+upper alternatives and page count. Assign each duration and tie combination
+twice. In the control let H be the exclusive OR of D and T: two copies each
+of 000, 011, 101 and 110. In the other arm change only H for one of each
+pair, giving all eight combinations once. Every two-bit table matches, yet
+only one arm sees every triple. Freeze the allocation without consulting
+predictions. Hold the whole block if a required version fails.
+
+For each independent contrast work, use one predetermined primary and
+three neighbors, each flipping just one bit. These four are not the full
+eight. Require both control-covered and omitted primaries, varied music,
+both page counts and separate protection pieces. Screen all prior and
+current groups, including held variants, for shared works, templates,
+phrases and transpositions. Withhold unresolved groups without replacement.
+Verify each version's own MusicXML clocks, member targets, filled or
+open heads, common stem, arc contacts, actual breaks and final input.
+Preserve everything outside the specified notation edits. Record layout
+changes. The duration comparison changes two written values; it cannot
+isolate head fill as a cause.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

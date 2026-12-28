@@ -2404,6 +2404,53 @@ protection, resource ceilings and absolute deadline. Do not reset costs
 or clocks. Stop on insufficient time, evidence or support. No new
 backend, budget, input source, access or publication.
 
+### Learn a chord and its incoming tie together
+
+For [#2283](https://github.com/hcoona/three/issues/2283), test whether
+practicing [all combinations of three cues](synthetic-protocol.md#cross-three-cues-at-a-chord)
+helps a reader distinguish chord members, written durations and attacks
+on new music. This is a new local CPU comparison under the existing
+[backend limits](#w9c-development-backends). Do not reopen a previous
+study or use historical fits, questions or predictions as training or
+evaluation data. Use prior sources only for exclusion.
+
+1. Follow the [matched path](#choose-the-training-path) with two new
+   fits. Repeat each work's assigned version in both arms, without
+   rotation. Use the same works, page order, passes, fresh initial
+   tensors, optimizer, updates, supervised token totals per pass and
+   final-step rule. Freeze the private design, independent generators,
+   eligibility, order and primary rules, coverage, scoring, required
+   gains and protections, resource estimates and cutoff before fitting.
+   Verify actual processor inputs and loss positions, including both
+   heads, written values and both ends of a tie. Check the changed
+   training slots, unchanged slots and every realized update. Keep the
+   same-path zero-update check, reload checks and failure rules.
+2. Lock both readers before generating any new reading works. Apply the
+   frozen holds, verify remaining support and bind the actual versions,
+   answers, page identities and order before inference. Follow the
+   [blind first-reading rules](#decide-from-new-readings) and seal both
+   full batches before revealing answers. No rereading or partial scores.
+3. Require useful gains in complete primary works and in works correct
+   across the entire four-version set. Require actual content corrections
+   on previously comparable grids, not just recovery of usable output.
+   Also freeze the required support and useful paired gain in works
+   with the target jointly correct in all four versions: both members,
+   written values, attacks and directed tie endpoints. Require that
+   gain to claim better joint recognition. Fixing only unrelated notes
+   cannot establish it. Count both ends correct for each edit. Separate
+   the combinations covered by the control from those it omits.
+   Report attainable gain,
+   raw gains and losses, local errors, lost support, work and family
+   sensitivity and measured cost. If the control leaves too little room
+   to pass, report that limit; do not infer equivalence or change the test.
+4. Apply the [written-octave protection rules](#learn-the-written-octave)
+   to each version role and the independent protection works. Include
+   both members, timing, the following note, the other staff, second
+   voices, attacks and directed endpoints with and without ties. Missing
+   evidence is not retention. No offsetting harm with repairs. Require
+   independent recount and evidence review. Results stay private. No
+   promotion, real-page inference, new acquisition or deployment.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
