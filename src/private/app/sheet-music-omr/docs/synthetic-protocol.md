@@ -1216,6 +1216,45 @@ Preserve everything outside the specified notation edits. Record layout
 changes. The duration comparison changes two written values; it cannot
 isolate head fill as a cause.
 
+### Switch the anticipated member
+
+For the [upper-member follow-up](training-protocol.md#read-a-tie-into-the-upper-member),
+use an entirely new, independently authored population under the
+[original miniature checks](#compose-the-training-and-reading-sets).
+Keep the dyad pitches fixed within each contrast work. In the primary
+version, the preceding single note matches the upper pitch. Give each
+work three separate neighbors:
+
+1. Change the preceding note to match the lower pitch. If tied, move the
+   connection to that member; the other member must attack.
+2. Exchange the dyad and following single note's quarter and half values
+   as in [joint practice](#cross-three-cues-at-a-chord).
+3. Add or remove only the tie. With no tie both chord members attack.
+
+For example, if a single note continues into the upper pitch, repeating
+the lower pitch from the preceding bar instead can leave the same number
+of noteheads, attacks and ties but changes which key to hold. Require
+both durations, both tie states, within-page and cross-page connections,
+and independently written protection works in each family. Before
+generation, freeze minimum numbers of tied primary works and families
+for both within-page and cross-page member switches. Require them after
+holds, before inference. Untied primaries alone can show both tie states
+through the third neighbor without ever moving a tie to the lower note.
+Report the tied switches separately; require enough comparable pairs
+to rule out always assigning the tie to the upper note.
+
+Screen all prior candidates, including held versions, and the new population for
+shared works, templates, phrases and transpositions. Hold unresolved
+groups without replacement. Never supplement an earlier panel.
+
+Check member-specific notation, clocks, actual ink, supporting and absent
+arcs, processed inputs and collateral layout as in joint practice. Across
+a break the preceding note can change without changing the next page
+when there is no tie. When the tie moves, verify both fragments and the
+corresponding carry. The reader still receives only its own accepted
+history. No label from another page or version may stand in for a missing
+visual distinction.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

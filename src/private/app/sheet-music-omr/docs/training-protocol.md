@@ -2451,6 +2451,45 @@ evaluation data. Use prior sources only for exclusion.
    independent recount and evidence review. Results stay private. No
    promotion, real-page inference, new acquisition or deployment.
 
+### Read a tie into the upper member
+
+For [#2283](https://github.com/hcoona/three/issues/2283), ask a different
+post-fit question. When the preceding note matches the **upper** member
+instead of the lower one, do the two readers follow the printed connection?
+The [joint practice](#learn-a-chord-and-its-incoming-tie-together) contrast
+always anticipates the lower member. Counting one tie or one new attack
+cannot tell which note to play.
+
+Use only the two recorded, locked final synthetic fits from that study.
+This narrow exception permits their use on the [new member-transfer set](synthetic-protocol.md#switch-the-anticipated-member),
+not another fit, continuation of an earlier comparison or replacement of
+held works. Verify successful training, exposure, per-step receipts, reload,
+base, adapter and implementation identities. Trust applicable records.
+Do not reuse earlier reading works except for exclusion. Preserve all
+earlier decisions, stops, costs and time limits.
+
+1. Use the [offline local CPU](#w9c-development-backends). Before generating
+   any works, freeze the new independent authors and design, coverage and
+   exclusion rules, primary assignment, order, evidence, scoring, useful
+   differences, protection by role, workload estimates and stops. Verify
+   remaining time. After holds, check attainable support and bind all
+   retained pages, answers and order before reading.
+2. Keep the [blind first-reading rules](#decide-from-new-readings), both
+   complete seals before reveal, and all joint practice safeguards. Require
+   useful paired gains on primary and four-version complete works and on
+   joint recognition at the target across all four versions. Include
+   corrections on existing grids. Separately require improved assignment
+   of the upper continuation and lower attack against the no-tie mate:
+   fixing unrelated notes, durations alone or invalid output alone cannot
+   establish this transfer. Check the lower-member comparison and all edit
+   pairs. Report opportunity, losses and missing support independently.
+3. Require the original protection checks for every role and for separate
+   protection works, including both members, the preceding and following
+   notes, second voices and both sides of a break. Keep independent
+   recount, work and family sensitivity and evidence review. No results
+   if the panel or either reading is incomplete. No pooling, selection,
+   publication, deployment or inference about real pages.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
