@@ -1255,6 +1255,55 @@ corresponding carry. The reader still receives only its own accepted
 history. No label from another page or version may stand in for a missing
 visual distinction.
 
+### Cross member and tie within a work
+
+For [practice on both members](training-protocol.md#practice-both-members-in-the-same-music),
+use the [original work checks](#compose-the-training-and-reading-sets)
+with new four-beat piano miniatures. Vary the melodic motion, accompaniment
+rhythm and passage across the barline **between** works. Check the actual
+onsets and intervals: changing an author's name or transposing the same
+figure does not change its rhythm or contour. Before generation, specify
+minimum variation in the actual motion, accompaniment pulse and context
+at the break among **cross-page** contrast works, separately for fitting
+and reading. Check each minimum again after exclusions. Stop on shortfall;
+within-page variation cannot substitute. Never use a background code to
+set the answers. Screen for shared works, phrases, templates and shifts
+within and across sets, including earlier candidates and holds. Keep
+unresolved groups out without replacement.
+
+**Within** a contrast work, keep the dyad, its written duration and the
+surrounding music fixed. Use all four combinations:
+
+| Preceding single note matches | With a tie               | Without a tie |
+| ----------------------------- | ------------------------ | ------------- |
+| Lower member                  | Hold lower, attack upper | Attack both   |
+| Upper member                  | Hold upper, attack lower | Attack both   |
+
+A reader might follow the arc for the upper note but guess from the
+accompaniment for the lower note. Changing the preceding pitch once and
+toggling only the upper tie can miss that shortcut. Compare both columns
+in **each** row, and both rows in each column. The opt-in
+[member edits](../src/sheet_music_omr/synthetic/member_contrasts.py)
+produce these four symbolic versions from a plain, untied source. Their
+background description is not an independence test.
+
+For reading, designate an upper-match primary before generation. Include
+the four versions above and a fifth that only exchanges the primary
+dyad's quarter or half value with the following single note's other value.
+Keep the last quarter in place. This is a timing contrast, not a complete
+second set of four or a test of head fill alone. Count the work once.
+Keep separate protection works with a single-note join and a dyad elsewhere.
+
+Preserve the [member switch checks](#switch-the-anticipated-member) on
+every applicable edge. Require both primary tie states, both durations,
+within-page and cross-page joins, and protection in each reading family.
+Freeze minimum work and family counts per condition, including actual
+tied switches in each layout, and require them after holds. Check both
+staff clocks and reassembly, native notation, visible ink and absences,
+both arc fragments at a break, processed pixels and collateral movement.
+A wrong division of measures between pages is grounds to hold a work even
+if its page count is right. A contradictory member identity stops the run.
+
 ## W9c paired score and image qualification
 
 The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is

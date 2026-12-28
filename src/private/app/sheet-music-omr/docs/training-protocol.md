@@ -2490,6 +2490,54 @@ earlier decisions, stops, costs and time limits.
    if the panel or either reading is incomplete. No pooling, selection,
    publication, deployment or inference about real pages.
 
+### Practice both members in the same music
+
+For [#2283](https://github.com/hcoona/three/issues/2283), test whether
+separating the anticipated pitch from the presence of a tie **within each
+work** helps a new reader. This is a new matched comparison, not another
+panel for earlier readers. Use the [matched practice path](#choose-the-training-path)
+on the offline local CPU and [new music](synthetic-protocol.md#cross-member-and-tie-within-a-work)
+in both arms. Keep all earlier stops, costs and limits. No prior weights,
+practice or reading works as inputs to learning or evaluation. Use prior
+music only for exclusion.
+
+1. Freeze both sets of independent authors, the background variation and
+   hold rules, group assignments, schedules, minimum useful differences,
+   support by role and family, protection and stopping rules **before**
+   generating research material. Verify a private absolute time limit and
+   remaining capacity for both full paths. Stop on insufficient support or
+   time; do not redraw, extend the deadline or reduce the planned workload
+   to get a result.
+2. Use two fresh fits from identical initial tensors. Each sees the same
+   works in the same page slots over four passes. The control pairs each
+   member with one tie state per work, twice. The alternative practices
+   all four member-by-tie combinations once per work. Match the first two
+   passes. In the last two change only the anticipated member and, when
+   tied, its connection. Keep the tie state in every slot. Across a block
+   of four works with the same dyad, duration and page count, require all
+   four combinations in **each** arm on every pass. Hold the entire block
+   on any exclusion.
+3. Apply the [joint practice safeguards](#learn-a-chord-and-its-incoming-tie-together)
+   for training, not its different assignment rule. Match supervised
+   token totals by pass and actual update schedules. Check the individual
+   heads, attacks, written times and both tie endpoints in the actual
+   training labels and loss positions. Verify expected changes to page
+   inputs, targets and carry, unchanged slots, all step receipts and
+   reloads. Lock both final readers before generating any reading work.
+4. Use the [blind first-reading rules](#decide-from-new-readings) on the
+   same independently qualified pages. Require useful paired gains in
+   complete primary works, complete five-version groups and joint target
+   correctness across all five, including corrections on existing grids.
+   Separately require gains on **both** members' tied and untied pairs,
+   with ties repaired on the same works as the new pair successes.
+   Require common grid and pitch support; a duration fix alone cannot
+   prove better attachment. Check all edit edges, including actual tied
+   switches within and across pages. Keep all joint practice protections
+   for every role and independent protection works. Recount independently
+   and check work and family sensitivity. No partial scores, pooling,
+   selection, deployment or inference about real pages. All results and
+   failures, including aggregates, remain private.
+
 ## W9c development backends
 
 For [#2283](https://github.com/hcoona/three/issues/2283), require the
