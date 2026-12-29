@@ -478,8 +478,8 @@ packages:
   lower-case@2.0.2:
     resolution: {integrity: sha512-7fm3l3NAF9WfN6W3JOmf5drwpVqX78JtoGJ3A6W0a6ZnldM41w2fV5D490psKFTpMds8TJse/eHLFFsNHHjHgg==}
 
-  marked@18.4.2:
-    resolution: {integrity: sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ==}
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -1146,7 +1146,7 @@ snapshots:
     dependencies:
       hexo: 8.1.2(chokidar@3.6.0)
       hexo-pagination: 4.0.0
-      marked: 18.4.2
+      marked: 18.4.4
     transitivePeerDependencies:
       - chokidar
 
@@ -1280,7 +1280,7 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  marked@18.4.2: {}
+  marked@18.4.4: {}
 
   micro-memoize@4.2.0: {}
 
