@@ -14,7 +14,7 @@ allowBuilds:
 autoInstallPeers: true
 
 catalog:
-  '@biomejs/biome': 2.6.11
+  '@biomejs/biome': 2.6.12
   '@types/node': ^26.0.0
   '@typescript/native-preview': ^7.0.0-dev.20260523.1
   markdownlint-cli2: 0.25.0
