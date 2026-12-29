@@ -1029,12 +1029,15 @@ This does not reopen either check or release its run directory.
 
 ## Compose the training and reading sets
 
-For the [practice comparison](training-protocol.md#train-on-matched-piano-practice)
-use original, programmatically written two-staff piano miniatures. Changing
-the template seed of a training piece is not an independent reading test.
-These exercises address controlled notation, not the variety of existing
-editions or camera images. Do not import another corpus or relabel earlier
-development examples as new works.
+For [matched practice](training-protocol.md#train-on-matched-piano-practice),
+use original, programmatically written two-staff piano miniatures. For
+[offline CPU practice](training-protocol.md#what-can-vary-between-experiments)
+the notation question can change between studies. Within a work, vary only
+the intended notation and check both its presence and absence. Between
+works, vary actual rhythm, melodic motion and context at breaks. Changing
+only the author, seed or key is not an independence test. These exercises
+address controlled notation, not the variety of existing editions or
+camera images. Do not import another corpus or relabel earlier examples.
 
 - Freeze the work groups, generators, coverage and hold rules before
   fitting. Use one complete grand-staff system per page, with single-
@@ -1047,9 +1050,11 @@ development examples as new works.
   authorship and musical rules for the reading set, without access to
   fitting material, predictions or selection. Keep the assignment and
   answers out of training. Generate those works only after locking both
-  readers. Screen work, template and transposition overlap independently.
-  Record unknown pretraining exposure. Quarantine unresolved groups;
-  do not claim independence from an unverified historical corpus.
+  readers. Independently screen works, templates, phrases and transpositions
+  within and across roles and against earlier candidates, including holds.
+  Use prior music only for exclusion. Record unknown pretraining exposure.
+  Quarantine unresolved groups. Do not claim independence from an
+  unverified historical corpus.
 - Bind each printed version to its own prior symbolic answer. Check the
   two staff clocks, member identities, chords, attacks and directed ties
   against the exported notation, actual breaks and system reassembly.
@@ -1058,11 +1063,17 @@ development examples as new works.
   a break and negative cases. Retain the [ink checks](#offline-piano-exercise-check)
   where applicable. Losing a stem while retaining its head can erase the
   voice cue. Reject that pair rather than teaching an unsupported answer.
-- Before sealing, keep both sides of each required contrast or hold
-  the group with reasons. Freeze one primary edition per reading work;
-  use its mate for diagnosis only. Do not replace difficult cases.
+- Before sealing, keep every required variant or hold the entire group
+  with reasons. Check support again after holds. Freeze one primary
+  edition per reading work. Use the other versions for the planned paired
+  checks, never as extra works or substitutes. Do not replace difficult cases.
   A bad reference discovered after sealing stops the affected inference;
   a bad reading stays in the denominator. Keep all material private.
+
+## Specific exercise designs
+
+Use these with their [corresponding comparisons](training-protocol.md#specific-piano-practice-designs).
+A design can illustrate a control without authorizing reuse of its materials.
 
 ### Write new pieces for a follow-up
 

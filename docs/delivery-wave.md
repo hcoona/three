@@ -95,34 +95,33 @@ for when a grant is needed and how it ends.
   privacy-scanned, reviewed results to #2281–#2284, #1499 and #686, update
   portal/handoff, and retire on completion or owner stop.
 
-### Qualify local synthetic piano scores for W9c
+### Improve draft-free piano transcription with synthetic training
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
   [#686 design and privacy bounds](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** extend the OMR
-  [synthetic](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md) and
-  [training](../src/private/app/sheet-music-omr/docs/training-protocol.md)
-  protocols. Require their independent review and acceptance on `main` before
-  running this extension. Implement offline paired rendering, augmentation,
-  label visibility checks and matched development comparisons, including
-  [original synthetic piano practice](../src/private/app/sheet-music-omr/docs/training-protocol.md#train-on-matched-piano-practice)
-  with separate fitting and reading sets. Permit a separate fresh intake
-  and repartition of the staged PDMX archive under
-  independently reviewed protocols accepted on `main` before that run.
-- **Permitted effects:** for fresh intake only, allow an isolated exclusion
-  check against the pinned exclusion manifest and non-notation work
-  identities from the existing local batch status, read-only. Require
-  per-item rights and exclusion checks before using fresh PDMX, staged W6
-  permissive sources or local public-domain Mutopia editions. Limit local
-  IMSLP scans to aggregate appearance statistics. Treat notation as data
-  only. Use installed, isolated MuseScore and Verovio in fresh private run
-  directories. Limit training and evaluation to the W9 local workstation,
-  cached Qwen3.5-2B, synthetic data and fold-isolated, read-only `TRAIN_DEV`.
-  Stop on uncertain provenance, isolation failure or split leakage.
-- **Exclusions and closure:** no other `TEST` access (including scores,
-  images, predictions or evaluation), acquisition, installation,
-  paid or cloud work, uploads, publication of scores or weights, private
-  repository writes or changes to settled ledgers. Preserve W9 limits.
+- **Accepted scope:** Implement and evaluate W9c improvements to the first
+  reading of the notation actually printed in a piano edition, without a
+  draft. Use synthetic generation, paired rendering, augmentation, label
+  verification, supervised fitting, diagnostics and matched comparisons
+  on separate fitting and reading sets. Require independent review and
+  acceptance of the applicable [synthetic](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md)
+  and [training](../src/private/app/sheet-music-omr/docs/training-protocol.md)
+  protocols on `main` before use. Within them the [offline CPU route](#extend-w9c-development-to-local-cpu-and-azure-ml-a100-spot)
+  covers successive practice experiments, not just named examples.
+- **Permitted effects:** Work offline on the W9 workstation with cached
+  Qwen3.5-2B, synthetic data and fold-isolated, read-only `TRAIN_DEV`. Treat
+  scores as data. Use installed, isolated MuseScore and Verovio in fresh
+  private directories. Allow [original piano practice](../src/private/app/sheet-music-omr/docs/training-protocol.md#train-on-matched-piano-practice).
+  Require per-item rights and exclusion checks for staged W6 permissive
+  sources, local public-domain Mutopia (layout only) and separate fresh
+  intake and repartition of staged PDMX. Only that [intake](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md#identify-works-before-generating-variants)
+  may check the pinned exclusion manifest and existing local non-notation
+  batch identities in isolation, read-only. Limit local IMSLP scans to
+  aggregate appearance statistics.
+- **Exclusions and closure:** Preserve W9 limits. Stop on uncertain provenance,
+  isolation failure or leakage. No other `TEST` access, acquisition,
+  installation, paid or cloud work, uploads, score or weight publication,
+  private repository writes or settled ledger changes.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
 ### Extend W9c development to local CPU and Azure ML A100 Spot
@@ -131,12 +130,14 @@ for when a grant is needed and how it ends.
   [#686](#design-and-plan-sheet-music-recognition). Keep the original local
   RTX 4090 grants and limits unchanged. This separate route grants no pilot.
 - **Accepted inputs and scope:** Extend the [OMR records](../src/private/app/sheet-music-omr/README.md#records-and-authority)
-  for development with the pinned Qwen3.5-2B. Require independently reviewed
-  requirements and protocols on `main` before any extended execution. Allow
-  offline preparation, diagnostics, fitting and evaluation on the owner's
-  local CPU, including fold-isolated read-only `TRAIN_DEV`. Both backends
-  may use the original practice sets above. Keep private scores, real-adapted
-  weights, source admission and rendering local.
+  for the [same W9c objective](#improve-draft-free-piano-transcription-with-synthetic-training)
+  with pinned Qwen3.5-2B. Require independently reviewed requirements and
+  [applicable protocols](../src/private/app/sheet-music-omr/docs/training-protocol.md#w9c-development-backends)
+  on `main` before extended execution. Allow offline preparation, diagnostics,
+  fitting and evaluation on the owner's local CPU, including fold-isolated
+  read-only `TRAIN_DEV`. The broader local practice scope grants no additional
+  Azure workloads. Keep private scores, real-adapted weights, source admission
+  and rendering local.
 - **Permitted effects:** Use the owner's existing Entra session for the
   designated personal OMR Azure ML workspace and its job storage. Allow
   scoped read-only preflight and cost checks, no-data checks and synthetic-only
@@ -156,7 +157,7 @@ for when a grant is needed and how it ends.
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
   [#686 privacy bounds](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** separate from [local qualification](#qualify-local-synthetic-piano-scores-for-w9c),
+- **Accepted inputs and scope:** separate from [local qualification](#improve-draft-free-piano-transcription-with-synthetic-training),
   keep the W9c data-preparation and matched-comparison snapshots for owner
   recovery, the completed metronome work (one interim snapshot) and one
   workstation migration snapshot through OMR-97Q. Require a private,

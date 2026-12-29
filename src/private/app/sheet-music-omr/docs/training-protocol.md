@@ -2149,23 +2149,90 @@ remain private; public discussion covers only method and authorization.
 
 ## Train on matched piano practice
 
-For [#2283](https://github.com/hcoona/three/issues/2283), does replacing
-ordinary practice with second-voice exercises improve the first reading
-of other [synthetic pieces](synthetic-protocol.md#compose-the-training-and-reading-sets)?
-This is a development comparison of **different notation**. An added
-voice changes the correct answer. Do not apply the same-target criterion
-from the engine and scan comparisons, or use a historical reader as an arm.
+For [#2283](https://github.com/hcoona/three/issues/2283), improve the
+first reading of **what this edition prints**, without a draft. Use
+[original piano pieces](synthetic-protocol.md#compose-the-training-and-reading-sets)
+to teach and test distinctions that musical convention alone cannot settle.
+For example, an added voice changes the answer. A scan of the same
+notation does not. Keep the [engine and scan comparisons](#w9c-matched-data-comparisons)
+separate.
+
+### What can vary between experiments
+
+For new offline CPU practice comparisons, the
+[Wave](../../../../../docs/delivery-wave.md#improve-draft-free-piano-transcription-with-synthetic-training)
+bounds the work and its effects. This protocol and the
+[backend rules](#w9c-development-backends) govern a **class of experiments**.
+Within them the investigator chooses the notation question, musical
+backgrounds, contrasts, sample sizes, seeds and matched practice schedule.
+These are run parameters, not new grants. No owner approval, Wave edit or
+protocol PR is needed for each choice, stage or run. Repository changes
+and evidence reviews still follow the [repository rules](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency).
+
+Before generating research material, freeze the
+[decision and counterexample](recognition-design.md#how-to-choose-the-next-experiment)
+in the private run record. Fix both sets of authors and rules, assignments,
+coverage, holds, order, one intervention, matched budget, reader, outcomes,
+minimum useful gain, support by work and family, protections and stops.
+Bind the implementation, environment and time window. Verify capacity for
+the complete comparison, including checks and cleanup, within applicable
+limits. Record actual costs and failures. Check changed assumptions on
+invented positive and negative cases before relying on them.
+
+Keep the [training controls](#choose-the-training-path) and
+[blind comparison](#decide-from-new-readings) below. Require complete
+primary readings and correct readings across the contrast, not just a
+local improvement. Count repairs on already comparable grids separately
+from recovered coverage. Protect ordinary works, unaffected voices and
+cross-system relations. Keep every result, failure and aggregate private.
+Previous works, including holds, are for exclusion only. Do not reuse
+earlier readers, reopen stopped comparisons, reset deadlines or renew
+exceptions. Changing a seed or renaming a run cannot override a stop.
+
+A different evidence standard or an unsupported method needs review
+and acceptance of the affected protocol before use. A new stage, input
+source or effect outside the grant needs prior Wave coverage. Pause only
+the affected work.
+
+### Correct a preparation error
+
+For these new comparisons, distinguish a **failed preparation attempt**
+from a terminal study stop. A verified tool defect during offline
+preparation can be corrected within the same study, before the zero-update
+diagnostic, fitting or generation of reading works. For example, a
+validator might require a trailing space that the template removes from
+an empty final field. Prove the false rejection on invented inputs and
+still reject a missing field. Do not change the prompt or weaken the
+check to admit a row.
+
+First stop and reap the failed attempt, retain its first failure and costs,
+and verify that no later stage started. Isolate its outputs. Bind and
+review the correction against the original contract. Repeat the full
+affected check in a fresh private directory from verified, unchanged
+inputs. Keep the original freeze, exclusions, deadlines and charges.
+Never retry automatically. A different print, replacement work, changed
+supervision or threshold is not a tool repair.
+
+Stop on insufficient support or time, uncertain history, provenance,
+integrity, isolation or cleanup, leakage, or a failed learning or reading
+control. Never override an explicit stop. This correction rule applies
+only to new, local CPU comparisons on original synthetic music, not
+earlier studies, paid work or access to private source collections.
 
 ### Choose the training path
 
 Use the [W9c backends](#w9c-development-backends) under the active
-[Wave](../../../../../docs/delivery-wave.md). Use the designated Serverless
-A100 Spot route only if its original isolation, cost, reservation and
-cleanup conditions are established. Otherwise use the offline local CPU.
+[Wave](../../../../../docs/delivery-wave.md). The [general practice scope](#what-can-vary-between-experiments)
+is for the offline local CPU only. It does not add workloads to Azure.
+The original comparison of ordinary practice with second-voice exercises
+retains its existing backend options. Use the designated Serverless A100
+Spot route only for an already covered workload under its own protocol
+and original isolation, cost, reservation and cleanup conditions.
 Choose before fitting and use the same backend for both arms. No new
 budget, download, real data, real-adapted weights or `TEST`. Keep sources,
 rendering, reference checking, role assignment and scoring local. Apply
-the exercise-specific qualification above instead of W9c corpus intake.
+the [exercise checks](synthetic-protocol.md#compose-the-training-and-reading-sets)
+instead of W9c corpus intake.
 
 Use accepted records for facts they establish. A reliable record of a
 previous run is evidence of that run; it does not require another execution.
@@ -2221,9 +2288,15 @@ of first choices before revealing answers. A missing arm means no comparison.
 - Before fitting, fix the minimum useful difference, support and harm
   bounds. Without sufficient evidence report feasibility only. Interpret
   the finite set and fixed seed, not a population or real-world effect.
-  Retain failures and discrepancies. Require independent evidence review
-  and the existing privacy checks before any aggregate publication.
-  No automatic promotion, deployment or real-page evaluation follows.
+  Retain failures and discrepancies. Require independent evidence review.
+  Keep results private, including aggregates. No automatic promotion,
+  deployment or real-page evaluation follows.
+
+## Specific piano practice designs
+
+These designs preserve the comparisons and exceptions they describe.
+They are not prerequisites or continuing permission to run them.
+For new work start with [matched practice](#train-on-matched-piano-practice).
 
 ### Check ordinary piano reading after training
 
