@@ -57,7 +57,7 @@ jobs:
       - name: Prepare selected native tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           experimental: true
           install_args: --jobs 1 dotnet
       - name: Prepare required frameworks in the native SDK root
@@ -128,7 +128,7 @@ jobs:
         name: Prepare runtime without product execution
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           install: false
           working_directory: ${{ runner.temp }}
       - &install
