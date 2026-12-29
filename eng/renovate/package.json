@@ -2,6 +2,6 @@
   "name": "three-renovate",
   "private": true,
   "dependencies": {
-    "renovate": "45.54.4"
+    "renovate": "45.54.6"
   }
 }
