@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.42.0
+apm_version: 1.0.0
 manifest_targets:
 - antigravity
 - codex
@@ -232,8 +232,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: 0ec4f613d66e1d291b7d424f154235bebafc58bb
-  resolved_ref: v1.14.16
+  resolved_commit: e5fa828b46402260be812065b284e84211358f4e
+  resolved_ref: v1.15.2
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
@@ -244,136 +244,12 @@ dependencies:
   - .agents/skills/open-code-review-delegate/SKILL.md
   deployed_file_hashes:
     .agents/skills/open-code-review-delegate/LICENSE: sha256:1945665fdb6968a66ea29438ddee0aee23035365c862e5c4a75b62b303340acf
-    .agents/skills/open-code-review-delegate/SKILL.md: sha256:4e804ebeaf5938eafa3b2b40a079c41066150438f916bd0294119f395804add4
-  content_hash: sha256:a5430e8ba072d96e4273d128cc5ddfc4899f2455955601ed2cb814fc646c5cd2
+    .agents/skills/open-code-review-delegate/SKILL.md: sha256:14a005e0234d1ef0733b0a4c5ded89d139ad66f230cdcb295f23b8aaf6c3c4c8
+  content_hash: sha256:53435246050a9cf312ce608360f3cabdf2300e8216a08e9032b4207603dfe490
   carried_licenses:
   - path: LICENSE
     source: LICENSE
     hash: sha256:1945665fdb6968a66ea29438ddee0aee23035365c862e5c4a75b62b303340acf
-- repo_url: dotnet/skills
-  name: dotnet
-  host: github.com
-  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
-  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
-  version: 0.2.8
-  virtual_path: plugins/dotnet
-  is_virtual: true
-  package_type: marketplace_plugin
-  deployed_files:
-  - .agents/skills/csharp-expert
-  - .agents/skills/csharp-expert/LICENSE
-  - .agents/skills/csharp-expert/SKILL.md
-  - .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md
-  - .agents/skills/csharp-refactoring
-  - .agents/skills/csharp-refactoring/LICENSE
-  - .agents/skills/csharp-refactoring/SKILL.md
-  - .agents/skills/csharp-refactoring/references/operation-catalog.md
-  - .agents/skills/dotnet-breaking-changes
-  - .agents/skills/dotnet-breaking-changes/LICENSE
-  - .agents/skills/dotnet-breaking-changes/SKILL.md
-  - .agents/skills/dotnet-breaking-changes/references/internals-visible-to.md
-  - .agents/skills/dotnet-breaking-changes/references/multi-targeting.md
-  - .agents/skills/dotnet-breaking-changes/references/public-api.md
-  - .agents/skills/dotnet-breaking-changes/references/source-generation.md
-  - .agents/skills/msbuild
-  - .agents/skills/msbuild/LICENSE
-  - .agents/skills/msbuild/SKILL.md
-  - .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md
-  - .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md
-  - .agents/skills/msbuild/references/antipatterns/private-assets.md
-  - .agents/skills/msbuild/references/authoring-review.md
-  - .agents/skills/msbuild/references/binlog-failure-analysis.md
-  - .agents/skills/msbuild/references/binlog-generation.md
-  - .agents/skills/msbuild/references/build-perf-baseline.md
-  - .agents/skills/msbuild/references/build-perf-diagnostics.md
-  - .agents/skills/msbuild/references/build-performance.md
-  - .agents/skills/msbuild/references/copy-to-output-directory.md
-  - .agents/skills/msbuild/references/eval-performance.md
-  - .agents/skills/msbuild/references/extension-points.md
-  - .agents/skills/msbuild/references/incremental-build.md
-  - .agents/skills/msbuild/references/incremental-repair.md
-  - .agents/skills/msbuild/references/msbuild-antipatterns.md
-  - .agents/skills/msbuild/references/scratch-copy-verification.md
-  - .agents/skills/setup-local-sdk
-  - .agents/skills/setup-local-sdk/LICENSE
-  - .agents/skills/setup-local-sdk/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/csharp-expert/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/csharp-expert/SKILL.md: sha256:a8e40dbfa6ceb6da46230c871c70c450624e5f76a1f323dbac210dfec4f68f1a
-    .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:89295f23219b84b001f30da7c2e43c1d81a139d77bbe14f13336578a013668bb
-    .agents/skills/csharp-refactoring/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
-    .agents/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
-    .agents/skills/dotnet-breaking-changes/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/dotnet-breaking-changes/SKILL.md: sha256:2dccf8ab440b6208557f0391bae7ac30cb5db9fcdd9c966e49541965eccdd2da
-    .agents/skills/dotnet-breaking-changes/references/internals-visible-to.md: sha256:ba039289233134c05aa1b5cc86c73dd8cf54e9281a7197b1a77cc493dda75652
-    .agents/skills/dotnet-breaking-changes/references/multi-targeting.md: sha256:d5b60d425020ce75d1cc9fc8c3138694016670eff6e0f5c5bc0ece683bb5e3d0
-    .agents/skills/dotnet-breaking-changes/references/public-api.md: sha256:38e9ba24036b69b9b19c7c50cf4a14723cd8f0968a8204a6a0a9b808693915a6
-    .agents/skills/dotnet-breaking-changes/references/source-generation.md: sha256:90cb491f2fa04d44a81f2a4f19305f602f4f1a3cb0a9cb27c72622e70944c0f5
-    .agents/skills/msbuild/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/msbuild/SKILL.md: sha256:d150a72155746fd2d9198f00596755763c503f2a26057e5141c0c295106fa5a8
-    .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md: sha256:e86a52ded9a846f702def7a92003460ebb1b78a769b1da720b1947abbc524057
-    .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md: sha256:361f23ef4cd84da9f8bf875151b2b1df27e0a2ab3354b8b6728d88b94db131ad
-    .agents/skills/msbuild/references/antipatterns/private-assets.md: sha256:76ff2c88d729494b21fe3f12078b10e10ffcbc41857161defeb79487b97d829c
-    .agents/skills/msbuild/references/authoring-review.md: sha256:3b4186bf599b72eb1cf450e224df65ca6a3d94c4e80868fc9c82ad791572f4ff
-    .agents/skills/msbuild/references/binlog-failure-analysis.md: sha256:11b3962a232ef18ac184be8a52c86de8b35f05e10a3bfc7d5f5b3396f707e5ca
-    .agents/skills/msbuild/references/binlog-generation.md: sha256:f6fc3dfbcb895b3cf5cc4c98dcacd76c3eaaab9d3b1a6e714a3bd596557df512
-    .agents/skills/msbuild/references/build-perf-baseline.md: sha256:7e45dbf46d1912bde691c2ff2e184d0ce7f1521c30f21658a730cee815ec52fb
-    .agents/skills/msbuild/references/build-perf-diagnostics.md: sha256:c715b1dfa297f898b45e893937e40d96e02f6f44c9c3f508dc4442c6dc7cc2f8
-    .agents/skills/msbuild/references/build-performance.md: sha256:2dd08d907255f9de6d6f845307141f357f0cc10557bd2c4ffbdba820035fd8ca
-    .agents/skills/msbuild/references/copy-to-output-directory.md: sha256:01409f41fd8df30189d544d82dd20556690e5b2c0f16993625f1492d7bff09b2
-    .agents/skills/msbuild/references/eval-performance.md: sha256:8a4eeb553ab4e43c9b2b19252fee41bd7a275fca4a8536920e99f9826cb00bdd
-    .agents/skills/msbuild/references/extension-points.md: sha256:0ef66b35392a5c1fe84f41e63b6f74c52b8bbbe35dc0c66b311186c7a2c2fcc0
-    .agents/skills/msbuild/references/incremental-build.md: sha256:d5a177edfd5010837c799ec15d98930b43d28dd41b5095337a447bdef8236818
-    .agents/skills/msbuild/references/incremental-repair.md: sha256:c5daa9541e38c5925959f405307b48b52a889e3fb2fe7e68803fcb63770e0b96
-    .agents/skills/msbuild/references/msbuild-antipatterns.md: sha256:a75ca759541f72519c8cf22cffadbde461c8c6d711c8de2f0ed5877aeee2f2be
-    .agents/skills/msbuild/references/scratch-copy-verification.md: sha256:4bb237817db29f84ec294dad3676b7593567e542f07d90878b00c92d71c074c4
-    .agents/skills/setup-local-sdk/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/setup-local-sdk/SKILL.md: sha256:6b4904db9ae950da582f85dc2f4cf2adf586776d84ce805a273edb4045f1a74e
-  content_hash: sha256:22858255179e739d94ca9003a1c6c2023e432d0ea27f127707775f175a789dda
-  carried_licenses:
-  - path: .apm/skills/csharp-expert/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/csharp-refactoring/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/dotnet-breaking-changes/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/msbuild/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/setup-local-sdk/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/csharp-expert/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/csharp-refactoring/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/dotnet-breaking-changes/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/msbuild/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/setup-local-sdk/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  native_plugin:
-    name: dotnet
-    root: .agents/plugins/dotnet
-    fingerprint: sha256:d9351eb416d7c83f7bc022783ef46ce7c4c081f2102e0ac78aa3eead4560a572
-    marketplace:
-      name: apm-p-7be41609
-      path: ./.agents/plugins
-  native_declared:
-  - copilot
 - repo_url: dotnet/skills
   name: dotnet-advanced
   host: github.com
@@ -1027,6 +903,95 @@ dependencies:
   native_declared:
   - copilot
 - repo_url: dotnet/skills
+  name: dotnet-test-migration
+  host: github.com
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.1.14
+  virtual_path: plugins/dotnet-test-migration
+  is_virtual: true
+  package_type: marketplace_plugin
+  deployed_files:
+  - .agents/skills/migrate-mstest-v1v2-to-v3
+  - .agents/skills/migrate-mstest-v1v2-to-v3/LICENSE
+  - .agents/skills/migrate-mstest-v1v2-to-v3/SKILL.md
+  - .agents/skills/migrate-mstest-v3-to-v4
+  - .agents/skills/migrate-mstest-v3-to-v4/LICENSE
+  - .agents/skills/migrate-mstest-v3-to-v4/SKILL.md
+  - .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md
+  - .agents/skills/migrate-vstest-to-mtp
+  - .agents/skills/migrate-vstest-to-mtp/LICENSE
+  - .agents/skills/migrate-vstest-to-mtp/SKILL.md
+  - .agents/skills/migrate-xunit-to-xunit-v3
+  - .agents/skills/migrate-xunit-to-xunit-v3/LICENSE
+  - .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md
+  - .codex/agents/test-migration.toml
+  - .github/agents/test-migration.agent.md
+  deployed_file_hashes:
+    .agents/skills/migrate-mstest-v1v2-to-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/migrate-mstest-v1v2-to-v3/SKILL.md: sha256:8e92f2523295d15eaa1874f5edd8a8e455bddab9c7b967fa4dc9833051a053be
+    .agents/skills/migrate-mstest-v3-to-v4/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/migrate-mstest-v3-to-v4/SKILL.md: sha256:eaf74fb0c97955933a56e35d36b9825725dc91cd12f7dc00c7447c00a641c9cf
+    .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md: sha256:bd07b48ff63662d22f659147c8e98c8a4bf5a2041ef816750f8a5f8f10b9fc7d
+    .agents/skills/migrate-vstest-to-mtp/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/migrate-vstest-to-mtp/SKILL.md: sha256:0c3a0f54f27fc63fe40e9cb66b3adaf5aa400fc2f3d84d771d831f474d7e4708
+    .agents/skills/migrate-xunit-to-xunit-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md: sha256:e7a251489a848ef726ec66e4d50941440ce29030f89e95657584694541b2abaa
+    .codex/agents/test-migration.toml: sha256:51a6399639d9d8b7ba3e7e71c9f89ea38a61853f05b89594e092fa2a0437b505
+    .github/agents/test-migration.agent.md: sha256:ede3625784cfb9969ba0ada60a761f0ed655c10149a9fb3ecb790d86c069626d
+  content_hash: sha256:2b9fdf8be9e55db885e74329d46f60ec24faa83bb05a6e530e72e3ea80e45667
+  skill_subset:
+  - migrate-mstest-v1v2-to-v3
+  - migrate-mstest-v3-to-v4
+  - migrate-vstest-to-mtp
+  - migrate-xunit-to-xunit-v3
+  carried_licenses:
+  - path: .apm/skills/migrate-mstest-v1v2-to-v3/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-mstest-v3-to-v4/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-nunit-to-mstest/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-runsettings-to-testconfig/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-vstest-to-mtp/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-xunit-to-mstest/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/migrate-xunit-to-xunit-v3/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-mstest-v1v2-to-v3/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-mstest-v3-to-v4/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-nunit-to-mstest/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-runsettings-to-testconfig/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-vstest-to-mtp/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-xunit-to-mstest/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/migrate-xunit-to-xunit-v3/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+- repo_url: dotnet/skills
   name: dotnet-test
   host: github.com
   resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
@@ -1273,95 +1238,6 @@ dependencies:
   native_declared:
   - copilot
 - repo_url: dotnet/skills
-  name: dotnet-test-migration
-  host: github.com
-  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
-  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
-  version: 0.1.14
-  virtual_path: plugins/dotnet-test-migration
-  is_virtual: true
-  package_type: marketplace_plugin
-  deployed_files:
-  - .agents/skills/migrate-mstest-v1v2-to-v3
-  - .agents/skills/migrate-mstest-v1v2-to-v3/LICENSE
-  - .agents/skills/migrate-mstest-v1v2-to-v3/SKILL.md
-  - .agents/skills/migrate-mstest-v3-to-v4
-  - .agents/skills/migrate-mstest-v3-to-v4/LICENSE
-  - .agents/skills/migrate-mstest-v3-to-v4/SKILL.md
-  - .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md
-  - .agents/skills/migrate-vstest-to-mtp
-  - .agents/skills/migrate-vstest-to-mtp/LICENSE
-  - .agents/skills/migrate-vstest-to-mtp/SKILL.md
-  - .agents/skills/migrate-xunit-to-xunit-v3
-  - .agents/skills/migrate-xunit-to-xunit-v3/LICENSE
-  - .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md
-  - .codex/agents/test-migration.toml
-  - .github/agents/test-migration.agent.md
-  deployed_file_hashes:
-    .agents/skills/migrate-mstest-v1v2-to-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-mstest-v1v2-to-v3/SKILL.md: sha256:8e92f2523295d15eaa1874f5edd8a8e455bddab9c7b967fa4dc9833051a053be
-    .agents/skills/migrate-mstest-v3-to-v4/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-mstest-v3-to-v4/SKILL.md: sha256:eaf74fb0c97955933a56e35d36b9825725dc91cd12f7dc00c7447c00a641c9cf
-    .agents/skills/migrate-mstest-v3-to-v4/references/mstest-v3-to-v4-breaking-changes.md: sha256:bd07b48ff63662d22f659147c8e98c8a4bf5a2041ef816750f8a5f8f10b9fc7d
-    .agents/skills/migrate-vstest-to-mtp/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-vstest-to-mtp/SKILL.md: sha256:0c3a0f54f27fc63fe40e9cb66b3adaf5aa400fc2f3d84d771d831f474d7e4708
-    .agents/skills/migrate-xunit-to-xunit-v3/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-    .agents/skills/migrate-xunit-to-xunit-v3/SKILL.md: sha256:e7a251489a848ef726ec66e4d50941440ce29030f89e95657584694541b2abaa
-    .codex/agents/test-migration.toml: sha256:51a6399639d9d8b7ba3e7e71c9f89ea38a61853f05b89594e092fa2a0437b505
-    .github/agents/test-migration.agent.md: sha256:ede3625784cfb9969ba0ada60a761f0ed655c10149a9fb3ecb790d86c069626d
-  content_hash: sha256:2b9fdf8be9e55db885e74329d46f60ec24faa83bb05a6e530e72e3ea80e45667
-  skill_subset:
-  - migrate-mstest-v1v2-to-v3
-  - migrate-mstest-v3-to-v4
-  - migrate-vstest-to-mtp
-  - migrate-xunit-to-xunit-v3
-  carried_licenses:
-  - path: .apm/skills/migrate-mstest-v1v2-to-v3/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-mstest-v3-to-v4/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-nunit-to-mstest/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-runsettings-to-testconfig/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-vstest-to-mtp/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-xunit-to-mstest/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: .apm/skills/migrate-xunit-to-xunit-v3/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-mstest-v1v2-to-v3/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-mstest-v3-to-v4/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-nunit-to-mstest/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-runsettings-to-testconfig/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-vstest-to-mtp/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-xunit-to-mstest/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-  - path: skills/migrate-xunit-to-xunit-v3/LICENSE
-    source: LICENSE
-    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
-- repo_url: dotnet/skills
   name: dotnet-upgrade
   host: github.com
   resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
@@ -1520,6 +1396,130 @@ dependencies:
       path: ./.agents/plugins
   native_declared:
   - copilot
+- repo_url: dotnet/skills
+  name: dotnet
+  host: github.com
+  resolved_commit: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  resolved_ref: 33c0c744b09ba5c8c0f73b0ec12cbedbc8806412
+  version: 0.2.8
+  virtual_path: plugins/dotnet
+  is_virtual: true
+  package_type: marketplace_plugin
+  deployed_files:
+  - .agents/skills/csharp-expert
+  - .agents/skills/csharp-expert/LICENSE
+  - .agents/skills/csharp-expert/SKILL.md
+  - .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md
+  - .agents/skills/csharp-refactoring
+  - .agents/skills/csharp-refactoring/LICENSE
+  - .agents/skills/csharp-refactoring/SKILL.md
+  - .agents/skills/csharp-refactoring/references/operation-catalog.md
+  - .agents/skills/dotnet-breaking-changes
+  - .agents/skills/dotnet-breaking-changes/LICENSE
+  - .agents/skills/dotnet-breaking-changes/SKILL.md
+  - .agents/skills/dotnet-breaking-changes/references/internals-visible-to.md
+  - .agents/skills/dotnet-breaking-changes/references/multi-targeting.md
+  - .agents/skills/dotnet-breaking-changes/references/public-api.md
+  - .agents/skills/dotnet-breaking-changes/references/source-generation.md
+  - .agents/skills/msbuild
+  - .agents/skills/msbuild/LICENSE
+  - .agents/skills/msbuild/SKILL.md
+  - .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md
+  - .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md
+  - .agents/skills/msbuild/references/antipatterns/private-assets.md
+  - .agents/skills/msbuild/references/authoring-review.md
+  - .agents/skills/msbuild/references/binlog-failure-analysis.md
+  - .agents/skills/msbuild/references/binlog-generation.md
+  - .agents/skills/msbuild/references/build-perf-baseline.md
+  - .agents/skills/msbuild/references/build-perf-diagnostics.md
+  - .agents/skills/msbuild/references/build-performance.md
+  - .agents/skills/msbuild/references/copy-to-output-directory.md
+  - .agents/skills/msbuild/references/eval-performance.md
+  - .agents/skills/msbuild/references/extension-points.md
+  - .agents/skills/msbuild/references/incremental-build.md
+  - .agents/skills/msbuild/references/incremental-repair.md
+  - .agents/skills/msbuild/references/msbuild-antipatterns.md
+  - .agents/skills/msbuild/references/scratch-copy-verification.md
+  - .agents/skills/setup-local-sdk
+  - .agents/skills/setup-local-sdk/LICENSE
+  - .agents/skills/setup-local-sdk/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/csharp-expert/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/csharp-expert/SKILL.md: sha256:a8e40dbfa6ceb6da46230c871c70c450624e5f76a1f323dbac210dfec4f68f1a
+    .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:89295f23219b84b001f30da7c2e43c1d81a139d77bbe14f13336578a013668bb
+    .agents/skills/csharp-refactoring/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
+    .agents/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
+    .agents/skills/dotnet-breaking-changes/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/dotnet-breaking-changes/SKILL.md: sha256:2dccf8ab440b6208557f0391bae7ac30cb5db9fcdd9c966e49541965eccdd2da
+    .agents/skills/dotnet-breaking-changes/references/internals-visible-to.md: sha256:ba039289233134c05aa1b5cc86c73dd8cf54e9281a7197b1a77cc493dda75652
+    .agents/skills/dotnet-breaking-changes/references/multi-targeting.md: sha256:d5b60d425020ce75d1cc9fc8c3138694016670eff6e0f5c5bc0ece683bb5e3d0
+    .agents/skills/dotnet-breaking-changes/references/public-api.md: sha256:38e9ba24036b69b9b19c7c50cf4a14723cd8f0968a8204a6a0a9b808693915a6
+    .agents/skills/dotnet-breaking-changes/references/source-generation.md: sha256:90cb491f2fa04d44a81f2a4f19305f602f4f1a3cb0a9cb27c72622e70944c0f5
+    .agents/skills/msbuild/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/msbuild/SKILL.md: sha256:d150a72155746fd2d9198f00596755763c503f2a26057e5141c0c295106fa5a8
+    .agents/skills/msbuild/references/antipatterns/additional-antipatterns.md: sha256:e86a52ded9a846f702def7a92003460ebb1b78a769b1da720b1947abbc524057
+    .agents/skills/msbuild/references/antipatterns/incremental-build-inputs-outputs.md: sha256:361f23ef4cd84da9f8bf875151b2b1df27e0a2ab3354b8b6728d88b94db131ad
+    .agents/skills/msbuild/references/antipatterns/private-assets.md: sha256:76ff2c88d729494b21fe3f12078b10e10ffcbc41857161defeb79487b97d829c
+    .agents/skills/msbuild/references/authoring-review.md: sha256:3b4186bf599b72eb1cf450e224df65ca6a3d94c4e80868fc9c82ad791572f4ff
+    .agents/skills/msbuild/references/binlog-failure-analysis.md: sha256:11b3962a232ef18ac184be8a52c86de8b35f05e10a3bfc7d5f5b3396f707e5ca
+    .agents/skills/msbuild/references/binlog-generation.md: sha256:f6fc3dfbcb895b3cf5cc4c98dcacd76c3eaaab9d3b1a6e714a3bd596557df512
+    .agents/skills/msbuild/references/build-perf-baseline.md: sha256:7e45dbf46d1912bde691c2ff2e184d0ce7f1521c30f21658a730cee815ec52fb
+    .agents/skills/msbuild/references/build-perf-diagnostics.md: sha256:c715b1dfa297f898b45e893937e40d96e02f6f44c9c3f508dc4442c6dc7cc2f8
+    .agents/skills/msbuild/references/build-performance.md: sha256:2dd08d907255f9de6d6f845307141f357f0cc10557bd2c4ffbdba820035fd8ca
+    .agents/skills/msbuild/references/copy-to-output-directory.md: sha256:01409f41fd8df30189d544d82dd20556690e5b2c0f16993625f1492d7bff09b2
+    .agents/skills/msbuild/references/eval-performance.md: sha256:8a4eeb553ab4e43c9b2b19252fee41bd7a275fca4a8536920e99f9826cb00bdd
+    .agents/skills/msbuild/references/extension-points.md: sha256:0ef66b35392a5c1fe84f41e63b6f74c52b8bbbe35dc0c66b311186c7a2c2fcc0
+    .agents/skills/msbuild/references/incremental-build.md: sha256:d5a177edfd5010837c799ec15d98930b43d28dd41b5095337a447bdef8236818
+    .agents/skills/msbuild/references/incremental-repair.md: sha256:c5daa9541e38c5925959f405307b48b52a889e3fb2fe7e68803fcb63770e0b96
+    .agents/skills/msbuild/references/msbuild-antipatterns.md: sha256:a75ca759541f72519c8cf22cffadbde461c8c6d711c8de2f0ed5877aeee2f2be
+    .agents/skills/msbuild/references/scratch-copy-verification.md: sha256:4bb237817db29f84ec294dad3676b7593567e542f07d90878b00c92d71c074c4
+    .agents/skills/setup-local-sdk/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+    .agents/skills/setup-local-sdk/SKILL.md: sha256:6b4904db9ae950da582f85dc2f4cf2adf586776d84ce805a273edb4045f1a74e
+  content_hash: sha256:22858255179e739d94ca9003a1c6c2023e432d0ea27f127707775f175a789dda
+  carried_licenses:
+  - path: .apm/skills/csharp-expert/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/csharp-refactoring/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/dotnet-breaking-changes/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/msbuild/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: .apm/skills/setup-local-sdk/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/csharp-expert/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/csharp-refactoring/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/dotnet-breaking-changes/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/msbuild/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  - path: skills/setup-local-sdk/LICENSE
+    source: LICENSE
+    hash: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
+  native_plugin:
+    name: dotnet
+    root: .agents/plugins/dotnet
+    fingerprint: sha256:d9351eb416d7c83f7bc022783ef46ce7c4c081f2102e0ac78aa3eead4560a572
+    marketplace:
+      name: apm-p-7be41609
+      path: ./.agents/plugins
+  native_declared:
+  - copilot
 - repo_url: mattpocock/skills
   name: grill-me
   host: github.com
@@ -1672,27 +1672,6 @@ dependencies:
   native_declared:
   - copilot
 - repo_url: microsoftdocs/mcp
-  name: microsoft-code-reference
-  host: github.com
-  resolved_commit: 866ce7dc865ce2097309b0e400c8b83502674d5f
-  resolved_ref: 866ce7dc865ce2097309b0e400c8b83502674d5f
-  version: unknown
-  virtual_path: skills/microsoft-code-reference
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/microsoft-code-reference
-  - .agents/skills/microsoft-code-reference/LICENSE
-  - .agents/skills/microsoft-code-reference/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/microsoft-code-reference/LICENSE: sha256:7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e
-    .agents/skills/microsoft-code-reference/SKILL.md: sha256:36354e87d7095fbba0b7138c251ee6fd30f85a89d35a0909e4a6aafdf74280fe
-  content_hash: sha256:890942e1e1edfc64e115aba9cb7a2922e95c03c87db2aced79ebe03245a6cd5c
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e
-- repo_url: microsoftdocs/mcp
   name: microsoft-docs
   host: github.com
   resolved_commit: 866ce7dc865ce2097309b0e400c8b83502674d5f
@@ -1709,6 +1688,27 @@ dependencies:
     .agents/skills/microsoft-docs/LICENSE: sha256:7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e
     .agents/skills/microsoft-docs/SKILL.md: sha256:23d6c309124c4dd7f96ef7166a1998814b4eaeca7e3d654bdac2feacde7e16d1
   content_hash: sha256:53da9a947a43aa4304105141dbef4d373f036675381894898bb4bfca82a4eadd
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e
+- repo_url: microsoftdocs/mcp
+  name: microsoft-code-reference
+  host: github.com
+  resolved_commit: 866ce7dc865ce2097309b0e400c8b83502674d5f
+  resolved_ref: 866ce7dc865ce2097309b0e400c8b83502674d5f
+  version: unknown
+  virtual_path: skills/microsoft-code-reference
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/microsoft-code-reference
+  - .agents/skills/microsoft-code-reference/LICENSE
+  - .agents/skills/microsoft-code-reference/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/microsoft-code-reference/LICENSE: sha256:7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e
+    .agents/skills/microsoft-code-reference/SKILL.md: sha256:36354e87d7095fbba0b7138c251ee6fd30f85a89d35a0909e4a6aafdf74280fe
+  content_hash: sha256:890942e1e1edfc64e115aba9cb7a2922e95c03c87db2aced79ebe03245a6cd5c
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -4251,7 +4251,7 @@ deployments:
   owners:
   - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
   active_owner: alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
-  content_hash: sha256:4e804ebeaf5938eafa3b2b40a079c41066150438f916bd0294119f395804add4
+  content_hash: sha256:14a005e0234d1ef0733b0a4c5ded89d139ad66f230cdcb295f23b8aaf6c3c4c8
 - kind: project-relative
   target: antigravity
   value: .agents/skills/optimizing-ef-core-queries
