@@ -42,31 +42,15 @@ For a beat unit or chord member, [compare single edits on the same music](recogn
 For a repeated lower part, [test where a second voice enters and leaves](recognition-design.md#test-where-a-second-voice-enters-and-leaves)
 and [challenge head and stem shortcuts](../README.md#vary-a-second-voice).
 For [synthetic training](training-protocol.md#train-on-matched-piano-practice),
-start with the [separate fitting and reading sets](synthetic-protocol.md#compose-the-training-and-reading-sets).
-Trust applicable recorded results; check new assumptions rather than
-requiring historical replay. A frozen reader check is not a prerequisite.
-For the two trained synthetic readers, use the separate [ordinary reading
-follow-up](training-protocol.md#check-ordinary-piano-reading-after-training)
-on [new pieces](synthetic-protocol.md#write-new-pieces-for-a-follow-up).
-For [written octaves](training-protocol.md#learn-the-written-octave), reuse
-the verified **fit**, not old questions. Check [both heights](synthetic-protocol.md#pair-written-octaves)
-and distinguish the written pitch from an octave-shift direction.
-For [varying practice across passes](training-protocol.md#vary-the-print-across-practice-passes),
-check [both edits together](synthetic-protocol.md#cross-chord-and-rhythm-edits).
-Compare the two new fits with each other. The earlier synthetic fit is
-a separate reference, not a matched control or starting point.
-For the [one mixed-meter printing revision](training-protocol.md#recheck-one-printing-before-fitting),
-check the original freeze, deadline and consumption record before acting.
-It is not a standing retry rule.
-For [joint chord practice](training-protocol.md#learn-a-chord-and-its-incoming-tie-together),
-check [the three cues at the same chord](synthetic-protocol.md#cross-three-cues-at-a-chord).
-A tied lower member does not make the upper member a continuation.
-For the separate [upper-member follow-up](training-protocol.md#read-a-tie-into-the-upper-member),
-check [which pitch continues](synthetic-protocol.md#switch-the-anticipated-member)
-on entirely new music. Do not extend an earlier panel.
-For [fresh practice on both members](training-protocol.md#practice-both-members-in-the-same-music),
-[vary the background between works](synthetic-protocol.md#cross-member-and-tie-within-a-work)
-but test the presence and absence of a tie to each member on the same music.
+start with the [W9c objective](../../../../../docs/delivery-wave.md#improve-draft-free-piano-transcription-with-synthetic-training)
+and [separate fitting and reading sets](synthetic-protocol.md#compose-the-training-and-reading-sets).
+Use [what can vary](training-protocol.md#what-can-vary-between-experiments)
+to distinguish private run choices from a protocol or scope change.
+Trust applicable results and check changed assumptions. A frozen reader
+check is not a prerequisite. Distinguish [correctable preparation errors](training-protocol.md#correct-a-preparation-error)
+from terminal stops. Consult [specific designs](training-protocol.md#specific-piano-practice-designs)
+for their controls and prior limits, not as a queue of experiments.
+
 For the earlier programmatically written development pages, see the separate
 [offline exercise procedure](synthetic-protocol.md#offline-piano-exercise-check)
 and [known-position comparison](synthetic-protocol.md#compare-original-and-resampled-inputs-at-known-positions).
@@ -92,9 +76,8 @@ to the last applicable result and stop decision in the owning Issue.
 Record successes, regressions and stops there, including what would justify
 another attempt. For the known-position comparison, frozen reader check
 (including CPU preparation, readiness and paired first readings), file
-recovery, the [joint chord comparison](training-protocol.md#learn-a-chord-and-its-incoming-tie-together)
-its [upper-member follow-up](training-protocol.md#read-a-tie-into-the-upper-member)
-and [fresh practice on both members](training-protocol.md#practice-both-members-in-the-same-music),
+recovery and [original piano practice](training-protocol.md#train-on-matched-piano-practice)
+(including its [specific comparisons](training-protocol.md#specific-piano-practice-designs)),
 keep **all** evidence, results and failures, including aggregates,
 private for local review instead of posting them to Issues.
 Public discussion covers only the method and authorization status.

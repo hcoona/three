@@ -463,7 +463,7 @@ not a list of approved inputs:
 
 **Current boundary.** The [complete-system target](requirements.md#omr-req-001-recognition-target)
 and [synthetic intake](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
-still require two-staff piano music. The [W9c Wave](../../../../../docs/delivery-wave.md#qualify-local-synthetic-piano-scores-for-w9c)
+still require two-staff piano music. The [W9c Wave](../../../../../docs/delivery-wave.md#improve-draft-free-piano-transcription-with-synthetic-training)
 and [source rules](synthetic-protocol.md#identify-works-before-generating-variants)
 limit fresh intake to staged PDMX and reserve eligible local Mutopia editions
 for layout checks outside fitting and selection. Do not run LilyPond input,
@@ -615,8 +615,12 @@ that happened.
 
 ## How to choose the next experiment
 
-For each comparison, fill in this short decision in its existing work carrier.
-Record results and negative findings there, not in a second progress log.
+For each comparison, record this short decision in its existing work carrier.
+For [original piano practice](training-protocol.md#train-on-matched-piano-practice),
+use the private run record for the design, results and negative findings.
+Keep public discussion to method and authorization. Do not start a second
+progress log.
+
 Before repeating a comparison, link the earlier attempt and say what changed
 or which claim needs independent replication. A stopped preflight is not a
 negative learning result. For example, a planned second arm with no updates
