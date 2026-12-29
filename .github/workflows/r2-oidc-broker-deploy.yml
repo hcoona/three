@@ -28,7 +28,7 @@ jobs:
         if: github.run_attempt == '1'
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           install: false
       - name: Build Broker candidate
         if: github.run_attempt == '1'
@@ -116,7 +116,7 @@ jobs:
       - name: Prepare Node
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           install: false
       - name: Install Node
         run: mise install --locked node

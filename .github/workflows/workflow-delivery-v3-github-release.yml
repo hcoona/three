@@ -81,7 +81,7 @@ jobs:
       - name: Prepare recovery control SDK
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           install_args: --jobs 1 dotnet
       - name: Install required frameworks for recovery control
         run: mise install --monorepo --locked --jobs 1 dotnet
@@ -155,7 +155,7 @@ jobs:
         name: Prepare runtime without product execution
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.13
+          version: 2026.12.18
           install: false
           working_directory: ${{ runner.temp }}
       - &id004
