@@ -673,6 +673,21 @@ input hashes, failures and remaining visibility checks with the batch. The
 [matched comparison](docs/training-protocol.md#w9c-matched-data-comparisons)
 separately requires effective supervision, exposure and evaluation checks.
 
+#### Check a single-image training prompt
+
+For the pinned Qwen3.5-2B non-thinking template, decode just the prompt
+tokens with special tokens intact and whitespace cleanup disabled. Pass
+that string to [`matches_qwen35_prompt`](src/sheet_music_omr/training/prompt_envelope.py)
+with the expected system state and the image token count from the checked
+grid after spatial merging. Do not infer either from the string under test.
+
+On the initial system, the last field ends at `Incoming header:` with
+no space before the end marker. The earlier empty `Carry in:` field still
+has a space before its newline. Checking only the fields could miss an
+extra instruction before the image or after the user turn. This optional
+check covers the complete prompt, not the [training path](docs/training-protocol.md#choose-the-training-path)
+checks on pixels, token IDs or supervision. See the [string examples](tests/test_prompt_envelope.py).
+
 #### Isolate a mark before rendering
 
 For a controlled example, use
