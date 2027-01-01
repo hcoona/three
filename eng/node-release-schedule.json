@@ -1,7 +1,7 @@
 {
   "newestRelease": "26.13.0",
   "schedule": {
-    "commit": "6065a837c0c151577f449c666fec019069ffba77",
+    "commit": "aee07381f6473c37e13f89a35b2b5a4ec68bcf8d",
     "releases": {
       "v0.8": {
         "start": "2012-06-25",
