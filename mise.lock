@@ -259,95 +259,95 @@ url = "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2
 url_api = "https://api.github.com/repos/AlloyTools/org.alloytools.alloy/releases/assets/219079279"
 
 [[tools."github:alibaba/open-code-review"]]
-version = "1.14.16"
+version = "1.15.6"
 backend = "github:alibaba/open-code-review"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64"]
-checksum = "sha256:4b47e1d32125e572c98860c678c45797de50a42b362420a215dc54f0ee135515"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298421"
+checksum = "sha256:09da41453015cc132aecd502e120b771965a46f8dbc65c29505448e3bfb756a9"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159597"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64-musl"]
-checksum = "sha256:4b47e1d32125e572c98860c678c45797de50a42b362420a215dc54f0ee135515"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298421"
+checksum = "sha256:09da41453015cc132aecd502e120b771965a46f8dbc65c29505448e3bfb756a9"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159597"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64"]
-checksum = "sha256:e8c1fede917a8eda784f8ab775398435dfa2123e99d667e3eb89e34d74b9a9df"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298423"
+checksum = "sha256:2b6d207f214d46984d70674796543d3ad0951a2e092bb3e780c99857cf24183b"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159596"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64-musl"]
-checksum = "sha256:e8c1fede917a8eda784f8ab775398435dfa2123e99d667e3eb89e34d74b9a9df"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298423"
+checksum = "sha256:2b6d207f214d46984d70674796543d3ad0951a2e092bb3e780c99857cf24183b"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159596"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-arm64"]
-checksum = "sha256:d105426f2b3eac3246208f4002e14a827ba959ec10c7946e2cd284a93bbeb057"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-darwin-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298418"
+checksum = "sha256:9a91e72f5bda6de73a578022347683e2c2acaed191d89d8d928eb50f3417ace6"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-darwin-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159599"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-x64"]
-checksum = "sha256:eaf200f13ef9c0679e288dad8e85d4e961787015910e316105ba4c464d84dfcb"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-darwin-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298422"
+checksum = "sha256:ebb577b7c0314327f6c5ec917c714450b6442fc48639ee9162bc086adb1d1795"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-darwin-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159602"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.windows-x64"]
-checksum = "sha256:c9e262037acd0fde503990d632c6ece0e982b2f46663dd1d4ff4b28943a33948"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.16/opencodereview-windows-amd64.exe"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/906298420"
+checksum = "sha256:cce2e81826b3290d78233954bddb0a740d580b35299374d565195828989284b5"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.15.6/opencodereview-windows-amd64.exe"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/969159593"
 provenance = "github-attestations"
 
 [[tools."github:hadolint/hadolint"]]
-version = "2.17.0"
+version = "2.19.0"
 backend = "github:hadolint/hadolint"
 
 [tools."github:hadolint/hadolint"."platforms.linux-arm64"]
-checksum = "sha256:10253e832d05a2a0abeae267260d2b046517b7e6249340f55672b6eb300f6ecf"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-arm64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831760"
+checksum = "sha256:368ae353a7d9f473ec00c641b0d4940de3ee81f51396b8b6aec1e13201b7d89d"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-linux-arm64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461197"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.linux-arm64-musl"]
-checksum = "sha256:10253e832d05a2a0abeae267260d2b046517b7e6249340f55672b6eb300f6ecf"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-arm64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831760"
+checksum = "sha256:368ae353a7d9f473ec00c641b0d4940de3ee81f51396b8b6aec1e13201b7d89d"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-linux-arm64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461197"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.linux-x64"]
-checksum = "sha256:f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831763"
+checksum = "sha256:be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-linux-x86_64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461193"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.linux-x64-musl"]
-checksum = "sha256:f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831763"
+checksum = "sha256:be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-linux-x86_64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461193"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.macos-arm64"]
-checksum = "sha256:bb33421eb8104943f62039656aeb8396a2fbc129a3f83f658217c54ca10c04f2"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-macos-arm64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831756"
+checksum = "sha256:ff2d6447076b5105bf1f322513c4a8ba6becc77d260b0ec401b5d5e9b9d04209"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-macos-arm64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461185"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.macos-x64"]
-checksum = "sha256:e72f0589bdc81a19cc83e4f5ca2f8c74be812fc6c158aacc04a3b56cfe944dc4"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-macos-x86_64"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831757"
+checksum = "sha256:4a1a5e637075bb55fd237d8e8efe2c972df3c9a40b8ac2f9a67be35b9af7cb06"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-macos-x86_64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461200"
 provenance = "github-attestations"
 
 [tools."github:hadolint/hadolint"."platforms.windows-x64"]
-checksum = "sha256:c091485e4f0aff4756fb55162f47de3188e052f80dcc2faf01b456ab3bd0795a"
-url = "https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-windows-x86_64.exe"
-url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/901831762"
+checksum = "sha256:38473ffdb2a6b6407398b7855707607ab0ca80be3de9c2a057878c7c4a6c572e"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-windows-x86_64.exe"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/966461199"
 provenance = "github-attestations"
 
 [[tools."github:koalaman/shellcheck"]]
@@ -428,50 +428,50 @@ url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellche
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
 
 [[tools."github:microsoft/apm"]]
-version = "1.0.0"
+version = "1.0.2"
 backend = "github:microsoft/apm"
 
 [tools."github:microsoft/apm"."platforms.linux-arm64"]
-checksum = "sha256:c479ba3047cee416cae30689239d6ea4ed38d5eada3a7bf71da2d76b44d7c25b"
+checksum = "sha256:136629b3522e26adf1f8d90432cd81ca0c7943d319bc675483320c9f8efb1888"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690930"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484632"
 
 [tools."github:microsoft/apm"."platforms.linux-arm64-musl"]
-checksum = "sha256:c479ba3047cee416cae30689239d6ea4ed38d5eada3a7bf71da2d76b44d7c25b"
+checksum = "sha256:136629b3522e26adf1f8d90432cd81ca0c7943d319bc675483320c9f8efb1888"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690930"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484632"
 
 [tools."github:microsoft/apm"."platforms.linux-x64"]
-checksum = "sha256:19e4091189cbd644d55b9371a9b5f6b55a627b974d7ca3c59d1176e979e7a50d"
+checksum = "sha256:1c751e66d5062734eae7b2587e108963dcfe69de12f11a03d3cf2f70c2db562c"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690942"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484631"
 
 [tools."github:microsoft/apm"."platforms.linux-x64-musl"]
-checksum = "sha256:19e4091189cbd644d55b9371a9b5f6b55a627b974d7ca3c59d1176e979e7a50d"
+checksum = "sha256:1c751e66d5062734eae7b2587e108963dcfe69de12f11a03d3cf2f70c2db562c"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690942"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484631"
 
 [tools."github:microsoft/apm"."platforms.macos-arm64"]
-checksum = "sha256:0affcf7bef171c4725374c6b02b4f48d66a9a5b247c6b8b4b5a2ab605b52671f"
+checksum = "sha256:862a2cdf778ce1846fc519b96c0384c800e6bbb838a597e6a5d5f631ace512ef"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690943"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484645"
 
 [tools."github:microsoft/apm"."platforms.macos-x64"]
-checksum = "sha256:ab8f94cfb8bb30821a4d2e06ef2fa9eb9ce13734cf39a323b753855970b5ad2f"
+checksum = "sha256:67923a37c26f779da1dc4c963bef6edd0910aaf4071fea424c271f75c44fe519"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-darwin-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690937"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-darwin-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484634"
 
 [tools."github:microsoft/apm"."platforms.windows-x64"]
-checksum = "sha256:8b25105ca4b6b910e86b3d2a55e111617efebba69c057d84c709ce9213fc3eab"
+checksum = "sha256:0b89906c7bb1ad1c7585436e2f6401677f1341b368da90a9ddf8baa8743fa71c"
 checksum_source = "mise-versions"
-url = "https://github.com/microsoft/apm/releases/download/v1.0.0/apm-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/902690935"
+url = "https://github.com/microsoft/apm/releases/download/v1.0.2/apm-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/microsoft/apm/releases/assets/948484640"
 
 [[tools."github:tlaplus/tlaplus"]]
 version = "1.7.4"
@@ -564,49 +564,49 @@ version = "3.15.0"
 backend = "go:mvdan.cc/sh/v3/cmd/shfmt"
 
 [[tools.gopass]]
-version = "1.18.0"
+version = "1.18.3"
 backend = "aqua:gopasspw/gopass"
 
 [tools.gopass."platforms.linux-arm64"]
-checksum = "sha256:eff5c8815681fbda2f557dc0b056592e91d5d76f030e4caee06170c0f3923a3f"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900918997"
+checksum = "sha256:f655b0dd7b00e638510693aeaa280a245b61f9552a8159fb16f63b2ef8931408"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934666730"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-arm64-musl"]
-checksum = "sha256:eff5c8815681fbda2f557dc0b056592e91d5d76f030e4caee06170c0f3923a3f"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900918997"
+checksum = "sha256:f655b0dd7b00e638510693aeaa280a245b61f9552a8159fb16f63b2ef8931408"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934666730"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-x64"]
-checksum = "sha256:57650430818f076dc8a0bf3277c733e2498d8ac6a6a897fad5d719c97a0219de"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900919014"
+checksum = "sha256:dde635a65a699d388a3dd87e93b049a8c7a305c48309211bf8f4e780be81fdaf"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934667172"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-x64-musl"]
-checksum = "sha256:57650430818f076dc8a0bf3277c733e2498d8ac6a6a897fad5d719c97a0219de"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900919014"
+checksum = "sha256:dde635a65a699d388a3dd87e93b049a8c7a305c48309211bf8f4e780be81fdaf"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934667172"
 provenance = "cosign"
 
 [tools.gopass."platforms.macos-arm64"]
-checksum = "sha256:2b5c8b27acef2419eb16808323f57256d0da82ad67df27ff210766c139a4c5c1"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900918600"
+checksum = "sha256:9cc7d15820f41cee89e73552cb6f35a02bafa7ab278d4f64ec18a6c552d455f8"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934667249"
 provenance = "cosign"
 
 [tools.gopass."platforms.macos-x64"]
-checksum = "sha256:4f256620a16eb4aeb940a8022187cbbbb72ff5541aacffec52e9d54e23a4ad65"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-darwin-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900918596"
+checksum = "sha256:dfe1710a85bc851bf45a5a074e131e1801e588cddb9e8ab3545860a88be2579b"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-darwin-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934667366"
 provenance = "cosign"
 
 [tools.gopass."platforms.windows-x64"]
-checksum = "sha256:325cb506c060a73cd1df137c2473d7118f55d4f8be784067bccbcf0f009d9d3f"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.18.0/gopass-1.18.0-windows-amd64.zip"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/900918780"
+checksum = "sha256:d5fd9e0e5d113155fa301c625f0191211d3054f14e4de50f8c2847c3ee0f67d4"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.18.3/gopass-1.18.3-windows-amd64.zip"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/934666404"
 provenance = "cosign"
 
 [[tools.java]]
@@ -892,7 +892,7 @@ url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/78073
 provenance = "github-attestations"
 
 [[tools.ruby]]
-version = "4.0.10"
+version = "4.1.0"
 backend = "core:ruby"
 
 [tools.ruby.options]
@@ -902,39 +902,39 @@ ruby_build_repo = "https://github.com/rbenv/ruby-build.git"
 ruby_install = "false"
 
 [tools.ruby."platforms.linux-arm64"]
-checksum = "sha256:7fc0d41eeb2224105a9ec6d4376f6e3d0cf84889eb5e65916f3876ccb234e4f2"
-url = "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.arm64_linux.tar.gz"
+checksum = "sha256:a9235c3c478e1f557dbf8727243082886019c1e8cd7b9cd0d4daa7e2a548f7c7"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.arm64_linux.tar.gz"
 provenance = "github-attestations"
 
 [tools.ruby."platforms.linux-arm64-musl"]
-checksum = "sha256:b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1"
-url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz"
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
 
 [tools.ruby."platforms.linux-x64"]
-checksum = "sha256:d3d209d2369105c59423c838e9c9942e65ebf491ba4a4f8da5dfaea6c2fce5c2"
-url = "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.x86_64_linux.tar.gz"
+checksum = "sha256:bba408ec5f668e4a50d9819c558374a4dd6bd6939ce33cd82e2de23b9d6b38a7"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.x86_64_linux.tar.gz"
 provenance = "github-attestations"
 
 [tools.ruby."platforms.linux-x64-musl"]
-checksum = "sha256:b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1"
-url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz"
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
 
 [tools.ruby."platforms.macos-arm64"]
-checksum = "sha256:e25646145e6502c64a6c95531e2e04ad0e75b0a1aa0efa444ba741a7601b0dab"
-url = "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.macos.tar.gz"
+checksum = "sha256:b9e75322cf7853876ecf0ad237da725ade2b2fb99cc913be3b2857be2044786f"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.macos.tar.gz"
 provenance = "github-attestations"
 
 [tools.ruby."platforms.macos-x64"]
-checksum = "sha256:b53eef3371fa5d3e3b74340edcd015f06d5d8853968d4e539a5264fce41ed9f1"
-url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz"
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
 
 [[tools.ruby]]
-version = "4.0.10"
+version = "4.1.0"
 backend = "core:ruby"
 
 [tools.ruby."platforms.windows-x64"]
-checksum = "sha256:0d8f693bb4027378d2c92c285c0bb405f9825623bfbf2caad0d52acabbd4978c"
-url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.10-1/rubyinstaller-4.0.10-1-x64.7z"
+checksum = "sha256:dca0bfe073ac61a40d53db6a4ef00b6b452149bbd915e87b3e5f842cd43d6953"
+url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.1.0-1/rubyinstaller-4.1.0-1-x64.7z"
 
 [[tools.taplo]]
 version = "0.10.0"
